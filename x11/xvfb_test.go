@@ -23,6 +23,7 @@ type testServer struct {
 	Auth    string // Xauthority file
 	Cookie  []byte
 	Number  int
+	Log     string // Xvfb's output file
 }
 
 // startXvfb starts Xvfb with MIT-MAGIC-COOKIE-1 authorization on a display
@@ -51,7 +52,7 @@ func startXvfb(t testing.TB) *testServer {
 		if err := os.WriteFile(auth, f, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(bin, fmt.Sprintf(":%d", n), "-nolisten", "tcp", "-screen", "0", "800x600x24", "-auth", auth)
+		cmd := exec.Command(bin, fmt.Sprintf(":%d", n), "-nolisten", "tcp", "-screen", "0", "800x600x24", "-extension", "GLX", "-auth", auth) // GLX is not needed and can crash at start-up where a GPU driver is installed
 		cmd.Env = []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH")}
 		logf, _ := os.Create(filepath.Join(dir, "xvfb.log"))
 		cmd.Stderr, cmd.Stdout = logf, logf
@@ -79,7 +80,7 @@ func startXvfb(t testing.TB) *testServer {
 			}
 			if c, err := net.Dial("unix", sock); err == nil {
 				c.Close()
-				return &testServer{Display: fmt.Sprintf(":%d", n), Auth: auth, Cookie: cookie, Number: n}
+				return &testServer{Display: fmt.Sprintf(":%d", n), Auth: auth, Cookie: cookie, Number: n, Log: filepath.Join(dir, "xvfb.log")}
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
@@ -100,7 +101,7 @@ func dialTest(t testing.TB, s *testServer, opts ...Option) *Conn {
 	opts = append([]Option{WithAuthorityFile(s.Auth)}, opts...)
 	c, err := Dial(ctx, s.Display, opts...)
 	if err != nil {
-		t.Fatalf("Dial: %v", err)
+		t.Fatalf("Dial: %v (Xvfb log: %s)", err, readFile(s.Log))
 	}
 	t.Cleanup(func() { c.Close() })
 	return c

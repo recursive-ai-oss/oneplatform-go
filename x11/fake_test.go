@@ -407,7 +407,10 @@ func TestFileDescriptorsBothWays(t *testing.T) {
 	}
 	defer f.Close()
 	got := make(chan []*os.File, 3)
+	served := make(chan struct{})
+	defer func() { <-served }() // the server goroutine is done with f before it is closed
 	go func() {
+		defer close(served)
 		major, minor, body, fds := srv.readRequest() // ShmAttachFd
 		if major != 130 || minor != shmAttachFd || len(body) != 8 || len(fds) != 1 {
 			t.Errorf("attach fd request = %d.%d, %d body bytes, %d fds", major, minor, len(body), len(fds))
