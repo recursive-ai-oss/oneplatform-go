@@ -301,8 +301,6 @@ func ShellExecute(target string) error {
 	return nil
 }
 
-var pCloseHandle = lazy(kernel32, "CloseHandle")
-
 // EnableWindow enables or disables mouse and keyboard input to a window.
 func EnableWindow(h uintptr, on bool) { pEnableWindow.Call(h, b2u(on)) }
 
