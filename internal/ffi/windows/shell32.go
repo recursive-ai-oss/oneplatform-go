@@ -442,8 +442,16 @@ func DialogResult(dlg uintptr) (string, bool) {
 
 // DialogResults calls IFileOpenDialog::GetResults.
 func DialogResults(dlg uintptr) []string {
+	// GetResults belongs to IFileOpenDialog; the pointer held is the IFileDialog
+	// interface, which has no such slot, so ask the object for the derived one.
+	iid := GUID{0xD57C7288, 0xD4AD, 0x4768, [8]byte{0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60}}
+	var open uintptr
+	if h := VtblCall(dlg, 0, ptr(unsafe.Pointer(&iid)), ptr(unsafe.Pointer(&open))); h.Failed() || open == 0 {
+		return nil
+	}
+	defer Release(open)
 	var arr uintptr
-	if h := VtblCall(dlg, 27, ptr(unsafe.Pointer(&arr))); h.Failed() {
+	if h := VtblCall(open, 27, ptr(unsafe.Pointer(&arr))); h.Failed() {
 		return nil
 	}
 	return ItemArrayPaths(arr)
