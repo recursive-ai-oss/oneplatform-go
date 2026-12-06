@@ -117,6 +117,8 @@ type PointerMove struct {
 	Target
 	X, Y, DX, DY float32
 	Pointer      PointerKind
+	// Modifiers are the keyboard modifiers held when the event happened.
+	Modifiers keys.Modifiers
 }
 
 // Kind returns "pointer-move".
@@ -129,6 +131,8 @@ type PointerButton struct {
 	Down    bool
 	X, Y    float32
 	Pointer PointerKind // PointerTouch or PointerPen when a touch contact emulates the button
+	// Modifiers are the keyboard modifiers held when the event happened.
+	Modifiers keys.Modifiers
 }
 
 // Kind returns "pointer-button".
@@ -151,6 +155,8 @@ func (PointerInside) Kind() string { return "pointer-inside" }
 type Scroll struct {
 	Target
 	DX, DY float32
+	// Modifiers are the keyboard modifiers held when the event happened.
+	Modifiers keys.Modifiers
 }
 
 // Kind returns "scroll".
@@ -196,7 +202,9 @@ type Touch struct {
 	X, Y     float32
 	Pressure float32
 	Pointer  PointerKind
-	Primary  bool
+	// Modifiers are the keyboard modifiers held when the event happened.
+	Modifiers keys.Modifiers
+	Primary   bool
 }
 
 // Kind returns "touch".

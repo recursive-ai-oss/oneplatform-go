@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"time"
 
@@ -65,6 +66,11 @@ type Config struct {
 	ServerDecorations bool
 	// Sink receives every event, on the goroutine that pumps.
 	Sink func(event.Event)
+	// StickDeadZone and TriggerDeadZone are the gamepad dead zones, 0 to 1,
+	// from the app's options. Backends that read gamepads from the window
+	// system apply them; a backend with no dead zone of its own default (the
+	// browser uses none) takes them as given.
+	StickDeadZone, TriggerDeadZone float32
 }
 
 // Factory starts a backend.
@@ -249,6 +255,9 @@ const (
 type TextInput struct {
 	Active bool
 	// Keyboard, ReturnKey and Autocorrect are hints for on-screen keyboards.
+	// Keyboard is 0 text, 1 email, 2 number, 3 phone, 4 url, 5 password.
+	// ReturnKey is 0 default, 1 done, 2 go, 3 next, 4 search, 5 send,
+	// 6 newline. Unknown values act as 0.
 	Keyboard, ReturnKey int
 	Autocorrect         bool
 	// Area is the caret or field rectangle in content logical pixels; input
@@ -286,13 +295,17 @@ type State struct {
 	Focused                          bool
 	Maximized, Minimized, Fullscreen bool
 	KeepAbove                        bool
-	CanKeepAbove                     bool
-	CanPlace                         bool
-	CanPresentPixels                 bool
-	ClickThrough                     bool
-	CursorHidden, CursorLocked       bool
-	TextInputActive                  bool
-	Decoration                       DecorationKind
+	// FellBack is true for an overlay that became an ordinary toplevel
+	// because the window system has no overlay surface and the window asked
+	// for the fallback.
+	FellBack                   bool
+	CanKeepAbove               bool
+	CanPlace                   bool
+	CanPresentPixels           bool
+	ClickThrough               bool
+	CursorHidden, CursorLocked bool
+	TextInputActive            bool
+	Decoration                 DecorationKind
 	// Insets is the frame around the content in logical pixels.
 	InsetLeft, InsetTop, InsetRight, InsetBottom int
 	Closed                                       bool
@@ -438,4 +451,39 @@ func (e *TextInputUnavailableError) Error() string {
 // Unwrap returns the equivalent MobileCapabilityError.
 func (e *TextInputUnavailableError) Unwrap() error {
 	return &MobileCapabilityError{Capability: e.Capability, Expected: e.Expected}
+}
+
+// DMAPlane is one plane of a dma-buf frame.
+type DMAPlane struct {
+	// FD is the dma-buf descriptor; the caller keeps ownership.
+	FD *os.File
+	// Offset and Stride are in bytes.
+	Offset, Stride uint32
+}
+
+// DMABufFrame is a GPU-rendered frame exported as dma-buf planes.
+type DMABufFrame struct {
+	// Key identifies the underlying buffer: frames with the same Key, size,
+	// format and modifier share one server-side import.
+	Key           uint64
+	Width, Height int
+	// Fourcc is the DRM pixel format; only the 32-bit ARGB8888 and
+	// XRGB8888 families are presented.
+	Fourcc   uint32
+	Modifier uint64
+	Planes   []DMAPlane
+	// Ready, when not nil, is a sync_file descriptor that signals when the
+	// GPU has finished rendering; Present waits for it. Ownership stays with
+	// the caller.
+	Ready *os.File
+	// Release is called once the window system no longer reads the buffer.
+	Release func()
+}
+
+// DMABufPresenter is implemented by backends that can show dma-buf frames.
+type DMABufPresenter interface {
+	// CanPresentDMABuf reports whether PresentDMABuf can work on this window.
+	CanPresentDMABuf() bool
+	// PresentDMABuf shows the frame without copying it through the CPU.
+	PresentDMABuf(f DMABufFrame) error
 }

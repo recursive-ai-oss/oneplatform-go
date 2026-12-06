@@ -33,6 +33,8 @@ type x11Backend struct {
 	shm    *x11.SHM
 	xi     *x11.XInput2
 	xfixes *x11.XFixes
+	dri3   *x11.DRI3
+	pres   *x11.Present
 	randr  *x11.RandR
 
 	atoms map[string]x11.Atom
@@ -95,6 +97,8 @@ func (b *x11Backend) init(ctx context.Context) error {
 	b.shm, _ = x11.InitSHM(ctx, b.c)
 	b.xi, _ = x11.InitXInput2(ctx, b.c)
 	b.xfixes, _ = x11.InitXFixes(ctx, b.c)
+	b.dri3, _ = x11.InitDRI3(ctx, b.c)
+	b.pres, _ = x11.InitPresent(ctx, b.c)
 	b.randr, _ = x11.InitRandR(ctx, b.c)
 	if x, err := x11.InitXKB(ctx, b.c); err == nil {
 		// Auto-repeat arrives as repeated presses without releases between.
