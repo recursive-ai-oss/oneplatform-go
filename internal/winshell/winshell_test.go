@@ -64,3 +64,12 @@ func TestPlain(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkParseChord(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, _, err := ParseChord("CTRL+ALT+SHIFT+F9"); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
