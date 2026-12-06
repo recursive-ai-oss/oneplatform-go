@@ -14,6 +14,18 @@
 //   - a single instance owns a bus name and receives the arguments of later
 //     launches through org.freedesktop.Application.
 //
+// # Windows
+//
+// Windows has no session bus; [OpenWindows] returns a [WindowsDesktop] with the
+// same services over the Win32 shell. The tray is a notification-area icon
+// (Shell_NotifyIconW, version 4) with a native menu; notifications are balloons
+// on that icon, or on a temporary one; file dialogs are IFileOpenDialog and
+// IFileSaveDialog; global shortcuts are RegisterHotKey; addresses open with
+// ShellExecuteExW; autostart is a value under the Run key; single instance
+// uses [AcquireLocal] with a socket in the user's temporary folder. Window
+// screenshots and the drag-a-region screenshot are there too. A native menu
+// bar for a window is [recursiveai.org/go/oneplatform.Window.SetMenuBar].
+//
 // # Two layers
 //
 // The services hang off a [Desktop], one connection to the session bus. A

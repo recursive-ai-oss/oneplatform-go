@@ -50,6 +50,7 @@ const (
 
 	wmContextMenu = 0x007B
 	wmMButtonUp   = 0x0208
+	wmRButtonUp   = 0x0205
 	wmTimer       = 0x0113
 	wmDestroy     = 0x0002
 	wmClose       = 0x0010

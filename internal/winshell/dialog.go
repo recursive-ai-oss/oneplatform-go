@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -132,7 +134,12 @@ func showDialog(s DialogSpec) ([]string, error) {
 		w32.DialogString(dlg, 15, s.FileName) // SetFileName
 	}
 	if s.StartDir != "" {
-		w32.DialogSetFolder(dlg, s.StartDir)
+		// A folder that does not exist makes the shell raise its own "Location is
+		// not available" box, so only a real folder is offered.
+		dir := filepath.Clean(s.StartDir)
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			w32.DialogSetFolder(dlg, dir)
+		}
 	}
 	if len(s.Filters) > 0 && s.Kind != OpenFolder {
 		specs := make([]w32.FilterSpec, len(s.Filters))

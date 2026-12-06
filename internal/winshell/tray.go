@@ -31,7 +31,6 @@ type Tray struct {
 	ownIcon bool
 	menu    *menuHandle
 	added   bool
-	version bool
 	balloon string
 }
 
@@ -108,7 +107,7 @@ func (t *Tray) data(flags uint32) *w32.NotifyIconData {
 	return d
 }
 
-// add registers the icon and selects the version 4 callback protocol
+// add registers the icon
 // (https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw).
 func (t *Tray) add() bool {
 	d := t.data(w32.NIF_MESSAGE | w32.NIF_ICON | w32.NIF_TIP | w32.NIF_SHOWTIP)
@@ -118,8 +117,9 @@ func (t *Tray) add() bool {
 	if !w32.ShellNotifyIcon(w32.NIM_ADD, d) {
 		return false
 	}
-	d.Version = w32.NotifyIconVersion4
-	w32.ShellNotifyIcon(w32.NIM_SETVERSION, d)
+	// The version 4 protocol is not selected: on current Windows 11 the shell
+	// accepted NIM_SETVERSION and then sent no callbacks at all, while the
+	// original protocol (wParam the icon id, lParam the mouse message) works.
 	t.added = true
 	return true
 }
@@ -245,23 +245,29 @@ func (t *Tray) Close() {
 	})
 }
 
-// onTray handles the notification-area callback for version 4: the low word
-// of lParam is the event, the high word the icon id, and wParam holds the
-// anchor point.
+// traceTray, when set by a test, sees every callback before it is decoded.
+var traceTray func(ev, id uint32, wp uintptr)
+
+// onTray handles the notification-area callback: wParam is the icon id and
+// the low word of lParam the mouse message or NIN_ notification.
 func (l *Loop) onTray(wp, lp uintptr) {
 	ev := uint32(lp & 0xFFFF)
-	id := uint32((lp >> 16) & 0xFFFF)
+	id := uint32(wp)
+	if traceTray != nil {
+		traceTray(ev, id, wp)
+	}
 	t := l.trays[id]
 	if t == nil {
 		return
 	}
-	x, y := int(int16(wp&0xFFFF)), int(int16((wp>>16)&0xFFFF))
+	pt := w32.GetCursorPos()
+	x, y := int(pt.X), int(pt.Y)
 	switch ev {
-	case w32.NIN_SELECT, w32.NIN_KEYSELECT:
+	case wmLButtonUp, w32.NIN_SELECT, w32.NIN_KEYSELECT:
 		t.on(Event{Kind: TrayActivate, X: x, Y: y})
 	case wmMButtonUp:
 		t.on(Event{Kind: TraySecondary, X: x, Y: y})
-	case wmContextMenu:
+	case wmRButtonUp, wmContextMenu:
 		t.popup(x, y)
 	case w32.NIN_BALLOONUSERCLICK:
 		t.on(Event{Kind: BalloonClicked, ID: t.balloon})

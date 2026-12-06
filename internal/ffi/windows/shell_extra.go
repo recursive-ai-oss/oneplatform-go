@@ -68,3 +68,17 @@ func FillRect(dc uintptr, r Rect, brush uintptr) { pFillRect.Call(dc, ptr(unsafe
 func FrameRect(dc uintptr, r Rect, brush uintptr) {
 	pFrameRect.Call(dc, ptr(unsafe.Pointer(&r)), brush)
 }
+
+var (
+	pEnumWindows     = lazy(user32, "EnumWindows")
+	pIsWindowVisible = lazy(user32, "IsWindowVisible")
+)
+
+// EnumWindows calls f for each top-level window until f returns false.
+func EnumWindows(f func(h uintptr) bool) {
+	cb := syscall.NewCallback(func(h, _ uintptr) uintptr { return b2u(f(h)) })
+	pEnumWindows.Call(cb, 0)
+}
+
+// IsWindowVisible reports the WS_VISIBLE state of a window and its parents.
+func IsWindowVisible(h uintptr) bool { r, _ := pIsWindowVisible.Call(h); return r != 0 }
