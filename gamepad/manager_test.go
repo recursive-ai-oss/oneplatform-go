@@ -58,3 +58,23 @@ func TestManagerMissingDirectory(t *testing.T) {
 		t.Error("pads from nowhere")
 	}
 }
+
+func TestSourceClose(t *testing.T) {
+	woke := 0
+	s, err := NewSource(func() { woke++ }, WithDeviceDirectory(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Manager() == nil || s.Events() == nil {
+		t.Fatal("source without manager or events")
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if woke != 0 {
+		t.Errorf("woke %d times with no pads", woke)
+	}
+}
