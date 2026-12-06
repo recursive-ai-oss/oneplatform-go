@@ -128,6 +128,12 @@ const (
 	fPrm  = dbus.ObjectPath("/org/freedesktop/secrets/prompt/u1")
 )
 
+func (f *fakeService) promptCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.prompts
+}
+
 func (f *fakeService) matches(it *fakeItem, want map[string]string) bool {
 	for k, v := range want {
 		if it.attrs[k] != v {
@@ -335,8 +341,8 @@ func TestLockedKeyringPrompt(t *testing.T) {
 	if _, err := c.Lookup(testCtx(t), attrs); !errors.Is(err, secret.ErrDismissed) {
 		t.Fatalf("dismissed prompt: %v", err)
 	}
-	if f.prompts != 1 {
-		t.Fatalf("prompts %d", f.prompts)
+	if n := f.promptCount(); n != 1 {
+		t.Fatalf("prompts %d", n)
 	}
 
 	// Locked, and the user unlocks: the lookup goes through.
@@ -347,8 +353,8 @@ func TestLockedKeyringPrompt(t *testing.T) {
 	if err != nil || string(s.Value) != "v" {
 		t.Fatalf("after unlock: %+v %v", s, err)
 	}
-	if f.prompts != 2 {
-		t.Fatalf("prompts %d", f.prompts)
+	if n := f.promptCount(); n != 2 {
+		t.Fatalf("prompts %d", n)
 	}
 }
 
