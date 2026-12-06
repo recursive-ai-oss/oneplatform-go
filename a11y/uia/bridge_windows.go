@@ -1,0 +1,235 @@
+//go:build windows
+
+package uia
+
+import (
+	"errors"
+	"runtime"
+
+	"recursiveai.org/go/oneplatform/a11y"
+	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
+)
+
+// Host is the window a bridge serves.
+type Host struct {
+	// HWND is the window handle.
+	HWND uintptr
+	// Title returns the window's title, the name of a root node without one.
+	// It is called from UI Automation's threads, so it must not wait on the
+	// window's own thread.
+	Title func() string
+	// SetHook installs fn as the handler of WM_GETOBJECT messages for the
+	// window, called on the window's thread; nil removes it. fn returns the
+	// message result and whether it handled the message.
+	SetHook func(fn func(wparam, lparam uintptr) (uintptr, bool))
+}
+
+// uiaRootObjectID is the object ID of a WM_GETOBJECT that asks for the
+// window's UI Automation provider
+// (https://learn.microsoft.com/windows/win32/winauto/wm-getobject-message-sample).
+const uiaRootObjectID = -25
+
+// eventQueue bounds the notifications waiting to be raised.
+const eventQueue = 1024
+
+// ErrUnavailable is returned when UIAutomationCore is not present.
+var ErrUnavailable = errors.New("uia: UI Automation is not available")
+
+// Attach serves p's tree to UI Automation for the window. The tree is read
+// only when a client asks for the window's provider (WM_GETOBJECT): until
+// then nothing is called on p. Close the bridge before or after the window.
+func Attach(h Host, p a11y.Provider) (*Bridge, error) {
+	if h.HWND == 0 || p == nil {
+		return nil, errors.New("uia: no window or provider")
+	}
+	if !w32.UiaAvailable() {
+		return nil, ErrUnavailable
+	}
+	b := &Bridge{host: h, p: p, elems: map[a11y.NodeID]*elem{},
+		events: make(chan a11y.Notification, eventQueue), done: make(chan struct{}), stopped: make(chan struct{})}
+	b.root = b.acquire(p.Root())
+	if b.root == nil {
+		return nil, errors.New("uia: out of memory")
+	}
+	if h.SetHook != nil {
+		h.SetHook(b.handleGetObject)
+	}
+	go b.raiseLoop()
+	return b, nil
+}
+
+// handleGetObject answers WM_GETOBJECT with the window's provider
+// (https://learn.microsoft.com/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiareturnrawelementprovider).
+func (b *Bridge) handleGetObject(wparam, lparam uintptr) (uintptr, bool) {
+	if int32(lparam) != uiaRootObjectID || b.isClosed() {
+		return 0, false
+	}
+	e := b.acquire(b.p.Root())
+	if e == nil {
+		return 0, false
+	}
+	r := w32.UiaReturnRawElementProvider(b.host.HWND, wparam, lparam, e.slot(kSimple))
+	e.release()
+	b.active.Store(true)
+	b.activations.Add(1)
+	return r, true
+}
+
+// Active reports whether UI Automation has asked for the window's tree.
+func (b *Bridge) Active() bool { return b.active.Load() }
+
+// Activations counts the times UI Automation asked for the window's tree.
+func (b *Bridge) Activations() int { return int(b.activations.Load()) }
+
+// Err returns nil: a failure to raise an event is not one the application
+// can act on.
+func (b *Bridge) Err() error { return nil }
+
+// Notify reports a change of the tree to UI Automation clients. The tree must
+// already show the change. It is safe for concurrent use and does nothing
+// when no client is listening.
+func (b *Bridge) Notify(n a11y.Notification) {
+	if b.isClosed() {
+		return
+	}
+	select {
+	case b.events <- n:
+	case <-b.done:
+	}
+}
+
+// Close disconnects the window's provider. It is safe to call twice.
+func (b *Bridge) Close() error {
+	b.closeOnce.Do(func() {
+		if b.host.SetHook != nil {
+			b.host.SetHook(nil)
+		}
+		reg.Lock()
+		b.closed = true
+		reg.Unlock()
+		close(b.done)
+		<-b.stopped
+		w32.UiaReturnRawElementProvider(b.host.HWND, 0, 0, 0)
+		if b.root != nil {
+			w32.UiaDisconnectProvider(b.root.slot(kSimple))
+			b.root.release()
+		}
+	})
+	return nil
+}
+
+// raiseLoop raises events on a thread of its own, in the multithreaded
+// apartment, in the order the application notified them.
+func (b *Bridge) raiseLoop() {
+	runtime.LockOSThread()
+	defer close(b.stopped)
+	w32.CoInitialize(true)
+	for {
+		select {
+		case <-b.done:
+			return
+		case n := <-b.events:
+			b.raise(n)
+		}
+	}
+}
+
+// raise turns a notification into UI Automation events: focus into
+// AutomationFocusChanged, name and value into property changes, state flags
+// into the property each backs, selection into ElementSelected, structure
+// into a ChildrenInvalidated change and an announcement into a notification
+// event.
+func (b *Bridge) raise(n a11y.Notification) {
+	if !w32.UiaClientsAreListening() {
+		return
+	}
+	id := n.Node
+	if id == 0 {
+		id = b.p.Root()
+	}
+	e := b.acquire(id)
+	if e == nil {
+		return
+	}
+	defer e.release()
+	prov := e.slot(kSimple)
+	node, ok := b.p.Node(id)
+	if !ok {
+		return
+	}
+	switch n.Kind {
+	case a11y.NotifyFocus:
+		w32.UiaRaiseAutomationEvent(prov, evFocusChanged)
+	case a11y.NotifyName:
+		w32.UiaRaisePropertyChanged(prov, propName, w32.Variant{}, w32.VariantBSTR(name(&node, e.ctx(&node))))
+	case a11y.NotifyValue:
+		if node.HasRange() {
+			w32.UiaRaisePropertyChanged(prov, propRangeValue, w32.Variant{}, w32.VariantR8(*node.Number))
+		} else {
+			w32.UiaRaisePropertyChanged(prov, propValueValue, w32.Variant{}, w32.VariantBSTR(valueText(&node)))
+		}
+	case a11y.NotifyStates:
+		b.raiseStates(e, &node)
+	case a11y.NotifySelection:
+		if node.States.Has(a11y.StateSelected) {
+			w32.UiaRaiseAutomationEvent(prov, evSelected)
+		}
+	case a11y.NotifyStructure:
+		var rid []int32
+		if !e.isRoot() {
+			rid = []int32{3, int32(uint32(id)), int32(uint32(uint64(id) >> 32))}
+		}
+		const childrenInvalidated = 2
+		w32.UiaRaiseStructureChanged(prov, childrenInvalidated, rid)
+	case a11y.NotifyAnnounce:
+		// ImportantMostRecent interrupts; All queues behind what is spoken.
+		const kindOther, importantMostRecent, all = 4, 1, 2
+		proc := int32(all)
+		if n.Priority == a11y.PriorityAssertive {
+			proc = importantMostRecent
+		}
+		w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID)
+	}
+}
+
+// stateSnap is the state-derived property values last reported for a node, so
+// a state notification raises a change only for what changed.
+type stateSnap struct {
+	enabled, focused, selected bool
+	toggle, expand             int32
+	pats                       patterns
+}
+
+func snapOf(n *a11y.Node) stateSnap {
+	return stateSnap{enabled: !n.States.Has(a11y.StateDisabled), focused: n.States.Has(a11y.StateFocused),
+		selected: n.States.Has(a11y.StateSelected), toggle: toggleState(n), expand: expandState(n), pats: patternsOf(n)}
+}
+
+func (b *Bridge) raiseStates(e *elem, n *a11y.Node) {
+	cur := snapOf(n)
+	reg.Lock()
+	old := e.snap
+	e.snap = &cur
+	reg.Unlock()
+	prov := e.slot(kSimple)
+	first := old == nil
+	differs := func(f func(o *stateSnap) bool) bool { return first || f(old) }
+	if differs(func(o *stateSnap) bool { return o.enabled != cur.enabled }) {
+		w32.UiaRaisePropertyChanged(prov, propEnabled, w32.Variant{}, w32.VariantBool(cur.enabled))
+	}
+	if differs(func(o *stateSnap) bool { return o.focused != cur.focused }) {
+		w32.UiaRaisePropertyChanged(prov, propHasFocus, w32.Variant{}, w32.VariantBool(cur.focused))
+	}
+	if cur.pats.has(patToggleBit) && differs(func(o *stateSnap) bool { return o.toggle != cur.toggle }) {
+		w32.UiaRaisePropertyChanged(prov, propToggle, w32.Variant{}, w32.VariantI4(cur.toggle))
+	}
+	if cur.pats.has(patExpandBit) && differs(func(o *stateSnap) bool { return o.expand != cur.expand }) {
+		w32.UiaRaisePropertyChanged(prov, propExpand, w32.Variant{}, w32.VariantI4(cur.expand))
+	}
+	if cur.pats.has(patSelItemBit) && differs(func(o *stateSnap) bool { return o.selected != cur.selected }) {
+		w32.UiaRaisePropertyChanged(prov, propSelected, w32.Variant{}, w32.VariantBool(cur.selected))
+		if cur.selected {
+			w32.UiaRaiseAutomationEvent(prov, evSelected)
+		}
+	}
+}
