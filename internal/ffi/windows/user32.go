@@ -8,17 +8,6 @@ import (
 	"unsafe"
 )
 
-// sink forces every pointer handed to the system onto the heap, where the
-// collector never moves it, whatever the caller's escape analysis would
-// have decided. Callers keep the pointee referenced until the call returns.
-var sink unsafe.Pointer
-
-// ptr returns p as the word the system receives; see sink.
-func ptr(p unsafe.Pointer) uintptr {
-	sink = p
-	return uintptr(sink)
-}
-
 var (
 	pRegisterClassExW              = lazy(user32, "RegisterClassExW")
 	pUnregisterClassW              = lazy(user32, "UnregisterClassW")
