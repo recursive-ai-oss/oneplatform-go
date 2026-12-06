@@ -3,6 +3,7 @@
 package linux
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"syscall"
@@ -38,6 +39,57 @@ type dmaPresenter struct {
 	pix     map[dmaKey]*dmaEntry
 	serial  uint32
 	release map[uint32]func()
+}
+
+// DMABufFormats asks DRI3 1.2 which modifiers the server takes for the
+// window's depth 24 (XRGB8888) and depth 32 (ARGB8888) pixmaps. Window
+// modifiers come first, then the screen's.
+func (w *x11Win) DMABufFormats() ([]backend.DMABufFormat, error) {
+	if w.closed {
+		return nil, backend.ErrClosed
+	}
+	if !w.CanPresentDMABuf() {
+		return nil, backend.ErrDMABufUnsupported
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var out []backend.DMABufFormat
+	for _, f := range []struct {
+		depth  uint8
+		fourcc uint32
+	}{{24, fourccXRGB8888}, {32, fourccARGB8888}} {
+		m, err := w.b.dri3.GetSupportedModifiers(ctx, x11.Window(w.xid), f.depth, 32)
+		if err != nil {
+			var xe *x11.Error
+			if errors.As(err, &xe) { // Match or similar: this depth is unavailable
+				continue
+			}
+			return nil, err
+		}
+		if mods := mergeModifiers(m.Window, m.Screen); len(mods) > 0 {
+			out = append(out, backend.DMABufFormat{Fourcc: f.fourcc, Modifiers: mods})
+		}
+	}
+	if len(out) == 0 {
+		return nil, backend.ErrDMABufUnsupported
+	}
+	return out, nil
+}
+
+// mergeModifiers joins the window's and the screen's modifiers without
+// duplicates, window first.
+func mergeModifiers(win, screen []uint64) []uint64 {
+	var out []uint64
+	seen := map[uint64]bool{}
+	for _, l := range [][]uint64{win, screen} {
+		for _, m := range l {
+			if !seen[m] {
+				seen[m] = true
+				out = append(out, m)
+			}
+		}
+	}
+	return out
 }
 
 func (w *x11Win) CanPresentDMABuf() bool {

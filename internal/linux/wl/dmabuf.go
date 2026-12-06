@@ -4,11 +4,10 @@ package wl
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"os"
+	"sync"
 	"syscall"
 	"time"
 
@@ -47,82 +46,94 @@ type DmabufPlane struct {
 	Offset, Stride uint32
 }
 
-// dmabufState holds what the feedback object reported.
+// dmabufState holds what the compositor's default feedback (or the older
+// per-format events) reported. It is read from user goroutines while the
+// event loop updates it, so mu guards it.
 type dmabufState struct {
-	fb      *wayland.ZwpLinuxDmabufFeedbackV1
-	table   []DmabufFormat
-	formats []DmabufFormat
-	seen    map[DmabufFormat]bool
-	device  []byte
+	mu   sync.Mutex
+	fb   *wayland.ZwpLinuxDmabufFeedbackV1
+	dec  feedbackDecoder
+	feed Feedback // latest completed feedback (version 4)
+	v3   v3Formats
+	seen map[DmabufFormat]bool // every format the compositor imports, any tranche
+	flat []DmabufFormat        // seen, in announcement order
 }
 
-// initDmabuf subscribes to the compositor's format feedback (version 4) or
-// the older per-format events.
+// initDmabuf subscribes to the compositor's default format feedback
+// (version 4) or the older per-format events.
 func (d *Display) initDmabuf() {
 	if d.dmabuf == nil {
 		return
 	}
 	st := &d.dmabufInfo
 	st.seen = map[DmabufFormat]bool{}
-	add := func(f DmabufFormat) {
-		if len(st.formats) < maxDmabufFormats && !st.seen[f] {
-			st.seen[f] = true
-			st.formats = append(st.formats, f)
-		}
-	}
 	if d.dmabuf.Version() >= 4 {
-		fb := d.dmabuf.GetDefaultFeedback()
-		st.fb = fb
-		fb.OnMainDevice(func(dev []byte) { st.device = append(st.device[:0], dev...) })
-		fb.OnFormatTable(func(fd *os.File, size uint32) {
-			defer fd.Close()
-			st.table = readFormatTable(io.NewSectionReader(fd, 0, int64(size)), size)
-		})
-		fb.OnTrancheFormats(func(idx []byte) {
-			for i := 0; i+2 <= len(idx); i += 2 {
-				n := int(binary.LittleEndian.Uint16(idx[i:]))
-				if n < len(st.table) {
-					add(st.table[n])
+		st.fb = d.dmabuf.GetDefaultFeedback()
+		bindFeedback(st.fb, &st.mu, &st.dec, func(f Feedback) {
+			st.feed = f
+			st.seen = map[DmabufFormat]bool{}
+			st.flat = st.flat[:0]
+			for _, t := range f.Tranches {
+				for _, e := range t.Formats {
+					if !st.seen[e] && len(st.flat) < maxDmabufFormats {
+						st.seen[e] = true
+						st.flat = append(st.flat, e)
+					}
 				}
 			}
 		})
 		return
 	}
-	d.dmabuf.OnFormat(func(f uint32) { add(DmabufFormat{Fourcc: f}) })
-	d.dmabuf.OnModifier(func(f, hi, lo uint32) { add(DmabufFormat{Fourcc: f, Modifier: uint64(hi)<<32 | uint64(lo)}) })
+	d.dmabuf.OnFormat(func(f uint32) {
+		st.mu.Lock()
+		st.v3.addFormat(f)
+		st.refreshV3()
+		st.mu.Unlock()
+	})
+	d.dmabuf.OnModifier(func(f, hi, lo uint32) {
+		st.mu.Lock()
+		st.v3.addModifier(f, uint64(hi)<<32|uint64(lo))
+		st.refreshV3()
+		st.mu.Unlock()
+	})
 }
 
-// readFormatTable decodes the compositor's format table: entries of format
-// (u32), padding (u32) and modifier (u64), little endian
-// (linux-dmabuf-v1, zwp_linux_dmabuf_feedback_v1.format_table). The claimed
-// size is checked first, and a short table yields the whole entries it has.
-func readFormatTable(r io.Reader, size uint32) []DmabufFormat {
-	if size == 0 || size > maxFormatTable {
-		return nil
+// refreshV3 rebuilds the flat list from the version 3 events. The caller
+// holds mu.
+func (st *dmabufState) refreshV3() {
+	st.flat = st.v3.list()
+	st.seen = make(map[DmabufFormat]bool, len(st.flat))
+	for _, e := range st.flat {
+		st.seen[e] = true
 	}
-	buf := make([]byte, size)
-	n, _ := io.ReadFull(r, buf)
-	buf = buf[:n/16*16]
-	out := make([]DmabufFormat, 0, len(buf)/16)
-	for i := 0; i < len(buf); i += 16 {
-		out = append(out, DmabufFormat{
-			Fourcc:   binary.LittleEndian.Uint32(buf[i:]),
-			Modifier: binary.LittleEndian.Uint64(buf[i+8:]),
-		})
-	}
-	return out
+	st.feed = Feedback{Tranches: []Tranche{{Formats: st.flat}}}
 }
 
 // DmabufFormats lists the formats and modifiers the compositor imports, in
-// its order of preference (the first tranche first). Empty without the
-// protocol.
+// its order of preference (the first tranche first), across every tranche.
+// Empty without the protocol.
 func (d *Display) DmabufFormats() []DmabufFormat {
-	return append([]DmabufFormat(nil), d.dmabufInfo.formats...)
+	d.dmabufInfo.mu.Lock()
+	defer d.dmabufInfo.mu.Unlock()
+	return append([]DmabufFormat(nil), d.dmabufInfo.flat...)
+}
+
+// DmabufFeedback returns the compositor's latest default feedback: main
+// device and tranches. Zero without the protocol; with version 3 only, one
+// tranche holding every format and no device.
+func (d *Display) DmabufFeedback() Feedback {
+	d.dmabufInfo.mu.Lock()
+	defer d.dmabufInfo.mu.Unlock()
+	return d.dmabufInfo.feed.clone()
 }
 
 // DmabufDevice returns the compositor's preferred render device (dev_t bytes
 // as the protocol sends them), nil when unknown.
-func (d *Display) DmabufDevice() []byte { return append([]byte(nil), d.dmabufInfo.device...) }
+func (d *Display) DmabufDevice() []byte {
+	d.dmabufInfo.mu.Lock()
+	defer d.dmabufInfo.mu.Unlock()
+	return append([]byte(nil), d.dmabufInfo.feed.MainDevice...)
+}
 
 // DmabufBuffer is an imported GPU image.
 type DmabufBuffer struct {
@@ -184,7 +195,9 @@ func (d *Display) ImportDmabuf(width, height int, fourcc uint32, modifier uint64
 }
 
 func (d *Display) dmabufOffers(fourcc uint32, mod uint64) bool {
-	if len(d.dmabufInfo.formats) == 0 {
+	d.dmabufInfo.mu.Lock()
+	defer d.dmabufInfo.mu.Unlock()
+	if len(d.dmabufInfo.flat) == 0 {
 		return true // nothing reported: let the compositor judge
 	}
 	return d.dmabufInfo.seen[DmabufFormat{Fourcc: fourcc, Modifier: mod}]
@@ -291,4 +304,40 @@ func (w *Window) PresentDmabuf(ctx context.Context, b *DmabufBuffer, ready *os.F
 	})
 	w.surf.Commit()
 	return nil
+}
+
+// surfaceFeedback is a window's own dma-buf feedback.
+type surfaceFeedback struct {
+	mu   sync.Mutex
+	dec  feedbackDecoder
+	feed Feedback
+	got  bool
+}
+
+// initDmabufFeedback asks for per-surface feedback (version 4): the
+// compositor may prefer other formats or a scan-out device for this window.
+func (w *Window) initDmabufFeedback() {
+	d := w.d
+	if d.dmabuf == nil || d.dmabuf.Version() < 4 {
+		return
+	}
+	w.dmaFB = d.dmabuf.GetSurfaceFeedback(w.surf)
+	w.dmaState = &surfaceFeedback{}
+	st := w.dmaState
+	bindFeedback(w.dmaFB, &st.mu, &st.dec, func(f Feedback) { st.feed, st.got = f, true })
+}
+
+// DmabufFeedback returns the window's latest feedback: the surface's own
+// once the compositor has sent it, the display's default until then. The
+// compositor re-sends it when conditions change (for example the window moves
+// to a monitor on another GPU), so callers wanting to follow it query again.
+func (w *Window) DmabufFeedback() Feedback {
+	if st := w.dmaState; st != nil {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		if st.got {
+			return st.feed.clone()
+		}
+	}
+	return w.d.DmabufFeedback()
 }

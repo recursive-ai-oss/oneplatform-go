@@ -546,3 +546,53 @@ func TestDecodeKnownEvents(t *testing.T) {
 		t.Errorf("unknown event = %+v", u)
 	}
 }
+
+// DRI3GetSupportedModifiers: the request names the window, depth and bpp; the
+// reply carries window modifiers and then screen modifiers at byte 32.
+func TestGetSupportedModifiers(t *testing.T) {
+	c, srv := startFake(t, 0x200000, 0x1fffff)
+	dri := &DRI3{c: c, Info: ExtInfo{MajorOpcode: 131}, Major: 1, Minor: 2}
+	served := make(chan struct{})
+	defer func() { <-served }()
+	go func() {
+		defer close(served)
+		major, minor, body, _ := srv.readRequest()
+		if major != 131 || minor != dri3GetSupportedModifiers || len(body) != 8 ||
+			binary.LittleEndian.Uint32(body[0:]) != 0x42 || body[4] != 24 || body[5] != 32 {
+			t.Errorf("request = %d.%d % x", major, minor, body)
+		}
+		rest := make([]byte, 24, 24+24)
+		binary.LittleEndian.PutUint32(rest[0:], 1)
+		binary.LittleEndian.PutUint32(rest[4:], 2)
+		for _, m := range []uint64{0, 0x0100000000000001, 0x0300000000000002} {
+			rest = binary.LittleEndian.AppendUint64(rest, m)
+		}
+		srv.reply(srv.lastSeq(), 0, rest)
+	}()
+	m, err := dri.GetSupportedModifiers(testCtx(t), 0x42, 24, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Window) != 1 || m.Window[0] != 0 || len(m.Screen) != 2 || m.Screen[0] != 0x0100000000000001 || m.Screen[1] != 0x0300000000000002 {
+		t.Fatalf("modifiers = %+v", m)
+	}
+}
+
+// A reply claiming more modifiers than it carries is an error, not a panic.
+func TestGetSupportedModifiersLying(t *testing.T) {
+	c, srv := startFake(t, 0x200000, 0x1fffff)
+	dri := &DRI3{c: c, Info: ExtInfo{MajorOpcode: 131}, Major: 1, Minor: 2}
+	served := make(chan struct{})
+	defer func() { <-served }()
+	go func() {
+		defer close(served)
+		srv.readRequest()
+		rest := make([]byte, 24)
+		binary.LittleEndian.PutUint32(rest[0:], 0xffffffff)
+		binary.LittleEndian.PutUint32(rest[4:], 0xffffffff)
+		srv.reply(srv.lastSeq(), 0, rest)
+	}()
+	if _, err := dri.GetSupportedModifiers(testCtx(t), 1, 24, 32); err == nil {
+		t.Fatal("lying reply accepted")
+	}
+}

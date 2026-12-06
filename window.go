@@ -66,6 +66,10 @@ type Frame = backend.Frame
 // finished reading the buffer. Descriptors stay owned by the caller.
 type DMABufFrame = backend.DMABufFrame
 
+// DMABufFormat is a DRM pixel format and the layout modifiers a window
+// imports for it; see [Window.DMABufFormats].
+type DMABufFormat = backend.DMABufFormat
+
 // DMAPlane is one plane of a [DMABufFrame].
 type DMAPlane = backend.DMAPlane
 
@@ -349,6 +353,34 @@ func (w *Window) PresentWouldBlock(strict bool) bool { return w.impl.PresentWoul
 func (w *Window) CanPresentDMABuf() bool {
 	p, ok := w.impl.(backend.DMABufPresenter)
 	return ok && !w.closed && p.CanPresentDMABuf()
+}
+
+// DMABufFormats lists the pixel formats and modifiers the window system
+// imports for this window, so a GPU renderer can allocate buffers that
+// [Window.PresentDMABuf] shows. Modifiers are most preferred first and 0 is
+// LINEAR; formats follow the window system's preference order.
+//
+// On Wayland the list comes from the window's zwp_linux_dmabuf_v1 feedback:
+// the tranches that target the compositor's main device (all tranches when
+// none does), or the format and modifier events of version 3. On X11 it comes
+// from DRI3 GetSupportedModifiers (DRI3 1.2) for XRGB8888 (depth 24) and
+// ARGB8888 (depth 32), window modifiers before screen modifiers.
+//
+// The list is read when called, so a later call sees feedback the compositor
+// has re-sent since (for example after the window moves to another GPU);
+// callers that follow such changes query again, for instance on a scale or
+// output change. The result is a copy. Where the session cannot import
+// dma-bufs, including headless windows, it returns [ErrDMABufUnsupported] and
+// the caller presents pixels with [Window.Present].
+func (w *Window) DMABufFormats() ([]DMABufFormat, error) {
+	if w.closed {
+		return nil, ErrClosed
+	}
+	l, ok := w.impl.(backend.DMABufFormatLister)
+	if !ok {
+		return nil, ErrDMABufUnsupported
+	}
+	return l.DMABufFormats()
 }
 
 // PresentDMABuf shows a GPU frame without copying it through the CPU. It

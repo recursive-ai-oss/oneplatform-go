@@ -89,3 +89,14 @@ func ExampleWithDeviceSource() {
 	// Output:
 	// quit-requested true
 }
+
+func ExampleWindow_DMABufFormats() {
+	app, _ := oneplatform.New(oneplatform.WithBackend(oneplatform.BackendHeadless))
+	defer app.Close()
+	win, _ := app.NewWindow()
+	_, err := win.DMABufFormats()
+	if errors.Is(err, oneplatform.ErrDMABufUnsupported) {
+		fmt.Println("present pixels on the CPU")
+	}
+	// Output: present pixels on the CPU
+}
