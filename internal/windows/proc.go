@@ -137,6 +137,11 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 		w.onChar(wp)
 		return 0
 	case w32.WM_SYSCHAR:
+		// With a menu bar, DefWindowProc turns Alt+letter into SC_KEYMENU, which
+		// opens the menu whose mnemonic it is (WM_SYSCHAR documentation).
+		if w.bar != nil {
+			return w32.DefWindowProc(w.hwnd, msg, wp, lp)
+		}
 		return 0
 	case w32.WM_IME_SETCONTEXT:
 		// The program draws the pre-edit text itself: hide the system's composition window.
