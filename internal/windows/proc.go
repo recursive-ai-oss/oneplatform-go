@@ -178,10 +178,10 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 		w.onButton(btn, msg == w32.WM_XBUTTONDOWN, lp)
 		return 1 // TRUE: the message was handled (XBUTTON messages' documented result)
 	case w32.WM_MOUSEWHEEL:
-		b.emit(event.Scroll{Target: w.target(), DY: float32(int16(wp>>16)) / 120})
+		b.emit(event.Scroll{Target: w.target(), DY: float32(int16(wp>>16)) / 120, Modifiers: w.modifiers()})
 		return 0
 	case w32.WM_MOUSEHWHEEL:
-		b.emit(event.Scroll{Target: w.target(), DX: float32(int16(wp>>16)) / 120})
+		b.emit(event.Scroll{Target: w.target(), DX: float32(int16(wp>>16)) / 120, Modifiers: w.modifiers()})
 		return 0
 	case w32.WM_INPUT:
 		if w.locked {
@@ -387,7 +387,7 @@ func (w *win) onMouseMove(lp uintptr) {
 		dx, dy = x-w.lastX, y-w.lastY
 	}
 	w.lastX, w.lastY, w.haveLast = x, y, true
-	w.b.emit(event.PointerMove{Target: w.target(), X: x, Y: y, DX: dx, DY: dy})
+	w.b.emit(event.PointerMove{Target: w.target(), X: x, Y: y, DX: dx, DY: dy, Modifiers: w.modifiers()})
 }
 
 func (w *win) onButton(btn event.Button, down bool, lp uintptr) {
@@ -411,7 +411,7 @@ func (w *win) onButton(btn event.Button, down bool, lp uintptr) {
 		}
 	}
 	w.lastX, w.lastY, w.haveLast = x, y, true
-	w.b.emit(event.PointerButton{Target: w.target(), Button: btn, Down: down, X: x, Y: y})
+	w.b.emit(event.PointerButton{Target: w.target(), Button: btn, Down: down, X: x, Y: y, Modifiers: w.modifiers()})
 }
 
 // onPointer handles touch and pen contacts (WM_POINTER). It reports false for
@@ -462,7 +462,7 @@ func (w *win) onPointer(msg uint32, wp uintptr) bool {
 	x, y := w.logical(int(c.X)), w.logical(int(c.Y))
 	primary := pi.Flags&w32.POINTER_FLAG_PRIMARY != 0
 	contact := pi.Flags&w32.POINTER_FLAG_INCONTACT != 0
-	t := event.Touch{Target: w.target(), ID: int(id), X: x, Y: y, Pressure: pressure, Pointer: pk, Primary: primary}
+	t := event.Touch{Target: w.target(), ID: int(id), X: x, Y: y, Pressure: pressure, Pointer: pk, Primary: primary, Modifiers: w.modifiers()}
 	switch {
 	case msg == w32.WM_POINTERDOWN && contact:
 		w.touching[id] = true
@@ -482,7 +482,7 @@ func (w *win) onPointer(msg uint32, wp uintptr) bool {
 		}
 	default:
 		if pk == event.PointerPen { // hovering pen
-			w.b.emit(event.PointerMove{Target: w.target(), X: x, Y: y, Pointer: pk})
+			w.b.emit(event.PointerMove{Target: w.target(), X: x, Y: y, Pointer: pk, Modifiers: w.modifiers()})
 		}
 		return true
 	}
