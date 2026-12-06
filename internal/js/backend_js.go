@@ -4,7 +4,6 @@ package jsbackend
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -18,14 +17,25 @@ import (
 	"recursiveai.org/go/oneplatform/placement"
 )
 
+const (
+	// maxText bounds one committed or composing string in bytes.
+	maxText = 1 << 20
+	// maxTouches bounds the concurrent touch contacts tracked.
+	maxTouches = 32
+)
+
+// cursorCSS maps a cursor shape to its CSS name (CSS UI 4, cursor). The empty
+// string is the default, which clears the style.
+var cursorCSS = [...]string{"", "text", "pointer", "crosshair", "move", "wait", "not-allowed", "ew-resize", "ns-resize", "nesw-resize", "nwse-resize"}
+
 // DefaultCanvasID is the canvas a window uses when the program names none.
 const DefaultCanvasID = "oneplatform-canvas"
 
 // ErrNoCanvas means the page has no canvas element with the requested id.
-var ErrNoCanvas = errors.New("oneplatform: no canvas element with that id on the page")
+var ErrNoCanvas = fmt.Errorf("%w: no canvas element with that id on the page", backend.ErrNoDisplay)
 
 // ErrOneWindow means a browser page has exactly one window.
-var ErrOneWindow = errors.New("oneplatform: a browser page has one window")
+var ErrOneWindow = fmt.Errorf("%w: a browser page has one window", backend.ErrUnsupported)
 
 func init() {
 	backend.Register(backend.Browser, func(c backend.Config) (backend.Backend, error) { return newBackend(c) })
@@ -63,7 +73,7 @@ func newBackend(c backend.Config) (*be, error) {
 		id = DefaultCanvasID
 	}
 	if !js.Global().Get("document").Call("getElementById", id).Truthy() {
-		return nil, fmt.Errorf("%w: %q", ErrNoCanvas, id)
+		return nil, fmt.Errorf("%w (%q)", ErrNoCanvas, id)
 	}
 	b := &be{cfg: c, canvasID: id, pads: newPadSet(), done: make(chan struct{}), wake: make(chan struct{}, 1)}
 	b.clip = &clip{b: b}
@@ -82,22 +92,6 @@ func current() *be {
 }
 
 func (b *be) Kind() backend.Kind { return backend.Browser }
-
-// listen registers fn for a DOM event on target and keeps it alive until the
-// backend closes.
-func (b *be) listen(target js.Value, typ string, capture, passive bool, fn func(e js.Value)) {
-	f := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if len(args) > 0 {
-			fn(args[0])
-		}
-		return nil
-	})
-	opts := map[string]any{"passive": passive, "capture": capture}
-	target.Call("addEventListener", typ, f, opts)
-	b.mu.Lock()
-	b.funcs = append(b.funcs, f)
-	b.mu.Unlock()
-}
 
 // push queues an event for the next Pump.
 func (b *be) push(ev event.Event) {

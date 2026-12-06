@@ -25,10 +25,6 @@ const (
 	// maxPadButtons and maxPadAxes bound one pad's arrays.
 	maxPadButtons = 64
 	maxPadAxes    = 16
-	// maxText bounds one committed or composing string in bytes.
-	maxText = 1 << 20
-	// maxTouches bounds the concurrent touch contacts tracked.
-	maxTouches = 32
 )
 
 // pointerButton maps MouseEvent.button to a button (UI Events 3.5.1.1).
@@ -135,10 +131,6 @@ func textInputHints(keyboard, returnKey int, autocorrect bool) (inputMode, typ, 
 	}
 	return
 }
-
-// cursorCSS maps a cursor shape to its CSS name (CSS UI 4, cursor). The empty
-// string is the default, which clears the style.
-var cursorCSS = [...]string{"", "text", "pointer", "crosshair", "move", "wait", "not-allowed", "ew-resize", "ns-resize", "nesw-resize", "nwse-resize"}
 
 // clipText bounds a string from the page to max bytes without cutting a
 // UTF-8 sequence.

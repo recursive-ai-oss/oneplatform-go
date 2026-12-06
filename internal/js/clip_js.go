@@ -33,7 +33,7 @@ func (c *clip) SetText(sel int, text string) bool {
 	c.b.mu.Lock()
 	c.text = text
 	c.b.mu.Unlock()
-	swallow(api.Call("writeText", text), nil)
+	swallow(api.Call("writeText", text), "warn", "clipboard write refused", nil)
 	return true
 }
 

@@ -4,6 +4,7 @@ package jsbackend
 
 import (
 	"math"
+	"strconv"
 	"unicode/utf16"
 
 	"syscall/js"
@@ -68,7 +69,13 @@ func newWindow(b *be, spec backend.WindowSpec) (*window, error) {
 	w.focused = doc.Call("hasFocus").Bool()
 	w.scale, w.lw, w.lh = pageMetrics()
 	w.applySize()
-	canvas.Get("style").Set("touchAction", "none")
+	// The canvas is black until something is drawn, and takes touches for
+	// itself rather than scrolling the page.
+	st := canvas.Get("style")
+	st.Set("touchAction", "none")
+	if st.Get("backgroundColor").String() == "" {
+		st.Set("backgroundColor", "#000")
+	}
 	w.attach()
 	return w, nil
 }
@@ -89,8 +96,14 @@ func (w *window) applySize() {
 	w.b.mu.Lock()
 	pw, ph := int(math.Round(float64(w.lw)*w.scale)), int(math.Round(float64(w.lh)*w.scale))
 	w.b.mu.Unlock()
-	w.canvas.Set("width", pw)
-	w.canvas.Set("height", ph)
+	// Assigning either dimension clears the canvas (HTML 4.12.5.1), so only
+	// change what differs.
+	if w.canvas.Get("width").Int() != pw {
+		w.canvas.Set("width", pw)
+	}
+	if w.canvas.Get("height").Int() != ph {
+		w.canvas.Set("height", ph)
+	}
 }
 
 // on registers a listener the window removes when it closes.
@@ -151,7 +164,7 @@ func (w *window) attach() {
 // watchScale re-arms a media query on the current device pixel ratio, the
 // documented way to hear that it changed (CSSOM View, Window.devicePixelRatio).
 func (w *window) watchScale() {
-	mq := w.glob.Call("matchMedia", "(resolution: "+w.glob.Get("devicePixelRatio").Call("toString").String()+"dppx)")
+	mq := w.glob.Call("matchMedia", "(resolution: "+strconv.FormatFloat(w.glob.Get("devicePixelRatio").Float(), 'f', -1, 64)+"dppx)")
 	var f js.Func
 	f = js.FuncOf(func(js.Value, []js.Value) any {
 		mq.Call("removeEventListener", "change", f)
@@ -386,7 +399,7 @@ func (w *window) Snapshot() backend.State {
 	defer w.b.mu.Unlock()
 	return backend.State{
 		Title: w.title, Width: w.lw, Height: w.lh, Scale: float32(w.scale), DensityDPI: float32(96 * w.scale),
-		Focused: w.focused, Fullscreen: w.fullscreen || w.wantFullscreen, CanPresentPixels: !w.software,
+		Focused: w.focused, Fullscreen: w.wantFullscreen, CanPresentPixels: !w.software,
 		CursorHidden: w.hidden || w.locked || w.wantLock, CursorLocked: w.locked || w.wantLock,
 		TextInputActive: w.textActive, Decoration: backend.FrameNone, Closed: w.closed,
 	}
@@ -407,23 +420,23 @@ func (w *window) SetTitle(title string) {
 func (w *window) SetIcon([]backend.Icon, string) bool { return false }
 
 // RequestSize does nothing: the canvas follows the page.
-func (w *window) RequestSize(int, int)             {}
-func (w *window) SetSizeLimits(_, _, _, _ int)     {}
-func (w *window) MoveTo(int, int) error            { return backend.ErrUnsupported }
-func (w *window) Maximize()                        {}
-func (w *window) Minimize()                        {}
-func (w *window) Restore()                         {}
-func (w *window) StartMove()                       {}
-func (w *window) StartResize(int)                  {}
-func (w *window) ShowWindowMenu(int, int)          {}
-func (w *window) ApplyPlacement(placement.Window)  {}
+func (w *window) RequestSize(int, int)            {}
+func (w *window) SetSizeLimits(_, _, _, _ int)    {}
+func (w *window) MoveTo(int, int) error           { return backend.ErrUnsupported }
+func (w *window) Maximize()                       {}
+func (w *window) Minimize()                       {}
+func (w *window) Restore()                        {}
+func (w *window) StartMove()                      {}
+func (w *window) StartResize(int)                 {}
+func (w *window) ShowWindowMenu(int, int)         {}
+func (w *window) ApplyPlacement(placement.Window) {}
 
 func (w *window) SetKeepAbove(bool) error { return backend.ErrUnsupported }
 func (w *window) Activate(string) error {
 	w.canvas.Call("focus")
 	return nil
 }
-func (w *window) SetClickThrough(bool) error { return backend.ErrUnsupported }
+func (w *window) SetClickThrough(bool) error  { return backend.ErrUnsupported }
 func (w *window) PresentWouldBlock(bool) bool { return false }
 
 // SetFullscreen asks the browser to show the canvas fullscreen (Fullscreen API
@@ -434,7 +447,7 @@ func (w *window) SetFullscreen(on bool) {
 	w.wantFullscreen = on
 	w.b.mu.Unlock()
 	if on {
-		swallow(w.canvas.Call("requestFullscreen"), func() {
+		swallow(w.canvas.Call("requestFullscreen"), "warn", "fullscreen refused", func() {
 			w.b.mu.Lock()
 			w.wantFullscreen = false
 			w.b.mu.Unlock()
@@ -442,7 +455,7 @@ func (w *window) SetFullscreen(on bool) {
 		return
 	}
 	if w.doc.Get("fullscreenElement").Truthy() {
-		swallow(w.doc.Call("exitFullscreen"), nil)
+		swallow(w.doc.Call("exitFullscreen"), "warn", "leaving fullscreen refused", nil)
 	}
 }
 
@@ -490,7 +503,7 @@ func (w *window) SetCursorLocked(on bool) {
 	if on {
 		// requestPointerLock returns a promise in current browsers and nothing
 		// in older ones; swallow handles both.
-		swallow(w.canvas.Call("requestPointerLock"), func() {
+		swallow(w.canvas.Call("requestPointerLock"), "error", "pointer lock refused", func() {
 			w.b.mu.Lock()
 			w.wantLock = false
 			w.b.mu.Unlock()
@@ -503,16 +516,24 @@ func (w *window) SetCursorLocked(on bool) {
 }
 
 // swallow attaches a rejection handler to a value that may be a promise, so a
-// refused request is not an unhandled rejection; onRefuse runs on refusal.
-func swallow(v js.Value, onRefuse func()) {
+// refused request is not an unhandled rejection. The refusal is reported on
+// the console at the given level, with the browser's reason, because a program
+// that asked for the pointer lock without a user gesture wants to know why it
+// did not get it; onRefuse runs on refusal.
+func swallow(v js.Value, level, what string, onRefuse func()) {
 	if !v.Truthy() || v.Get("catch").Type() != js.TypeFunction {
 		return
 	}
 	var f js.Func
-	f = js.FuncOf(func(js.Value, []js.Value) any {
+	f = js.FuncOf(func(_ js.Value, a []js.Value) any {
 		if onRefuse != nil {
 			onRefuse()
 		}
+		reason := ""
+		if len(a) > 0 && a[0].Truthy() {
+			reason = ": " + a[0].Get("name").String() + ": " + a[0].Get("message").String()
+		}
+		js.Global().Get("console").Call(level, "oneplatform: "+what+reason)
 		f.Release()
 		return nil
 	})
@@ -570,7 +591,7 @@ func (w *window) SetTextInput(ti backend.TextInput) error {
 	return nil
 }
 
-func itoa(n int) string { return js.ValueOf(n).Call("toString").String() }
+func itoa(n int) string { return strconv.Itoa(n) }
 
 // makeInput builds the hidden text field that receives the soft keyboard and
 // input method. It is invisible but laid out where the program's caret is,

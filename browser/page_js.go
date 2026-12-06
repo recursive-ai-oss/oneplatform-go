@@ -7,8 +7,8 @@ import (
 	"syscall/js"
 
 	"recursiveai.org/go/oneplatform"
-	jsbackend "recursiveai.org/go/oneplatform/internal/js"
 	"recursiveai.org/go/oneplatform/gamepad"
+	jsbackend "recursiveai.org/go/oneplatform/internal/js"
 	"recursiveai.org/go/oneplatform/keys"
 )
 
