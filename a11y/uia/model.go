@@ -49,6 +49,7 @@ const (
 	patSelItem     = 10010
 	patToggle      = 10015
 	propBounds     = 30001
+	propProcessID  = 30002
 	propControl    = 30003
 	propLocalized  = 30004
 	propName       = 30005
