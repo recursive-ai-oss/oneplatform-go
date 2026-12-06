@@ -176,8 +176,11 @@ func (b *Bridge) raise(n a11y.Notification) {
 	if !listening {
 		return
 	}
+	// A notification for a node the tree does not hold (an announcement for
+	// the window, or one for a node a swapped tree dropped) goes to the window's
+	// root, the element UI Automation knows the window by.
 	id := n.Node
-	if id == 0 {
+	if _, known := b.p.Node(id); id == 0 || !known {
 		id = b.p.Root()
 	}
 	e := b.acquire(id)
@@ -212,7 +215,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 	case a11y.NotifyStructure:
 		var rid []int32
 		if !e.isRoot() {
-			rid = []int32{3, int32(uint32(id)), int32(uint32(uint64(id) >> 32))}
+			rid = []int32{3, b.runtimeIndex(id)}
 		}
 		const childrenInvalidated = 2
 		lg("UiaRaiseStructureChanged", w32.UiaRaiseStructureChanged(prov, childrenInvalidated, rid))
@@ -224,7 +227,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 			proc = importantMostRecent
 		}
 		probeLog("calling UiaRaiseNotification text=%q", n.Text)
-		lg("UiaRaiseNotification", w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID))
+		lg("UiaRaiseNotification", w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, "announcement"))
 	}
 }
 

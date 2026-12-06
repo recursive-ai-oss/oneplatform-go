@@ -193,6 +193,7 @@ type Bridge struct {
 
 	elems  map[a11y.NodeID]*elem // guarded by reg
 	closed bool                  // guarded by reg
+	index  map[a11y.NodeID]int32 // 32-bit runtime indexes of ids that do not fit; guarded by reg
 	root   *elem
 
 	active      atomic.Bool
@@ -594,7 +595,7 @@ func (e *elem) runtimeID(out, _, _ uintptr) uint32 {
 		return sOK
 	}
 	const uiaAppendRuntimeID = 3
-	psa := w32.NewSafeArrayI4([]int32{uiaAppendRuntimeID, int32(uint32(e.id)), int32(uint32(uint64(e.id) >> 32))})
+	psa := w32.NewSafeArrayI4([]int32{uiaAppendRuntimeID, e.b.runtimeIndex(e.id)})
 	w32.Store(out, psa)
 	return sOK
 }
@@ -899,4 +900,25 @@ func (e *elem) expandState(out, _, _ uintptr) uint32 {
 		return elementGone
 	}
 	return putI32(out, expandState(&n))
+}
+
+// runtimeIndex is the 32-bit number a node has in its runtime identifier: the
+// node's ID when that is a positive 32-bit value, else a stable index handed
+// out once per ID and never reused while the bridge lives, so two nodes never
+// share an identifier.
+func (b *Bridge) runtimeIndex(id a11y.NodeID) int32 {
+	if id > 0 && id < 1<<30 {
+		return int32(id)
+	}
+	reg.Lock()
+	defer reg.Unlock()
+	if v, ok := b.index[id]; ok {
+		return v
+	}
+	if b.index == nil {
+		b.index = map[a11y.NodeID]int32{}
+	}
+	v := int32(1<<30) + int32(len(b.index))
+	b.index[id] = v
+	return v
 }
