@@ -2,6 +2,7 @@ package oneplatform_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -55,4 +56,36 @@ func ExampleInjector_touch() {
 	// touch
 	// pointer-move
 	// pointer-button true
+}
+
+func ExampleWindow_PresentDMABuf() {
+	app, _ := oneplatform.New(oneplatform.WithBackend(oneplatform.BackendHeadless))
+	defer app.Close()
+	win, _ := app.NewWindow()
+	// Without DRI3 or a compositor's dma-buf support the program reads its GPU
+	// frame back and uses Present instead.
+	if !win.CanPresentDMABuf() {
+		err := win.PresentDMABuf(oneplatform.DMABufFrame{Width: 1, Height: 1})
+		fmt.Println(errors.Is(err, oneplatform.ErrUnsupported))
+	}
+	// Output:
+	// true
+}
+
+type chanSource struct{ ch chan event.Event }
+
+func (s chanSource) Events() <-chan event.Event { return s.ch }
+func (s chanSource) Close() error               { return nil }
+
+func ExampleWithDeviceSource() {
+	src := chanSource{make(chan event.Event, 4)}
+	app, _ := oneplatform.New(oneplatform.WithBackend(oneplatform.BackendHeadless),
+		oneplatform.WithDeviceSource(func(wake func()) (oneplatform.DeviceSource, error) { return src, nil }))
+	defer app.Close()
+	src.ch <- event.QuitRequested{}
+	_ = app.Pump(context.Background(), -1)
+	ev, _ := app.Next()
+	fmt.Println(ev.Kind(), app.QuitRequested())
+	// Output:
+	// quit-requested true
 }
