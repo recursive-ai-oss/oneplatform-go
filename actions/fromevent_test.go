@@ -17,7 +17,7 @@ func TestFromEvent(t *testing.T) {
 	}{
 		{"key", event.Key{Key: keys.KeySpace, Down: true}, KeyEvent(keys.KeySpace, true), true},
 		{"button", event.PointerButton{Button: event.Right, Down: true}, MouseButtonEvent(MouseRight, true), true},
-		{"scroll flips", event.Scroll{DX: 1, DY: 2}, WheelEvent(1, -2), true},
+		{"scroll", event.Scroll{DX: 1, DY: 2}, WheelEvent(1, 2), true},
 		{"touch move is down", event.Touch{Phase: event.TouchMove, ID: 3, X: 4, Y: 5}, TouchEvent(3, 4, 5, true), true},
 		{"touch cancel is up", event.Touch{Phase: event.TouchCancel, ID: 3}, TouchEvent(3, 0, 0, false), true},
 		{"pad button", event.GamepadButton{Pad: 1, Button: int(gamepad.East), Down: true}, PadButtonEvent(1, gamepad.East, true), true},

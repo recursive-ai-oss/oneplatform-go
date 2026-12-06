@@ -10,10 +10,9 @@ import (
 // input state (resizes, focus, text and so on), which the caller handles
 // itself.
 //
-// A scroll flips sign: [event.Scroll] reports positive DY when the content
-// should move up (the wheel turned towards the user), while an [EventWheel]
-// is positive away from the user. Touch moves and downs both report the
-// finger down at its new position; a cancelled contact counts as lifted.
+// A scroll keeps its sign: the window backends report a wheel turned away
+// from the user (X11 button 4) as positive DY, as an [EventWheel] does. Touch
+// moves and downs both report the finger down at its new position; a cancelled contact counts as lifted.
 func FromEvent(ev event.Event) (Event, bool) {
 	switch e := ev.(type) {
 	case event.Key:
@@ -24,7 +23,7 @@ func FromEvent(ev event.Event) (Event, bool) {
 		}
 		return MouseButtonEvent(MouseButton(e.Button), e.Down), true
 	case event.Scroll:
-		return WheelEvent(float64(e.DX), -float64(e.DY)), true
+		return WheelEvent(float64(e.DX), float64(e.DY)), true
 	case event.Touch:
 		down := e.Phase == event.TouchDown || e.Phase == event.TouchMove
 		return TouchEvent(e.ID, float64(e.X), float64(e.Y), down), true
