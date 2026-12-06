@@ -4,6 +4,7 @@ package windows
 
 import (
 	"errors"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 )
@@ -18,6 +19,17 @@ var (
 	pGetCurPkgFamilyName   = lazy(kernel32, "GetCurrentPackageFamilyName")
 )
 
+// escape forces what pin is given onto the heap, so its address stays valid
+// during a system call; unlike a plain global it is safe from any goroutine,
+// which the toast calls (made from whatever thread shows a notification) need.
+var escape atomic.Value
+
+// pin returns p as the word the system receives, keeping the value on the heap.
+func pin(p unsafe.Pointer) uintptr {
+	escape.Store(p)
+	return uintptr(p)
+}
+
 // appModelNoPackage is APPMODEL_ERROR_NO_PACKAGE, the answer of the package
 // queries for a process without identity
 // (https://learn.microsoft.com/windows/win32/api/appmodel/nf-appmodel-getcurrentpackagefullname).
@@ -25,12 +37,12 @@ const appModelNoPackage = 15700
 
 func packageString(p Proc) (string, bool) {
 	var n uint32
-	r, _ := p.Call(ptr(unsafe.Pointer(&n)), 0)
+	r, _ := p.Call(pin(unsafe.Pointer(&n)), 0)
 	if r == appModelNoPackage || n == 0 || n > 4096 {
 		return "", false
 	}
 	buf := make([]uint16, n)
-	r, _ = p.Call(ptr(unsafe.Pointer(&n)), ptr(unsafe.Pointer(&buf[0])))
+	r, _ = p.Call(pin(unsafe.Pointer(&n)), pin(unsafe.Pointer(&buf[0])))
 	if r != 0 {
 		return "", false
 	}
@@ -76,22 +88,22 @@ func ToastSetting() (string, error) {
 	pRoInitialize.Call(1) // RO_INIT_MULTITHREADED; already-initialised is fine
 	class := UTF16("Windows.UI.Notifications.ToastNotificationManager")
 	var hs uintptr
-	if r, _ := pWindowsCreateString.Call(ptr(unsafe.Pointer(&class[0])), uintptr(len(class)-1), ptr(unsafe.Pointer(&hs))); r != 0 {
+	if r, _ := pWindowsCreateString.Call(pin(unsafe.Pointer(&class[0])), uintptr(len(class)-1), pin(unsafe.Pointer(&hs))); r != 0 {
 		return "", HRESULT(int32(r))
 	}
 	defer pWindowsDeleteString.Call(hs)
 	var statics uintptr
-	if r, _ := pRoGetActivationFactry.Call(hs, ptr(unsafe.Pointer(&iidToastManagerStatics)), ptr(unsafe.Pointer(&statics))); int32(r) < 0 {
+	if r, _ := pRoGetActivationFactry.Call(hs, pin(unsafe.Pointer(&iidToastManagerStatics)), pin(unsafe.Pointer(&statics))); int32(r) < 0 {
 		return "", HRESULT(int32(r))
 	}
 	defer Release(statics)
 	var notifier uintptr
-	if hr := VtblCall(statics, slotCreateToastNotifier, ptr(unsafe.Pointer(&notifier))); hr.Failed() {
+	if hr := VtblCall(statics, slotCreateToastNotifier, pin(unsafe.Pointer(&notifier))); hr.Failed() {
 		return "", hr
 	}
 	defer Release(notifier)
 	var setting int32
-	if hr := VtblCall(notifier, slotToastNotifierSetting, ptr(unsafe.Pointer(&setting))); hr.Failed() {
+	if hr := VtblCall(notifier, slotToastNotifierSetting, pin(unsafe.Pointer(&setting))); hr.Failed() {
 		return "", hr
 	}
 	if setting < 0 || int(setting) >= len(toastSettings) {
