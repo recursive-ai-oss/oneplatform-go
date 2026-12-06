@@ -13,7 +13,6 @@ import (
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/gamepad"
 	"recursiveai.org/go/oneplatform/internal/backend"
-	"recursiveai.org/go/oneplatform/keys"
 	"recursiveai.org/go/oneplatform/placement"
 )
 
@@ -52,7 +51,6 @@ type be struct {
 
 	mu    sync.Mutex
 	queue []event.Event
-	mods  []keys.Modifiers // modifiers of each mouse pointer and wheel event queued, in order
 	win   *window
 	pads  *padSet
 	clip  *clip
@@ -75,7 +73,7 @@ func newBackend(c backend.Config) (*be, error) {
 	if !js.Global().Get("document").Call("getElementById", id).Truthy() {
 		return nil, fmt.Errorf("%w (%q)", ErrNoCanvas, id)
 	}
-	b := &be{cfg: c, canvasID: id, pads: newPadSet(), done: make(chan struct{}), wake: make(chan struct{}, 1)}
+	b := &be{cfg: c, canvasID: id, pads: newPadSet(c.StickDeadZone, c.TriggerDeadZone), done: make(chan struct{}), wake: make(chan struct{}, 1)}
 	b.clip = &clip{b: b}
 	curMu.Lock()
 	cur = b
@@ -98,20 +96,6 @@ func (b *be) push(ev event.Event) {
 	b.mu.Lock()
 	if !b.shut && len(b.queue) < 1<<16 {
 		b.queue = append(b.queue, ev)
-	}
-	b.mu.Unlock()
-	b.Wake()
-}
-
-// pushMouse queues a mouse pointer or wheel event and records the modifiers it
-// carried; see PointerModifiers.
-func (b *be) pushMouse(ev event.Event, m keys.Modifiers) {
-	b.mu.Lock()
-	if !b.shut && len(b.queue) < 1<<16 {
-		b.queue = append(b.queue, ev)
-		if len(b.mods) < 1<<16 {
-			b.mods = append(b.mods, m)
-		}
 	}
 	b.mu.Unlock()
 	b.Wake()
@@ -314,31 +298,6 @@ func PadState(slot int) (Gamepad, bool) {
 	return Gamepad{Name: p.Name, Mapped: p.Mapped, CanRumble: p.CanRumble, State: p.State}, true
 }
 
-// SetDeadZones sets the dead zones applied to pad sticks and triggers. The
-// browser reports the Standard Gamepad layout with the device's own
-// calibration, so the default is none.
-func SetDeadZones(stick, trigger float64) {
-	if b := current(); b != nil {
-		b.mu.Lock()
-		b.pads.dz = gamepad.DeadZones{Stick: stick, Trigger: trigger}
-		b.mu.Unlock()
-	}
-}
-
-// PointerModifiers returns, and forgets, the modifiers each mouse pointer and
-// wheel event carried since the last call, in delivery order.
-func PointerModifiers() []keys.Modifiers {
-	b := current()
-	if b == nil {
-		return nil
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	m := b.mods
-	b.mods = nil
-	return m
-}
-
 // CanvasOf returns the canvas of the window with the native handle h.
 func CanvasOf(h backend.Handle) (js.Value, bool) {
 	b := current()
@@ -352,29 +311,4 @@ func CanvasOf(h backend.Handle) (js.Value, bool) {
 		return js.Undefined(), false
 	}
 	return w.canvas, true
-}
-
-// Hints are the on-screen keyboard hints of a text input request.
-type Hints struct {
-	// Keyboard is 0 text, 1 email, 2 number, 3 phone, 4 url, 5 password.
-	Keyboard int
-	// ReturnKey is 0 default, 1 done, 2 go, 3 next, 4 search, 5 send, 6 new line.
-	ReturnKey   int
-	Autocorrect bool
-}
-
-// SetTextInputHints sets the hints the next text input request of the window
-// with handle h applies; they reset when text input stops.
-func SetTextInputHints(h backend.Handle, hints Hints) bool {
-	b := current()
-	if b == nil {
-		return false
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.win == nil || uint64(b.win.id) != h.Window {
-		return false
-	}
-	b.win.hints = hints
-	return true
 }

@@ -37,7 +37,6 @@ type window struct {
 	hidden                     bool
 	cursor                     backend.Cursor
 	textActive                 bool
-	hints                      Hints
 	input                      js.Value
 	composing                  bool
 	touches                    map[int]int // pointerId -> contact number
@@ -273,10 +272,10 @@ func (w *window) pointerHandlers(c js.Value) {
 		if locked {
 			// Pointer Lock 4: while locked the position is frozen and
 			// movementX/Y carry the motion.
-			w.b.pushMouse(event.RelativeMotion{Target: w.tgt(), DX: finite32(e.Get("movementX").Float()), DY: finite32(e.Get("movementY").Float())}, w.modsOf(e))
+			w.b.push(event.RelativeMotion{Target: w.tgt(), DX: finite32(e.Get("movementX").Float()), DY: finite32(e.Get("movementY").Float())})
 			return
 		}
-		w.b.pushMouse(event.PointerMove{Target: w.tgt(), X: x, Y: y, DX: dx, DY: dy, Pointer: kind}, w.modsOf(e))
+		w.b.push(event.PointerMove{Target: w.tgt(), X: x, Y: y, DX: dx, DY: dy, Pointer: kind, Modifiers: w.modsOf(e)})
 	})
 	down := func(e js.Value, isDown bool) {
 		kind := pointerKind(e)
@@ -297,7 +296,7 @@ func (w *window) pointerHandlers(c js.Value) {
 			// Keep the stream of moves and the release even outside the canvas.
 			w.canvas.Call("setPointerCapture", e.Get("pointerId"))
 		}
-		w.b.pushMouse(event.PointerButton{Target: w.tgt(), Button: btn, Down: isDown, X: x, Y: y}, w.modsOf(e))
+		w.b.push(event.PointerButton{Target: w.tgt(), Button: btn, Down: isDown, X: x, Y: y, Modifiers: w.modsOf(e)})
 	}
 	w.on(c, "pointerdown", false, func(e js.Value) { down(e, true) })
 	w.on(c, "pointerup", false, func(e js.Value) { down(e, false) })
@@ -310,7 +309,7 @@ func (w *window) pointerHandlers(c js.Value) {
 	w.onActive(c, "wheel", func(e js.Value) {
 		e.Call("preventDefault")
 		dx, dy := wheelNotches(e.Get("deltaX").Float(), e.Get("deltaY").Float(), e.Get("deltaMode").Int())
-		w.b.pushMouse(event.Scroll{Target: w.tgt(), DX: dx, DY: dy}, w.modsOf(e))
+		w.b.push(event.Scroll{Target: w.tgt(), DX: dx, DY: dy, Modifiers: w.modsOf(e)})
 	})
 	w.onActive(c, "contextmenu", func(e js.Value) { e.Call("preventDefault") })
 }
@@ -342,7 +341,7 @@ func (w *window) touch(e js.Value, ph event.TouchPhase, x, y float32) {
 	if ph == event.TouchDown {
 		w.canvas.Call("setPointerCapture", e.Get("pointerId"))
 	}
-	w.b.push(event.Touch{Target: w.tgt(), Phase: ph, ID: id, X: x, Y: y, Pressure: finite32(e.Get("pressure").Float()), Pointer: pointerKind(e)})
+	w.b.push(event.Touch{Target: w.tgt(), Phase: ph, ID: id, X: x, Y: y, Pressure: finite32(e.Get("pressure").Float()), Pointer: pointerKind(e), Modifiers: w.modsOf(e)})
 }
 
 // key turns a keydown or keyup into a key event, and cancels the browser's own
@@ -548,7 +547,6 @@ func (w *window) SetTextInput(ti backend.TextInput) error {
 		was := w.textActive
 		in := w.input
 		w.textActive, w.composing = false, false
-		w.hints = Hints{}
 		w.input = js.Undefined()
 		w.b.mu.Unlock()
 		if was && in.Truthy() {
@@ -559,21 +557,17 @@ func (w *window) SetTextInput(ti backend.TextInput) error {
 	}
 	w.b.mu.Lock()
 	in := w.input
-	h := w.hints
 	w.b.mu.Unlock()
-	if ti.Keyboard != 0 || ti.ReturnKey != 0 || ti.Autocorrect {
-		h = Hints{Keyboard: ti.Keyboard, ReturnKey: ti.ReturnKey, Autocorrect: ti.Autocorrect}
-	}
 	created := !in.Truthy()
 	if created {
 		in = w.makeInput()
 	}
-	mode, typ, hint, ac := textInputHints(h.Keyboard, h.ReturnKey, h.Autocorrect)
+	mode, typ, hint, ac := textInputHints(ti.Keyboard, ti.ReturnKey, ti.Autocorrect)
 	in.Set("type", typ)
 	in.Set("inputMode", mode)
 	in.Set("enterKeyHint", hint)
 	in.Call("setAttribute", "autocorrect", ac)
-	in.Set("spellcheck", h.Autocorrect)
+	in.Set("spellcheck", ti.Autocorrect)
 	st := in.Get("style")
 	st.Set("left", itoa(ti.Area.X)+"px")
 	st.Set("top", itoa(ti.Area.Y)+"px")

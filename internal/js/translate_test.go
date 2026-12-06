@@ -63,7 +63,7 @@ func std(buttons map[int]float64, axes ...float64) padSnapshot {
 }
 
 func TestPadEvents(t *testing.T) {
-	ps := newPadSet()
+	ps := newPadSet(0, 0)
 	evs := ps.poll([]padSnapshot{std(nil, 0, 0, 0, 0)})
 	if len(evs) != 1 || evs[0] != (event.GamepadConnected{Pad: 0, Name: "Pad (STANDARD)"}) {
 		t.Fatalf("connect: %#v", evs)
@@ -98,7 +98,7 @@ func TestPadEvents(t *testing.T) {
 }
 
 func TestPadNonStandardIsUnmapped(t *testing.T) {
-	ps := newPadSet()
+	ps := newPadSet(0, 0)
 	s := padSnapshot{Index: 2, Connected: true, ID: "Odd", Buttons: make([]padButton, 4), Axes: []float64{0, 0}}
 	ps.poll([]padSnapshot{s})
 	if p, ok := ps.info(2); !ok || p.Mapped || p.Name != "Odd" {
@@ -107,7 +107,7 @@ func TestPadNonStandardIsUnmapped(t *testing.T) {
 }
 
 func TestPadDeviceSwapReconnects(t *testing.T) {
-	ps := newPadSet()
+	ps := newPadSet(0, 0)
 	ps.poll([]padSnapshot{std(nil, 0, 0, 0, 0)})
 	b := std(nil, 0, 0, 0, 0)
 	b.ID = "Other"
@@ -118,8 +118,7 @@ func TestPadDeviceSwapReconnects(t *testing.T) {
 }
 
 func TestPadDeadZone(t *testing.T) {
-	ps := newPadSet()
-	ps.dz = gamepad.DeadZones{Stick: 0.3}
+	ps := newPadSet(0.3, 0)
 	ps.poll([]padSnapshot{std(nil, 0, 0, 0, 0)})
 	if evs := ps.poll([]padSnapshot{std(nil, 0.2, 0, 0, 0)}); len(evs) != 0 {
 		t.Errorf("inside the dead zone: %#v", evs)
@@ -135,7 +134,7 @@ func TestPadDeadZone(t *testing.T) {
 
 // A page can hand back anything; slots and arrays beyond the limits are ignored.
 func TestPadLimits(t *testing.T) {
-	ps := newPadSet()
+	ps := newPadSet(0, 0)
 	big := padSnapshot{Index: maxPads, Connected: true, ID: "x"}
 	neg := padSnapshot{Index: -1, Connected: true, ID: "x"}
 	huge := padSnapshot{Index: 1, Connected: true, ID: "x", Buttons: make([]padButton, 100000), Axes: make([]float64, 100000)}
@@ -203,7 +202,7 @@ func FuzzPadPoll(f *testing.F) {
 			s.Buttons = append(s.Buttons, padButton{Pressed: b&1 == 1, Value: v * float64(b) / 255})
 			s.Axes = append(s.Axes, v*float64(b)-1)
 		}
-		ps := newPadSet()
+		ps := newPadSet(0, 0)
 		for i := 0; i < 3; i++ {
 			for _, e := range ps.poll([]padSnapshot{s}) {
 				if a, ok := e.(event.GamepadAxis); ok && (math.IsNaN(float64(a.Value)) || a.Value < -1 || a.Value > 1) {
@@ -251,7 +250,7 @@ func FuzzRGBA(f *testing.F) {
 }
 
 func BenchmarkPadPoll(b *testing.B) {
-	ps := newPadSet()
+	ps := newPadSet(0, 0)
 	a, c := std(map[int]float64{0: 1}, 0.2, 0, 0, 0), std(nil, 0.4, 0, 0, 0)
 	ps.poll([]padSnapshot{a})
 	b.ReportAllocs()

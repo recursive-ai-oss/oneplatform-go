@@ -1,5 +1,5 @@
 // Package browser holds what only a web page has, for programs built with
-// GOOS=js GOARCH=wasm: the page's gamepad and canvas controls, animation
+// GOOS=js GOARCH=wasm: the page's canvas accessor, animation
 // frames, WebSockets, a persistent file area in IndexedDB and a development
 // control channel. The window itself, its input and its clipboard are in
 // package oneplatform and work the same as on a desktop.

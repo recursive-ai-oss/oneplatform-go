@@ -26,7 +26,7 @@ No other script is needed. The window is the canvas whose id is `oneplatform.Wit
 | Pointer, touch, pen | Pointer Events on the canvas; touch contacts are numbered from 0. Positions are CSS pixels in the canvas. |
 | Wheel | `wheel`, in notches (a notch is 100 pixels, one line, or ten lines for pages). |
 | Keys | `KeyboardEvent.code` through `keys.FromDOMCode`. The browser's own action is cancelled except for Control/Meta shortcuts and printable keys while a text field is active. |
-| Text and input methods | `Window.SetTextInput` places a hidden `<input>` at the area; `beforeinput` becomes `event.Text`, composition events become `event.Composition`. `browser.SetTextInputHints` sets `inputmode`, `type`, `enterkeyhint` and `autocorrect`. |
+| Text and input methods | `Window.SetTextInput` places a hidden `<input>` at the area; `beforeinput` becomes `event.Text`, composition events become `event.Composition`. `Window.SetTextInputOptions` sets `inputmode`, `type`, `enterkeyhint` and `autocorrect`. |
 | Clipboard | `navigator.clipboard.writeText` for writes (needs a user gesture); reads return the last written or pasted text, because the browser's read is asynchronous and prompts. Up to `browser.MaxClipboardText` (4 MiB). No primary selection. |
 | Cursor, fullscreen, pointer lock | `style.cursor`, the Fullscreen API, the Pointer Lock API. The browser may refuse (it wants a user gesture): the window state follows its answer, and a refused lock is logged on the console. While locked, `event.RelativeMotion` replaces pointer moves. |
 | Pixels | `Window.Present` converts to straight RGBA and calls `putImageData`, only for the damaged rectangles. A window opened with `oneplatform.SoftwareSurface` leaves the canvas to the program (WebGL, WebGPU through `browser.Canvas`) and `Present` returns `ErrUnsupported`. |
@@ -37,4 +37,4 @@ Idle cost: no animation frame is requested unless `browser.StartFrames` runs, an
 
 ## Only in a page
 
-Package `browser` has what desktops do not: `StartFrames`/`StopFrames`, `DialWebSocket`, `Files` (a persistent byte store in IndexedDB, synchronous reads from memory), `SetControlHandler` (answers `globalThis.oneplatformControl(message)` for development tools), and the gamepad and canvas accessors.
+Package `browser` has what desktops do not: `StartFrames`/`StopFrames`, `DialWebSocket`, `Files` (a persistent byte store in IndexedDB, synchronous reads from memory), `SetControlHandler` (answers `globalThis.oneplatformControl(message)` for development tools), and the canvas accessor.

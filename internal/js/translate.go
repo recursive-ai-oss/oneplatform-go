@@ -229,8 +229,9 @@ type padSet struct {
 	dz    gamepad.DeadZones
 }
 
-func newPadSet() *padSet {
-	return &padSet{byIdx: map[int]gamepad.PadID{}, last: map[int]string{}}
+// newPadSet follows pads with the given dead zones, fractions of full travel.
+func newPadSet(stick, trigger float32) *padSet {
+	return &padSet{byIdx: map[int]gamepad.PadID{}, last: map[int]string{}, dz: gamepad.DeadZones{Stick: float64(stick), Trigger: float64(trigger)}}
 }
 
 // poll applies one reading of every slot and returns the resulting events in

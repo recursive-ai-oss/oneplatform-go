@@ -9,7 +9,6 @@ import (
 	"recursiveai.org/go/oneplatform"
 	"recursiveai.org/go/oneplatform/gamepad"
 	jsbackend "recursiveai.org/go/oneplatform/internal/js"
-	"recursiveai.org/go/oneplatform/keys"
 )
 
 // Gamepad is a pad the page reports.
@@ -33,41 +32,11 @@ func GamepadAt(slot int) (g Gamepad, ok bool) {
 	return Gamepad(p), ok
 }
 
-// SetGamepadDeadZones sets the dead zones applied to sticks and triggers,
-// each 0 up to (not including) 1; see gamepad.DeadZones. The default is none:
-// the browser reports calibrated values already.
-func SetGamepadDeadZones(stick, trigger float64) { jsbackend.SetDeadZones(stick, trigger) }
-
-// PointerModifiers returns, and forgets, the modifier keys that were down for
-// each mouse pointer and wheel event delivered since the last call, in
-// delivery order. Events of touch contacts have no entry. It exists because
-// pointer events do not carry modifiers themselves; programs normally read
-// oneplatform.Input.Modifiers.
-func PointerModifiers() []keys.Modifiers { return jsbackend.PointerModifiers() }
-
 // Canvas returns the canvas element a window draws into, for a program that
 // takes it over for WebGL or WebGPU. Ask for a drawing context only on a
 // window opened with oneplatform.SoftwareSurface, which leaves the canvas to
 // the program; Present uses a 2D context.
 func Canvas(h oneplatform.Handle) (js.Value, bool) { return jsbackend.CanvasOf(h) }
-
-// TextInputHints are the on-screen keyboard hints of a text field.
-type TextInputHints struct {
-	// Keyboard is 0 text, 1 email, 2 number, 3 phone, 4 url, 5 password.
-	Keyboard int
-	// ReturnKey is 0 default, 1 done, 2 go, 3 next, 4 search, 5 send, 6 new line.
-	ReturnKey int
-	// Autocorrect turns on the browser's autocorrection and spell checking.
-	Autocorrect bool
-}
-
-// SetTextInputHints sets the hints the window's next text input request uses
-// (inputmode, type, enterkeyhint and autocorrect of the hidden field); they
-// reset when text input stops. It reports false for a handle that is not the
-// page's window.
-func SetTextInputHints(h oneplatform.Handle, hints TextInputHints) bool {
-	return jsbackend.SetTextInputHints(h, jsbackend.Hints(hints))
-}
 
 // --- animation frames ---
 
