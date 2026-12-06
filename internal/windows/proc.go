@@ -1,0 +1,491 @@
+//go:build windows
+
+package windows
+
+import (
+	"math"
+
+	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/keys"
+
+	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
+)
+
+func loword(v uintptr) int { return int(int16(v & 0xFFFF)) }
+func hiword(v uintptr) int { return int(int16((v >> 16) & 0xFFFF)) }
+
+func (w *win) target() event.Target { return event.Target{Window: w.id} }
+
+// logical converts a client pixel to logical pixels.
+func (w *win) logical(v int) float32 { return float32(float64(v) / w.scale) }
+
+// proc is the window procedure of one window.
+func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
+	b := w.b
+	switch msg {
+	case w32.WM_GETMINMAXINFO:
+		w.minMax(lp)
+		return 0
+	case w32.WM_NCCALCSIZE:
+		if wp != 0 && w.frame != backend.FrameServer && !w.fullscreen && w.spec.Role != backend.Overlay && w.spec.Role != backend.Popup {
+			// The program draws the frame: the client area is the whole window.
+			// A maximized window overhangs its monitor by the border, so trim it.
+			if w32.IsZoomed(w.hwnd) {
+				r := w32.Load[w32.Rect](lp)
+				bx := int32(w32.GetSystemMetrics(32) + w32.GetSystemMetrics(92)) // SM_CXSIZEFRAME + SM_CXPADDEDBORDER
+				by := int32(w32.GetSystemMetrics(33) + w32.GetSystemMetrics(92))
+				r.Left, r.Right, r.Top, r.Bottom = r.Left+bx, r.Right-bx, r.Top+by, r.Bottom-by
+				w32.Store(lp, r)
+			}
+			return 0
+		}
+	case w32.WM_NCHITTEST:
+		if w.frame == backend.FrameClient && w.spec.Resizable && !w32.IsZoomed(w.hwnd) && !w.fullscreen {
+			if ht := w.edgeHit(lp); ht != 0 {
+				return ht
+			}
+		}
+	case w32.WM_SIZE:
+		if wp != w32.SIZE_MINIMIZED {
+			cw, ch := loword(lp)&0xFFFF, hiword(lp)&0xFFFF
+			changed := cw != w.cw || ch != w.ch
+			w.cw, w.ch = cw, ch
+			if w.created && changed {
+				b.emit(event.Resize{Target: w.target(), Width: int(math.Round(w.lg(cw))), Height: int(math.Round(w.lg(ch)))})
+			}
+		}
+		w.emitState()
+		return 0
+	case w32.WM_MOVE:
+		if !w32.IsIconic(w.hwnd) {
+			w.x, w.y = loword(lp), hiword(lp)
+			if w.created {
+				b.emit(event.Move{Target: w.target(), X: w.x, Y: w.y})
+			}
+		}
+		return 0
+	case w32.WM_DPICHANGED:
+		dpi := uint32(wp>>16) & 0xFFFF
+		if dpi == 0 {
+			dpi = uint32(wp & 0xFFFF)
+		}
+		if dpi != 0 {
+			w.dpi, w.scale = dpi, float64(dpi)/96
+			r := w32.Load[w32.Rect](lp)
+			w32.SetWindowPos(w.hwnd, 0, r.Left, r.Top, int32(r.W()), int32(r.H()), w32.SWP_NOZORDER|w32.SWP_NOACTIVATE)
+			w.refreshGeometry()
+			b.emit(event.ScaleChanged{Target: w.target(), Scale: float32(w.scale)})
+		}
+		return 0
+	case w32.WM_CLOSE:
+		b.emit(event.CloseRequested{Target: w.target()})
+		return 0
+	case w32.WM_DESTROY:
+		w.onDestroy()
+		return 0
+	case w32.WM_ERASEBKGND:
+		if w.dib != nil {
+			return 1
+		}
+	case w32.WM_PAINT:
+		w.paint()
+		return 0
+	case w32.WM_SETFOCUS:
+		if !w.focused {
+			w.focused = true
+			b.emit(event.Focus{Target: w.target(), Focused: true})
+		}
+		return 0
+	case w32.WM_KILLFOCUS:
+		w.onKillFocus()
+		return 0
+	case w32.WM_MOUSEACTIVATE:
+		if w.ex&w32.WS_EX_NOACTIVATE != 0 {
+			return w32.MA_NOACTIVATE
+		}
+	case w32.WM_SETCURSOR:
+		if loword(lp)&0xFFFF == w32.HTCLIENT {
+			w32.SetCursor(w.cursorHandle())
+			return 1
+		}
+	case w32.WM_SYSCOMMAND:
+		// A bare Alt or F10 press would enter the (empty) menu loop and hold the
+		// program's keyboard; only Alt+Space, the window menu, is wanted.
+		if wp&0xFFF0 == w32.SC_KEYMENU && lp != ' ' {
+			return 0
+		}
+	case w32.WM_KEYDOWN, w32.WM_SYSKEYDOWN:
+		w.onKey(wp, lp, true)
+		if msg == w32.WM_KEYDOWN {
+			return 0
+		}
+	case w32.WM_KEYUP, w32.WM_SYSKEYUP:
+		w.onKey(wp, lp, false)
+		if msg == w32.WM_KEYUP {
+			return 0
+		}
+	case w32.WM_CHAR:
+		w.onChar(wp)
+		return 0
+	case w32.WM_SYSCHAR:
+		return 0
+	case w32.WM_IME_SETCONTEXT:
+		// The program draws the pre-edit text itself: hide the system's composition window.
+		return w32.DefWindowProc(w.hwnd, msg, wp, lp&^w32.ISC_SHOWUICOMPOSITIONWINDOW)
+	case w32.WM_IME_STARTCOMPOSITION:
+		w.composing = true
+		return 0
+	case w32.WM_IME_ENDCOMPOSITION:
+		w.composing = false
+		return 0
+	case w32.WM_IME_COMPOSITION:
+		return w.onIME(lp)
+	case w32.WM_MOUSEMOVE:
+		w.onMouseMove(lp)
+		return 0
+	case w32.WM_MOUSELEAVE:
+		if w.inside && w.btnMask == 0 {
+			w.inside = false
+			b.emit(event.PointerInside{Target: w.target(), Inside: false, X: w.lastX, Y: w.lastY})
+		} else {
+			w.inside = false
+		}
+		return 0
+	case w32.WM_LBUTTONDOWN:
+		w.onButton(event.Left, true, lp)
+		return 0
+	case w32.WM_LBUTTONUP:
+		w.onButton(event.Left, false, lp)
+		return 0
+	case w32.WM_RBUTTONDOWN:
+		w.onButton(event.Right, true, lp)
+		return 0
+	case w32.WM_RBUTTONUP:
+		w.onButton(event.Right, false, lp)
+		return 0
+	case w32.WM_MBUTTONDOWN:
+		w.onButton(event.Middle, true, lp)
+		return 0
+	case w32.WM_MBUTTONUP:
+		w.onButton(event.Middle, false, lp)
+		return 0
+	case w32.WM_XBUTTONDOWN, w32.WM_XBUTTONUP:
+		btn := event.Back
+		if (wp>>16)&0xFFFF == 2 { // XBUTTON2
+			btn = event.Forward
+		}
+		w.onButton(btn, msg == w32.WM_XBUTTONDOWN, lp)
+		return 1 // TRUE: the message was handled (XBUTTON messages' documented result)
+	case w32.WM_MOUSEWHEEL:
+		b.emit(event.Scroll{Target: w.target(), DY: float32(int16(wp>>16)) / 120})
+		return 0
+	case w32.WM_MOUSEHWHEEL:
+		b.emit(event.Scroll{Target: w.target(), DX: float32(int16(wp>>16)) / 120})
+		return 0
+	case w32.WM_INPUT:
+		if w.locked {
+			if dx, dy, ok := w32.RawMouseDelta(lp); ok && (dx != 0 || dy != 0) {
+				b.emit(event.RelativeMotion{Target: w.target(), DX: float32(dx), DY: float32(dy)})
+			}
+		}
+		return w32.DefWindowProc(w.hwnd, msg, wp, lp) // required to release the raw input buffer
+	case w32.WM_POINTERDOWN, w32.WM_POINTERUPDATE, w32.WM_POINTERUP, w32.WM_POINTERCAPTURECHANGED:
+		if w.onPointer(msg, wp) {
+			return 0
+		}
+	case w32.WM_CAPTURECHANGED:
+		w.btnMask = 0
+	}
+	return w32.DefWindowProc(w.hwnd, msg, wp, lp)
+}
+
+// minMax answers WM_GETMINMAXINFO with the content limits grown by the frame.
+func (w *win) minMax(lp uintptr) {
+	if w.minW == 0 && w.minH == 0 && w.maxW == 0 && w.maxH == 0 {
+		return
+	}
+	dw, dh := w.frameSize()
+	mm := w32.Load[w32.MinMaxInfo](lp)
+	if w.minW > 0 {
+		mm.MinTrackSize.X = int32(w.ph(w.minW) + dw)
+	}
+	if w.minH > 0 {
+		mm.MinTrackSize.Y = int32(w.ph(w.minH) + dh)
+	}
+	if w.maxW > 0 {
+		mm.MaxTrackSize.X = int32(w.ph(w.maxW) + dw)
+		mm.MaxSize.X = mm.MaxTrackSize.X
+	}
+	if w.maxH > 0 {
+		mm.MaxTrackSize.Y = int32(w.ph(w.maxH) + dh)
+		mm.MaxSize.Y = mm.MaxTrackSize.Y
+	}
+	w32.Store(lp, mm)
+}
+
+// edgeHit gives the resize border a program-drawn frame still needs.
+func (w *win) edgeHit(lp uintptr) uintptr {
+	r, ok := w32.GetWindowRect(w.hwnd)
+	if !ok {
+		return 0
+	}
+	x, y := int32(int16(lp&0xFFFF)), int32(int16((lp>>16)&0xFFFF))
+	bw := int32(w.ph(6))
+	l, rt, t, bt := x < r.Left+bw, x >= r.Right-bw, y < r.Top+bw, y >= r.Bottom-bw
+	switch {
+	case t && l:
+		return w32.HTTOPLEFT
+	case t && rt:
+		return w32.HTTOPRIGHT
+	case bt && l:
+		return w32.HTBOTTOMLEFT
+	case bt && rt:
+		return w32.HTBOTTOMRIGHT
+	case l:
+		return w32.HTLEFT
+	case rt:
+		return w32.HTRIGHT
+	case t:
+		return w32.HTTOP
+	case bt:
+		return w32.HTBOTTOM
+	}
+	return 0
+}
+
+func (w *win) onDestroy() {
+	if w.closed {
+		return
+	}
+	w.closed = true
+	if w.locked {
+		w32.ClipCursor(nil)
+		w.locked = false
+	}
+	if w.grab {
+		w32.ReleaseCapture()
+	}
+	if w.dib != nil {
+		w.dib.Close()
+		w.dib = nil
+	}
+	registry.mu.Lock()
+	delete(registry.wins, w.hwnd)
+	registry.mu.Unlock()
+	delete(w.b.wins, w.hwnd)
+	if w.focused {
+		w.focused = false
+		w.b.emit(event.Focus{Target: w.target(), Focused: false})
+	}
+}
+
+func (w *win) onKillFocus() {
+	b := w.b
+	if !w.focused {
+		return
+	}
+	w.focused = false
+	for k := range keys.All() {
+		if b.keyst.Down(k) {
+			b.keyst.Key(k, false)
+			b.emit(event.Key{Target: w.target(), Key: k, Down: false})
+		}
+	}
+	w.btnMask = 0
+	b.emit(event.Focus{Target: w.target(), Focused: false})
+}
+
+// modifiers returns the held modifiers plus the lock keys' toggles.
+func (w *win) modifiers() keys.Modifiers {
+	m := w.b.keyst.Modifiers()
+	if w32.GetKeyState(w32.VK_CAPITAL)&1 != 0 {
+		m |= keys.CapsLock
+	}
+	if w32.GetKeyState(w32.VK_NUMLOCK)&1 != 0 {
+		m |= keys.NumLock
+	}
+	return m
+}
+
+func (w *win) onKey(wp, lp uintptr, down bool) {
+	scan := int(lp>>16) & 0xFF
+	ext := lp&(1<<24) != 0
+	key := keys.FromWindowsScan(scan, ext)
+	if key == keys.KeyUnknown {
+		key = keys.FromWindowsVK(int(wp))
+	}
+	ke := w.b.keyst.Key(key, down)
+	if key == keys.KeyUnknown {
+		return
+	}
+	w.b.emit(event.Key{Target: w.target(), Key: key, Modifiers: w.modifiers(), Down: down, Repeat: down && ke.Repeat})
+}
+
+// onChar delivers typed text. Control codes are keys, not text; a UTF-16
+// surrogate pair arrives as two WM_CHAR messages.
+func (w *win) onChar(wp uintptr) {
+	u := uint16(wp)
+	switch {
+	case u >= 0xD800 && u < 0xDC00:
+		w.highSurrogate = u
+		return
+	case u >= 0xDC00 && u < 0xE000:
+		hi := w.highSurrogate
+		w.highSurrogate = 0
+		if hi == 0 {
+			return
+		}
+		r := (rune(hi)-0xD800)<<10 | (rune(u) - 0xDC00) + 0x10000
+		w.b.emit(event.Text{Target: w.target(), Text: string(r)})
+		return
+	}
+	w.highSurrogate = 0
+	if u < 0x20 || u == 0x7f {
+		return
+	}
+	w.b.emit(event.Text{Target: w.target(), Text: string(rune(u))})
+}
+
+// onIME turns a composition message into Composition and Text events; the
+// message is not passed on, so the system sends no WM_CHAR for the result.
+func (w *win) onIME(lp uintptr) uintptr {
+	ctx := w32.IMEContext(w.hwnd)
+	if ctx == 0 {
+		return 0
+	}
+	defer w32.ReleaseIMEContext(w.hwnd, ctx)
+	if lp&w32.GCS_RESULTSTR != 0 {
+		if s := w32.IMEString(ctx, w32.GCS_RESULTSTR); s != "" {
+			w.b.emit(event.Composition{Target: w.target(), Text: "", CursorStart: -1, CursorEnd: -1})
+			w.b.emit(event.Text{Target: w.target(), Text: s})
+		}
+	}
+	if lp&w32.GCS_COMPSTR != 0 {
+		s := w32.IMEString(ctx, w32.GCS_COMPSTR)
+		cur := -1
+		if s != "" && lp&w32.GCS_CURSORPOS != 0 {
+			cur = w32.IMECursor(ctx)
+		}
+		w.b.emit(event.Composition{Target: w.target(), Text: s, CursorStart: cur, CursorEnd: cur})
+	}
+	return 0
+}
+
+func (w *win) onMouseMove(lp uintptr) {
+	x, y := w.logical(loword(lp)), w.logical(hiword(lp))
+	if !w.inside {
+		w.inside = true
+		w32.TrackMouseLeave(w.hwnd)
+		w.b.emit(event.PointerInside{Target: w.target(), Inside: true, X: x, Y: y})
+	}
+	if w.locked {
+		return
+	}
+	var dx, dy float32
+	if w.haveLast {
+		dx, dy = x-w.lastX, y-w.lastY
+	}
+	w.lastX, w.lastY, w.haveLast = x, y, true
+	w.b.emit(event.PointerMove{Target: w.target(), X: x, Y: y, DX: dx, DY: dy})
+}
+
+func (w *win) onButton(btn event.Button, down bool, lp uintptr) {
+	px, py := loword(lp), hiword(lp)
+	x, y := w.logical(px), w.logical(py)
+	if w.grab && down && (px < 0 || py < 0 || px >= w.cw || py >= w.ch) {
+		w.b.emit(event.PopupDismissed{Target: w.target()})
+		w32.DestroyWindow(w.hwnd)
+		return
+	}
+	bit := uint8(1) << btn
+	if down {
+		if w.btnMask == 0 && !w.grab {
+			w32.SetCapture(w.hwnd)
+		}
+		w.btnMask |= bit
+	} else {
+		w.btnMask &^= bit
+		if w.btnMask == 0 && !w.grab {
+			w32.ReleaseCapture()
+		}
+	}
+	w.lastX, w.lastY, w.haveLast = x, y, true
+	w.b.emit(event.PointerButton{Target: w.target(), Button: btn, Down: down, X: x, Y: y})
+}
+
+// onPointer handles touch and pen contacts (WM_POINTER). It reports false for
+// mouse pointers, which the mouse messages already cover. Handled contacts do
+// not reach DefWindowProc, so the system adds no emulated mouse messages: the
+// application layer decides whether a touch drives the pointer.
+func (w *win) onPointer(msg uint32, wp uintptr) bool {
+	id := uint32(wp & 0xFFFF)
+	kind := w32.PointerKind(id)
+	var pk event.PointerKind
+	switch kind {
+	case w32.PT_TOUCH:
+		pk = event.PointerTouch
+	case w32.PT_PEN:
+		pk = event.PointerPen
+	default:
+		return false
+	}
+	if msg == w32.WM_POINTERCAPTURECHANGED {
+		if w.touching[id] {
+			delete(w.touching, id)
+			w.b.emit(event.Touch{Target: w.target(), Phase: event.TouchCancel, ID: int(id), Pointer: pk})
+		}
+		return true
+	}
+	var pi w32.PointerInfo
+	pressure := float32(1)
+	if kind == w32.PT_TOUCH {
+		ti, ok := w32.GetPointerTouchInfo(id)
+		if !ok {
+			return true
+		}
+		pi = ti.Pointer
+		if ti.TouchMask&0x4 != 0 { // TOUCH_MASK_PRESSURE
+			pressure = float32(ti.Pressure) / 1024
+		}
+	} else {
+		pn, ok := w32.GetPointerPenInfo(id)
+		if !ok {
+			return true
+		}
+		pi = pn.Pointer
+		if pn.PenMask&0x1 != 0 { // PEN_MASK_PRESSURE
+			pressure = float32(pn.Pressure) / 1024
+		}
+	}
+	c := w32.ScreenToClient(w.hwnd, pi.PixelLoc)
+	x, y := w.logical(int(c.X)), w.logical(int(c.Y))
+	primary := pi.Flags&w32.POINTER_FLAG_PRIMARY != 0
+	contact := pi.Flags&w32.POINTER_FLAG_INCONTACT != 0
+	t := event.Touch{Target: w.target(), ID: int(id), X: x, Y: y, Pressure: pressure, Pointer: pk, Primary: primary}
+	switch {
+	case msg == w32.WM_POINTERDOWN && contact:
+		w.touching[id] = true
+		t.Phase = event.TouchDown
+	case msg == w32.WM_POINTERUP:
+		if !w.touching[id] {
+			return true
+		}
+		delete(w.touching, id)
+		t.Phase = event.TouchUp
+	case w.touching[id]:
+		if pi.Flags&w32.POINTER_FLAG_CANCELED != 0 {
+			delete(w.touching, id)
+			t.Phase = event.TouchCancel
+		} else {
+			t.Phase = event.TouchMove
+		}
+	default:
+		if pk == event.PointerPen { // hovering pen
+			w.b.emit(event.PointerMove{Target: w.target(), X: x, Y: y, Pointer: pk})
+		}
+		return true
+	}
+	w.b.emit(t)
+	return true
+}
