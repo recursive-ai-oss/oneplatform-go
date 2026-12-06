@@ -59,7 +59,7 @@ var iids = [nKinds]w32.GUID{
 	kRange:        {Data1: 0x36DC7AEF, Data2: 0x33E6, Data3: 0x4691, Data4: [8]byte{0xAF, 0xE1, 0x2B, 0xE7, 0x27, 0x4B, 0x3D, 0x33}},
 	kSelItem:      {Data1: 0x2ACAD808, Data2: 0xB2D4, Data3: 0x452D, Data4: [8]byte{0xA4, 0x07, 0x91, 0xFF, 0x1A, 0xD1, 0x67, 0xB2}},
 	kExpand:       {Data1: 0xD847D3A5, Data2: 0xCAB0, Data3: 0x4A98, Data4: [8]byte{0x8C, 0x32, 0xEC, 0xB4, 0x5C, 0x59, 0xAD, 0x24}},
-	kAdvise:       {Data1: 0xA407B27B, Data2: 0x0F6D, Data3: 0x4427, Data4: [8]byte{0x92, 0x92, 0x47, 0x3C, 0x7B, 0xF9, 0x3B, 0x9E}},
+	kAdvise:       {Data1: 0xA407B27B, Data2: 0x0F6D, Data3: 0x4427, Data4: [8]byte{0x92, 0x92, 0x47, 0x3C, 0x7B, 0xF9, 0x32, 0x58}},
 }
 
 var iidUnknown = w32.GUID{Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
@@ -331,6 +331,7 @@ func queryInterface(this, riid, out uintptr) uint32 {
 	}
 	e.addRef()
 	w32.Store(out, e.slot(kind))
+	probeLog("  -> offered kind=%d", kind)
 	return sOK
 }
 
@@ -343,7 +344,7 @@ func (e *elem) offers(kind int) bool {
 	case kFragmentRoot:
 		return e.isRoot()
 	case kAdvise:
-		return e.isRoot() && probeOn("advise")
+		return e.isRoot() && !probeOn("noadvise")
 	}
 	n, ok := e.node()
 	if !ok {
@@ -548,6 +549,7 @@ func (e *elem) navigate(dir, out, _ uintptr) uint32 {
 // system replaces with the window's identifier, then the node's ID in two
 // 32-bit halves.
 func (e *elem) runtimeID(out, _, _ uintptr) uint32 {
+	probeLog("RuntimeId node=%d", e.id)
 	if out == 0 {
 		return ePointer
 	}
@@ -604,6 +606,7 @@ func (g geom) offscreen(r rect) bool {
 }
 
 func (e *elem) boundingRect(out, _, _ uintptr) uint32 {
+	probeLog("BoundingRectangle node=%d", e.id)
 	if out == 0 {
 		return ePointer
 	}
@@ -632,6 +635,7 @@ func (e *elem) setFocus(_, _, _ uintptr) uint32 {
 }
 
 func (e *elem) fragmentRoot(out, _, _ uintptr) uint32 {
+	probeLog("FragmentRoot node=%d", e.id)
 	if out == 0 {
 		return ePointer
 	}

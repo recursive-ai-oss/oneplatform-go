@@ -12,7 +12,7 @@ import (
 
 // Diagnostics for tracing how UI Automation routes events to the provider.
 // They are off unless the ONEPLATFORM_UIA_PROBE environment variable lists
-// them, comma separated: "advise" (the root also answers
+// them, comma separated: "noadvise" (the root stops answering
 // IRawElementProviderAdviseEvents), "opts=<n>" (the ProviderOptions value
 // the elements report) and "log" (append QueryInterface and advise calls to
 // the file named by ONEPLATFORM_UIA_PROBE_LOG).

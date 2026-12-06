@@ -166,7 +166,9 @@ func (b *Bridge) raiseLoop() {
 // into a ChildrenInvalidated change and an announcement into a notification
 // event.
 func (b *Bridge) raise(n a11y.Notification) {
-	if !w32.UiaClientsAreListening() {
+	listening := w32.UiaClientsAreListening()
+	probeLog("raise kind=%v listening=%v", n.Kind, listening)
+	if !listening {
 		return
 	}
 	id := n.Node
@@ -214,7 +216,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 		if n.Priority == a11y.PriorityAssertive {
 			proc = importantMostRecent
 		}
-		w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID)
+		probeLog("UiaRaiseNotification -> %#x", uint32(w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID)))
 	}
 }
 
