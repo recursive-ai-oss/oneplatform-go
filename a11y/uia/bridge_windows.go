@@ -60,6 +60,11 @@ func Attach(h Host, p a11y.Provider) (*Bridge, error) {
 	if b.root == nil {
 		return nil, errors.New("uia: out of memory")
 	}
+	if probeOn("sta") && h.OnThread != nil {
+		// The window's thread answers WM_GETOBJECT and, with the diagnostics on,
+		// raises events: enter it into a single-threaded apartment.
+		h.OnThread(func() { probeLog("CoInitializeEx STA -> %#x", uint32(w32.CoInitialize(false))) })
+	}
 	if h.SetHook != nil {
 		h.SetHook(b.handleGetObject)
 	}
@@ -187,20 +192,20 @@ func (b *Bridge) raise(n a11y.Notification) {
 	}
 	switch n.Kind {
 	case a11y.NotifyFocus:
-		w32.UiaRaiseAutomationEvent(prov, evFocusChanged)
+		lg("UiaRaiseAutomationEvent", w32.UiaRaiseAutomationEvent(prov, evFocusChanged))
 	case a11y.NotifyName:
-		w32.UiaRaisePropertyChanged(prov, propName, w32.Variant{}, w32.VariantBSTR(name(&node, e.ctx(&node))))
+		lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propName, w32.Variant{}, w32.VariantBSTR(name(&node, e.ctx(&node)))))
 	case a11y.NotifyValue:
 		if node.HasRange() {
-			w32.UiaRaisePropertyChanged(prov, propRangeValue, w32.Variant{}, w32.VariantR8(*node.Number))
+			lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propRangeValue, w32.Variant{}, w32.VariantR8(*node.Number)))
 		} else {
-			w32.UiaRaisePropertyChanged(prov, propValueValue, w32.Variant{}, w32.VariantBSTR(valueText(&node)))
+			lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propValueValue, w32.Variant{}, w32.VariantBSTR(valueText(&node))))
 		}
 	case a11y.NotifyStates:
 		b.raiseStates(e, &node)
 	case a11y.NotifySelection:
 		if node.States.Has(a11y.StateSelected) {
-			w32.UiaRaiseAutomationEvent(prov, evSelected)
+			lg("UiaRaiseAutomationEvent", w32.UiaRaiseAutomationEvent(prov, evSelected))
 		}
 	case a11y.NotifyStructure:
 		var rid []int32
@@ -208,7 +213,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 			rid = []int32{3, int32(uint32(id)), int32(uint32(uint64(id) >> 32))}
 		}
 		const childrenInvalidated = 2
-		w32.UiaRaiseStructureChanged(prov, childrenInvalidated, rid)
+		lg("UiaRaiseStructureChanged", w32.UiaRaiseStructureChanged(prov, childrenInvalidated, rid))
 	case a11y.NotifyAnnounce:
 		// ImportantMostRecent interrupts; All queues behind what is spoken.
 		const kindOther, importantMostRecent, all = 4, 1, 2
@@ -216,7 +221,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 		if n.Priority == a11y.PriorityAssertive {
 			proc = importantMostRecent
 		}
-		probeLog("UiaRaiseNotification -> %#x", uint32(w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID)))
+		lg("UiaRaiseNotification", w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID))
 	}
 }
 
@@ -243,21 +248,27 @@ func (b *Bridge) raiseStates(e *elem, n *a11y.Node) {
 	first := old == nil
 	differs := func(f func(o *stateSnap) bool) bool { return first || f(old) }
 	if differs(func(o *stateSnap) bool { return o.enabled != cur.enabled }) {
-		w32.UiaRaisePropertyChanged(prov, propEnabled, w32.Variant{}, w32.VariantBool(cur.enabled))
+		lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propEnabled, w32.Variant{}, w32.VariantBool(cur.enabled)))
 	}
 	if differs(func(o *stateSnap) bool { return o.focused != cur.focused }) {
-		w32.UiaRaisePropertyChanged(prov, propHasFocus, w32.Variant{}, w32.VariantBool(cur.focused))
+		lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propHasFocus, w32.Variant{}, w32.VariantBool(cur.focused)))
 	}
 	if cur.pats.has(patToggleBit) && differs(func(o *stateSnap) bool { return o.toggle != cur.toggle }) {
-		w32.UiaRaisePropertyChanged(prov, propToggle, w32.Variant{}, w32.VariantI4(cur.toggle))
+		lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propToggle, w32.Variant{}, w32.VariantI4(cur.toggle)))
 	}
 	if cur.pats.has(patExpandBit) && differs(func(o *stateSnap) bool { return o.expand != cur.expand }) {
-		w32.UiaRaisePropertyChanged(prov, propExpand, w32.Variant{}, w32.VariantI4(cur.expand))
+		lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propExpand, w32.Variant{}, w32.VariantI4(cur.expand)))
 	}
 	if cur.pats.has(patSelItemBit) && differs(func(o *stateSnap) bool { return o.selected != cur.selected }) {
-		w32.UiaRaisePropertyChanged(prov, propSelected, w32.Variant{}, w32.VariantBool(cur.selected))
+		lg("UiaRaisePropertyChanged", w32.UiaRaisePropertyChanged(prov, propSelected, w32.Variant{}, w32.VariantBool(cur.selected)))
 		if cur.selected {
-			w32.UiaRaiseAutomationEvent(prov, evSelected)
+			lg("UiaRaiseAutomationEvent", w32.UiaRaiseAutomationEvent(prov, evSelected))
 		}
 	}
+}
+
+// lg logs the result of a UiaRaise* call when the diagnostics are on.
+func lg(name string, r w32.HRESULT) w32.HRESULT {
+	probeLog("%s -> %#x", name, uint32(r))
+	return r
 }
