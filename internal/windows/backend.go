@@ -58,10 +58,12 @@ type be struct {
 	wake   chan struct{}
 
 	// Used only on the loop thread.
-	wins  map[uintptr]*win
-	keyst keys.State
-	clip  *clipboard
-	dpi   uint32
+	wins map[uintptr]*win
+	// grabber is the popup holding the pointer capture, if any.
+	grabber *win
+	keyst   keys.State
+	clip    *clipboard
+	dpi     uint32
 }
 
 // registry maps handles to their owners for the single window procedure.

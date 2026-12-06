@@ -267,6 +267,9 @@ func (w *win) onDestroy() {
 	w.syncCursorVisibility()
 	if w.grab {
 		w32.ReleaseCapture()
+		if w.b.grabber == w {
+			w.b.grabber = nil
+		}
 	}
 	if w.dib != nil {
 		w.dib.Close()
@@ -398,24 +401,28 @@ func (w *win) onMouseMove(lp uintptr) {
 func (w *win) onButton(btn event.Button, down bool, lp uintptr) {
 	px, py := loword(lp), hiword(lp)
 	x, y := w.logical(px), w.logical(py)
-	if w.grab && down && (px < 0 || py < 0 || px >= w.cw || py >= w.ch) {
-		// The click that dismisses a grabbed popup still belongs to whatever is
-		// under it, as with an xdg_popup grab: hand it to our window there.
+	if w.grab && (px < 0 || py < 0 || px >= w.cw || py >= w.ch) {
+		// The popup holds the pointer. A press or release over another window of
+		// this program belongs to that window, as with an xdg_popup grab; a press
+		// over nothing of ours dismisses the popup.
 		pt := w32.ClientToScreen(w.hwnd, w32.Point{X: int32(px), Y: int32(py)})
-		w.b.emit(event.PopupDismissed{Target: w.target()})
-		w32.DestroyWindow(w.hwnd)
-		w.b.forwardPress(btn, pt)
+		if t := w.b.windowAt(pt, w); t != nil {
+			w.b.forwardButton(t, btn, down, pt)
+		} else if down {
+			w.b.emit(event.PopupDismissed{Target: w.target()})
+			w32.DestroyWindow(w.hwnd)
+		}
 		return
 	}
 	bit := uint8(1) << btn
 	if down {
-		if w.btnMask == 0 && !w.grab {
+		if w.btnMask == 0 && !w.grab && w.b.grabber == nil { // a grabbing popup keeps the capture
 			w32.SetCapture(w.hwnd)
 		}
 		w.btnMask |= bit
 	} else {
 		w.btnMask &^= bit
-		if w.btnMask == 0 && !w.grab {
+		if w.btnMask == 0 && !w.grab && w.b.grabber == nil {
 			w32.ReleaseCapture()
 		}
 	}
@@ -499,11 +506,27 @@ func (w *win) onPointer(msg uint32, wp uintptr) bool {
 	return true
 }
 
-// forwardPress posts a button press at a screen point to the window of this
-// backend under it, if any.
-func (b *be) forwardPress(btn event.Button, pt w32.Point) {
-	msg := [...]uint32{event.Left: w32.WM_LBUTTONDOWN, event.Right: w32.WM_RBUTTONDOWN, event.Middle: w32.WM_MBUTTONDOWN,
+// windowAt returns the window of this backend under a screen point, other than skip.
+func (b *be) windowAt(pt w32.Point, skip *win) *win {
+	for _, t := range b.winList() {
+		if t == skip || t.closed || w32.IsIconic(t.hwnd) {
+			continue
+		}
+		if r, ok := w32.GetWindowRect(t.hwnd); ok && pt.X >= r.Left && pt.X < r.Right && pt.Y >= r.Top && pt.Y < r.Bottom {
+			return t
+		}
+	}
+	return nil
+}
+
+// forwardButton posts a button press or release at a screen point to t.
+func (b *be) forwardButton(t *win, btn event.Button, down bool, pt w32.Point) {
+	down4 := [...]uint32{event.Left: w32.WM_LBUTTONDOWN, event.Right: w32.WM_RBUTTONDOWN, event.Middle: w32.WM_MBUTTONDOWN,
 		event.Back: w32.WM_XBUTTONDOWN, event.Forward: w32.WM_XBUTTONDOWN}[btn]
+	msg := down4
+	if !down {
+		msg++ // each UP message follows its DOWN message by one
+	}
 	var wp uintptr
 	switch btn {
 	case event.Back:
@@ -511,14 +534,6 @@ func (b *be) forwardPress(btn event.Button, pt w32.Point) {
 	case event.Forward:
 		wp = 2 << 16
 	}
-	for _, t := range b.winList() {
-		if t.closed || w32.IsIconic(t.hwnd) {
-			continue
-		}
-		if r, ok := w32.GetWindowRect(t.hwnd); ok && pt.X >= r.Left && pt.X < r.Right && pt.Y >= r.Top && pt.Y < r.Bottom {
-			c := w32.ScreenToClient(t.hwnd, pt)
-			w32.PostMessage(t.hwnd, msg, wp, uintptr(uint16(c.X))|uintptr(uint16(c.Y))<<16)
-			return
-		}
-	}
+	c := w32.ScreenToClient(t.hwnd, pt)
+	w32.PostMessage(t.hwnd, msg, wp, uintptr(uint16(c.X))|uintptr(uint16(c.Y))<<16)
 }

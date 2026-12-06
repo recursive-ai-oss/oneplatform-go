@@ -285,11 +285,16 @@ func BenchmarkPresent1080p(b *testing.B) {
 func TestCursorHidden(t *testing.T) {
 	r := newRig(t)
 	w, _ := r.b.NewWindow(backend.WindowSpec{ID: 1, Width: 200, Height: 200, Resizable: true})
-	before, _ := w32.CursorShowing()
+	// The display counter belongs to the loop thread's input queue, so ask from there.
+	query := func() (showing bool) {
+		r.b.(*be).do(func() { showing, _ = w32.CursorShowing() })
+		return showing
+	}
+	before := query()
 	w.SetCursorHidden(true)
-	hidden, _ := w32.CursorShowing()
+	hidden := query()
 	w.SetCursorHidden(false)
-	after, _ := w32.CursorShowing()
+	after := query()
 	t.Logf("showing before=%v hidden=%v after=%v", before, hidden, after)
 	if before && hidden {
 		t.Error("the cursor is still showing after SetCursorHidden(true)")
@@ -308,4 +313,28 @@ func TestCursorLockClipsAndReleases(t *testing.T) {
 	}
 	w.SetCursorLocked(false)
 	w.Close() // closing a locked window must also release the clip
+}
+
+func TestCursorCounterDiag(t *testing.T) {
+	r := newRig(t)
+	w, _ := r.b.NewWindow(backend.WindowSpec{ID: 1, Width: 300, Height: 300, Resizable: true})
+	st := w.Snapshot()
+	b := r.b.(*be)
+	b.do(func() {
+		w32.SetCursorPos(int32(st.X+100), int32(st.Y+100))
+		w32.SetForegroundWindow(hwnd(w))
+	})
+	time.Sleep(200 * time.Millisecond)
+	var n1 int
+	b.do(func() { n1 = w32.ShowCursor(false) })
+	s1, c1 := w32.CursorShowing()
+	b.do(func() { p := w32.GetCursorPos(); w32.SetCursorPos(p.X+1, p.Y); w32.SetCursorPos(p.X, p.Y) })
+	time.Sleep(150 * time.Millisecond)
+	s2, c2 := w32.CursorShowing()
+	b.do(func() { w32.SetCursor(0) })
+	time.Sleep(100 * time.Millisecond)
+	s3, c3 := w32.CursorShowing()
+	n2 := 0
+	b.do(func() { n2 = w32.ShowCursor(true) })
+	t.Logf("ShowCursor(false)=%d; other thread sees %v/%#x; after a nudge %v/%#x; after SetCursor(0) %v/%#x; ShowCursor(true)=%d", n1, s1, c1, s2, c2, s3, c3, n2)
 }

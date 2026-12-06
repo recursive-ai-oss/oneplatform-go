@@ -218,6 +218,7 @@ func (w *win) show() {
 	w32.ShowWindow(w.hwnd, cmd)
 	if s.Role == backend.Popup && s.Popup != nil && s.Popup.Grab {
 		w.grab = true
+		w.b.grabber = w
 		w32.SetForegroundWindow(w.hwnd)
 		w32.SetCapture(w.hwnd)
 	}
