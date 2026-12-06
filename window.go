@@ -44,7 +44,10 @@ const (
 
 // Handle is a window's native identity for a GPU library: the raw display and
 // window values of the platform (an X11 connection descriptor and window ID;
-// a wl_display and wl_surface pointer).
+// on Wayland the protocol object ids, the wl_display (always 1) and the
+// wl_surface of the window in this process's connection, because pure Go has
+// no libwayland pointers to give). A GPU library on Linux presents through
+// [Window.PresentDMABuf] instead of creating its own surface from the handle.
 type Handle = backend.Handle
 
 // Icon is one window icon image, RGBA, 4 bytes per pixel.
@@ -197,7 +200,9 @@ func (w *Window) ContentInsets() (l, t, r, b int) {
 	return s.InsetLeft, s.InsetTop, s.InsetRight, s.InsetBottom
 }
 
-// NativeHandle returns the native handle.
+// NativeHandle returns the native handle: see [Handle] for what its values
+// mean on each platform (Wayland: protocol object ids; GPU frames go through
+// [Window.PresentDMABuf]).
 func (w *Window) NativeHandle() Handle { return w.impl.Native() }
 
 // Placement returns the window's position, size and state, for saving and a
