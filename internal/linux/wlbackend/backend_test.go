@@ -169,3 +169,43 @@ func TestClipboardRoundTrip(t *testing.T) {
 		t.Fatalf("GetText = %q, %v", got, err)
 	}
 }
+
+// KeepAbove works on KWin through its scripting interface and answers with the
+// typed error elsewhere.
+func TestKeepAbove(t *testing.T) {
+	b, evs := openTest(t)
+	w, err := b.NewWindow(backend.WindowSpec{ID: 9, Title: "k", AppID: "org.example.keepabove", Width: 200, Height: 100, Logical: true, Resizable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	pumpUntil(t, b, "resize", func() bool { return len(*evs) > 0 })
+	pix := make([]byte, 200*100*4)
+	if err := w.Present(backend.Frame{Pixels: pix, Width: 200, Height: 100, Stride: 800}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ { // let the compositor map the window
+		_ = b.Pump(context.Background(), 100*time.Millisecond)
+	}
+	err = w.SetKeepAbove(true)
+	var ue *backend.KeepAboveUnavailableError
+	switch {
+	case err == nil:
+		if !w.Snapshot().KeepAbove || !w.Snapshot().CanKeepAbove {
+			t.Fatal("state not updated")
+		}
+		if os.Getenv("ONEPLATFORM_WL_HOLD") != "" {
+			time.Sleep(4 * time.Second)
+		}
+		if err := w.SetKeepAbove(false); err != nil {
+			t.Fatal(err)
+		}
+	case asErr(err, &ue):
+		t.Logf("typed error: %v", err)
+		if w.Snapshot().CanKeepAbove {
+			t.Fatal("CanKeepAbove with a failing route")
+		}
+	default:
+		t.Fatal(err)
+	}
+}

@@ -23,6 +23,7 @@ type wlWindow struct {
 	maximized    bool
 	fullscreen   bool
 	clickThrough bool
+	keepAbove    bool
 	cursorHidden bool
 	locked       bool
 	textActive   bool
@@ -156,7 +157,7 @@ func (w *wlWindow) Snapshot() backend.State {
 	st := backend.State{
 		Title: w.title, Width: cw, Height: ch, Scale: sc, DensityDPI: 96 * sc,
 		Focused: w.focused, Maximized: w.maximized, Fullscreen: w.fullscreen,
-		CanPresentPixels: true, ClickThrough: w.clickThrough,
+		CanPresentPixels: true, KeepAbove: w.keepAbove, CanKeepAbove: w.win.Kind() == wl.KindToplevel && w.b.kw.available(), ClickThrough: w.clickThrough,
 		CursorHidden: w.cursorHidden, CursorLocked: w.locked, TextInputActive: w.textActive,
 		InsetLeft: l, InsetTop: t, InsetRight: r, InsetBottom: b, Closed: w.closed,
 		PosInParentX: w.px, PosInParentY: w.py,
@@ -213,10 +214,11 @@ func (w *wlWindow) SetFullscreen(on bool) {
 }
 
 func (w *wlWindow) SetKeepAbove(on bool) error {
-	return &backend.KeepAboveUnavailableError{
-		Message:     "this Wayland compositor has no protocol for keeping a window above others",
-		Requirement: "use an overlay window (wlr-layer-shell), or run on KWin",
+	if err := w.b.kw.set(w.spec.AppID, on); err != nil {
+		return err
 	}
+	w.keepAbove = on
+	return nil
 }
 
 func (w *wlWindow) Activate(token string) error {

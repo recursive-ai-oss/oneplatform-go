@@ -28,6 +28,7 @@ type wlBackend struct {
 	cfg     backend.Config
 	windows map[int]*wlWindow
 	clip    *clipboard
+	kw      kwin
 }
 
 func open(cfg backend.Config) (backend.Backend, error) {
@@ -51,6 +52,7 @@ func open(cfg backend.Config) (backend.Backend, error) {
 		return nil, fmt.Errorf("%w: %v", backend.ErrNoDisplay, err)
 	}
 	b := &wlBackend{d: d, sink: cfg.Sink, cfg: cfg, windows: map[int]*wlWindow{}}
+	b.kw.b = b
 	if s := d.Seat(); s != nil {
 		b.clip = &clipboard{b: b}
 	}
@@ -107,6 +109,7 @@ func (b *wlBackend) Close() error {
 		w.win.Close()
 	}
 	b.windows = nil
+	b.kw.close()
 	return b.d.Close()
 }
 
