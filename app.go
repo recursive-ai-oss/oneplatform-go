@@ -29,6 +29,7 @@ type App struct {
 	input   *Input
 	inj     *Injector
 	clip    *Clipboard
+	dev     DeviceSource
 	quit    bool
 	closed  bool
 
@@ -52,6 +53,14 @@ func New(opts ...Option) (*App, error) {
 		return nil, err
 	}
 	a.be = be
+	if cfg.devices != nil {
+		src, err := cfg.devices(a.Wake)
+		if err != nil {
+			be.Close()
+			return nil, err
+		}
+		a.dev = src
+	}
 	a.clip = &Clipboard{app: a}
 	return a, nil
 }
@@ -127,8 +136,35 @@ func (a *App) Pump(ctx context.Context, timeout time.Duration) error {
 	if a.head < len(a.queue) && timeout >= 0 {
 		timeout = -1
 	}
-	return a.be.Pump(ctx, timeout)
+	if a.dev != nil && len(a.dev.Events()) > 0 && timeout >= 0 {
+		timeout = -1
+	}
+	err := a.be.Pump(ctx, timeout)
+	a.drainDevices()
+	return err
 }
+
+// drainDevices delivers the events the device source has queued.
+func (a *App) drainDevices() {
+	if a.dev == nil {
+		return
+	}
+	for {
+		select {
+		case ev, ok := <-a.dev.Events():
+			if !ok {
+				a.dev = nil
+				return
+			}
+			a.deliver(ev)
+		default:
+			return
+		}
+	}
+}
+
+// DeviceSource returns the source added by [WithDeviceSource], or nil.
+func (a *App) DeviceSource() DeviceSource { return a.dev }
 
 // Next removes and returns the oldest queued event; ok is false when there is
 // none.
@@ -179,6 +215,7 @@ func (a *App) deliver(ev event.Event) {
 	if a.closed {
 		return
 	}
+	ev = a.withModifiers(ev)
 	switch e := ev.(type) {
 	case event.QuitRequested:
 		a.quit = true
@@ -206,17 +243,17 @@ func (a *App) touch(e event.Touch) {
 		}
 		return
 	}
-	mv := event.PointerMove{Target: e.Target, X: e.X, Y: e.Y, DX: e.X - a.input.px, DY: e.Y - a.input.py, Pointer: e.Pointer}
+	mv := event.PointerMove{Target: e.Target, X: e.X, Y: e.Y, DX: e.X - a.input.px, DY: e.Y - a.input.py, Pointer: e.Pointer, Modifiers: e.Modifiers}
 	switch e.Phase {
 	case event.TouchDown:
 		a.input.fromTouch = true
 		a.push(mv)
-		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: true, X: e.X, Y: e.Y, Pointer: e.Pointer})
+		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: true, X: e.X, Y: e.Y, Pointer: e.Pointer, Modifiers: e.Modifiers})
 	case event.TouchMove:
 		a.push(mv)
 	case event.TouchUp, event.TouchCancel:
 		a.push(mv)
-		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: false, X: e.X, Y: e.Y, Pointer: e.Pointer})
+		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: false, X: e.X, Y: e.Y, Pointer: e.Pointer, Modifiers: e.Modifiers})
 		a.hasPrimary = false
 		a.input.fromTouch = false
 	}
@@ -263,6 +300,10 @@ func (a *App) Close() error {
 		errs = append(errs, w.Close())
 	}
 	a.closed = true
+	if a.dev != nil {
+		errs = append(errs, a.dev.Close())
+		a.dev = nil
+	}
 	errs = append(errs, a.be.Close())
 	a.windows = nil
 	return errors.Join(errs...)
@@ -325,4 +366,37 @@ func (a *App) open(spec backend.WindowSpec, parent *Window) (*Window, error) {
 	a.nextID++
 	a.windows = append(a.windows, w)
 	return w, nil
+}
+
+// withModifiers gives a pointer, wheel or touch event that carries no
+// modifiers (injected events, backends that do not report them) the
+// modifiers held after the latest key event.
+func (a *App) withModifiers(ev event.Event) event.Event {
+	m := a.input.Modifiers()
+	if m == 0 {
+		return ev
+	}
+	switch e := ev.(type) {
+	case event.PointerMove:
+		if e.Modifiers == 0 {
+			e.Modifiers = m
+		}
+		return e
+	case event.PointerButton:
+		if e.Modifiers == 0 {
+			e.Modifiers = m
+		}
+		return e
+	case event.Scroll:
+		if e.Modifiers == 0 {
+			e.Modifiers = m
+		}
+		return e
+	case event.Touch:
+		if e.Modifiers == 0 {
+			e.Modifiers = m
+		}
+		return e
+	}
+	return ev
 }

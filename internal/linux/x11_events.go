@@ -40,6 +40,11 @@ func (b *x11Backend) handle(ev x11.Event) {
 		if w := b.winFor(e.Window); w != nil {
 			w.refreshPosition()
 			w.updateFrame()
+			if w.clickThrough {
+				// The window manager copies the input shape to its new frame
+				// when it hears of a change, so say it again once framed.
+				_ = w.SetClickThrough(true)
+			}
 		}
 	case *x11.MapNotifyEvent:
 		if w := b.winFor(e.Window); w != nil {
@@ -82,6 +87,10 @@ func (b *x11Backend) handle(ev x11.Event) {
 				w.pres.completed(e.Seg)
 			}
 		}
+	case *x11.PresentIdleNotifyEvent:
+		if w := b.winFor(e.Window); w != nil && w.dma != nil {
+			w.dma.idle(e.Serial)
+		}
 	case *x11.XIDeviceEvent:
 		b.onXIDevice(e)
 	case *x11.XIRawEvent:
@@ -120,7 +129,7 @@ func (b *x11Backend) onButton(e *x11.ButtonEvent) {
 		if down {
 			w.onMotion(float32(e.EventX), float32(e.EventY))
 		}
-		b.sink(event.PointerButton{Target: t, Button: btn, Down: down, X: x, Y: y})
+		b.sink(event.PointerButton{Target: t, Button: btn, Down: down, X: x, Y: y, Modifiers: b.keyst.Modifiers()})
 	case 4, 5, 6, 7:
 		if !down {
 			return
@@ -136,7 +145,7 @@ func (b *x11Backend) onButton(e *x11.ButtonEvent) {
 		case 7:
 			dx = 1
 		}
-		b.sink(event.Scroll{Target: t, DX: dx, DY: dy})
+		b.sink(event.Scroll{Target: t, DX: dx, DY: dy, Modifiers: b.keyst.Modifiers()})
 	}
 }
 
@@ -148,7 +157,7 @@ func (w *x11Win) onMotion(px, py float32) {
 	}
 	dx, dy := x-w.px, y-w.py
 	w.px, w.py = x, y
-	w.b.sink(event.PointerMove{Target: event.Target{Window: w.id}, X: x, Y: y, DX: dx, DY: dy})
+	w.b.sink(event.PointerMove{Target: event.Target{Window: w.id}, X: x, Y: y, DX: dx, DY: dy, Modifiers: w.b.keyst.Modifiers()})
 }
 
 func (b *x11Backend) onCrossing(e *x11.CrossingEvent) {
@@ -250,6 +259,14 @@ func (w *x11Win) updateFrame() {
 		if v := b.u32s(p); len(v) >= 4 {
 			w.frame = [4]int{int(v[0]), int(v[1]), int(v[2]), int(v[3])}
 			w.haveFrame = true
+			if fp := w.fixPos; fp != nil {
+				// The window manager placed the frame's corner at the requested
+				// position; move so the content is there instead.
+				w.fixPos = nil
+				if w.refreshPosition(); w.x != fp[0] || w.y != fp[1] {
+					w.configure(x11.WindowConfig{Mask: x11.ConfigX | x11.ConfigY, X: int32(fp[0] - w.frame[0]), Y: int32(fp[1] - w.frame[2])})
+				}
+			}
 		}
 	}
 }
