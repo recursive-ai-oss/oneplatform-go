@@ -111,8 +111,8 @@ func TestDrawFrameBounds(t *testing.T) {
 	for _, scale := range []float64{1, 1.25, 1.5, 2, 3} {
 		w, h := int(400*scale), int(300*scale)
 		pix := make([]byte, w*4*h)
-		drawFrame(pix, w*4, w, h, scale, true, false, true) // must stay inside pix
-		drawFrame(pix, w*4, w, h, scale, false, true, false)
+		drawFrame(pix, w*4, w, h, scale, true, false, true, "Title") // must stay inside pix
+		drawFrame(pix, w*4, w, h, scale, false, true, false, "A long title that cannot possibly fit")
 	}
 }
 

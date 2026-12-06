@@ -198,6 +198,7 @@ func (w *wlWindow) newOverlay(spec backend.WindowSpec, lw, lh int) error {
 	}
 	if !w.b.d.Has("zwlr_layer_shell_v1") {
 		if o.Fallback {
+			w.fellBack = true
 			return w.newToplevel(spec, lw, lh)
 		}
 		return &backend.OverlayUnavailableError{Message: "the compositor offers no wlr-layer-shell, so it cannot show overlay windows"}

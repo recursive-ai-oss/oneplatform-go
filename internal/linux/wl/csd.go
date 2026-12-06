@@ -115,7 +115,7 @@ var (
 // drawFrame paints the title bar, border and buttons into a surface-sized
 // buffer of pw x ph pixels at the given scale. The content rectangle is left
 // untouched: the caller copies the application's pixels into it.
-func drawFrame(pix []byte, stride, pw, ph int, scale float64, active, maxed bool, closeHot bool) {
+func drawFrame(pix []byte, stride, pw, ph int, scale float64, active, maxed bool, closeHot bool, title string) {
 	px := func(v int) int { return int(math.Round(float64(v) * scale)) }
 	tb, bd := px(csdTitle), px(csdBorder)
 	if bd < 1 {
@@ -167,6 +167,9 @@ func drawFrame(pix []byte, stride, pw, ph int, scale float64, active, maxed bool
 	}
 	cx -= bw
 	fill(cx-g/2, cy+g/2-line, cx+g/2, cy+g/2, frameGlyph)
+
+	// Title: left of the buttons, a dot size that grows with the scale.
+	drawTitle(fill, title, px(10), cx-bw/2, tb, max(int(math.Round(scale)), 1), frameGlyph)
 }
 
 func box(fill func(x0, y0, x1, y1 int, c rgba), x0, y0, x1, y1, t int) {

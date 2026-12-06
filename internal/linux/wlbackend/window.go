@@ -33,6 +33,8 @@ type wlWindow struct {
 	px, py       int // popup position in the parent
 	lastX, lastY float32
 	closed       bool
+	fellBack     bool
+	dma          map[dmaKey]*wl.DmabufBuffer
 }
 
 func (w *wlWindow) target() event.Target { return event.Target{Window: w.id} }
@@ -151,6 +153,10 @@ func (w *wlWindow) Close() error {
 		return nil
 	}
 	w.closed = true
+	for k, b := range w.dma {
+		b.Destroy()
+		delete(w.dma, k)
+	}
 	w.win.Close()
 	delete(w.b.windows, w.id)
 	return nil
@@ -166,7 +172,7 @@ func (w *wlWindow) Snapshot() backend.State {
 	st := backend.State{
 		Title: w.title, Width: cw, Height: ch, Scale: sc, DensityDPI: 96 * sc,
 		Focused: w.focused, Minimized: w.minimized, Maximized: w.maximized, Fullscreen: w.fullscreen,
-		CanPresentPixels: true, KeepAbove: w.keepAbove, CanKeepAbove: w.win.Kind() == wl.KindToplevel && w.b.kw.available(), ClickThrough: w.clickThrough,
+		CanPresentPixels: true, KeepAbove: w.keepAbove, CanKeepAbove: w.win.Kind() == wl.KindToplevel && w.b.kw.available(), ClickThrough: w.clickThrough, FellBack: w.fellBack,
 		CursorHidden: w.cursorHidden || w.locked, CursorLocked: w.locked, TextInputActive: w.textActive,
 		InsetLeft: l, InsetTop: t, InsetRight: r, InsetBottom: b, Closed: w.closed,
 		PosInParentX: w.px, PosInParentY: w.py,

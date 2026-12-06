@@ -848,7 +848,7 @@ func (w *Window) Present(img Image, damage ...placement.Rect) error {
 	}
 	stride := w.ring.stride
 	if framed {
-		drawFrame(pix, stride, bw, bh, w.scale, w.state.Activated, w.state.Maximized, w.hoverClose)
+		drawFrame(pix, stride, bw, bh, w.scale, w.state.Activated, w.state.Maximized, w.hoverClose, w.title)
 	}
 	for y := 0; y < img.Height; y++ {
 		copy(pix[(y+oy)*stride+ox*4:], img.Pix[y*img.Stride:y*img.Stride+img.Width*4])

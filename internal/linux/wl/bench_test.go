@@ -128,6 +128,6 @@ func BenchmarkFrameDraw(b *testing.B) {
 	pix := make([]byte, w*4*h)
 	b.ReportAllocs()
 	for b.Loop() {
-		drawFrame(pix, w*4, w, h, 1, true, false, false)
+		drawFrame(pix, w*4, w, h, 1, true, false, false, "Title")
 	}
 }

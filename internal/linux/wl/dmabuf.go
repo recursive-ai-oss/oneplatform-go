@@ -130,6 +130,9 @@ type DmabufBuffer struct {
 	Width, Height int
 	busy          bool
 	dead          bool
+	// OnRelease, when set, is called on the loop goroutine each time the
+	// compositor stops reading the buffer.
+	OnRelease func()
 }
 
 // Busy reports whether the compositor still reads the buffer: do not render
@@ -170,7 +173,12 @@ func (d *Display) ImportDmabuf(width, height int, fourcc uint32, modifier uint64
 	}
 	b := &DmabufBuffer{Width: width, Height: height}
 	b.buf = p.CreateImmed(int32(width), int32(height), fourcc, 0)
-	b.buf.OnRelease(func() { b.busy = false })
+	b.buf.OnRelease(func() {
+		b.busy = false
+		if b.OnRelease != nil {
+			b.OnRelease()
+		}
+	})
 	p.Destroy()
 	return b, nil
 }
@@ -188,41 +196,40 @@ func WaitSync(ctx context.Context, fd *os.File) error {
 	if fd == nil {
 		return nil
 	}
-	dup, err := syscall.Dup(int(fd.Fd()))
-	if err != nil {
-		return err
+	n := int(fd.Fd())
+	if n < 0 || n >= 1024 {
+		return errors.New("wl: sync file descriptor out of select range")
 	}
-	if err := syscall.SetNonblock(dup, true); err != nil {
-		syscall.Close(dup)
-		return err
-	}
-	f := os.NewFile(uintptr(dup), "sync_file") // non-blocking, so it registers with the poller
-	defer f.Close()
-	rc, err := f.SyscallConn()
-	if err != nil {
-		return err
-	}
+	// A sync_file is readable once signalled. select(2) is used rather than the
+	// runtime poller (an edge-triggered epoll registration of an already
+	// signalled fence can miss its wake-up) and needs no pointers; it runs in
+	// short slices so ctx is honoured.
 	deadline := time.Now().Add(2 * time.Second)
 	if dl, ok := ctx.Deadline(); ok && dl.Before(deadline) {
 		deadline = dl
 	}
-	_ = f.SetReadDeadline(deadline)
-	stop := context.AfterFunc(ctx, func() { _ = f.SetReadDeadline(time.Unix(1, 0)) })
-	defer stop()
-	first := true
-	// RawConn.Read calls the function and, while it returns false, waits for
-	// the descriptor to become readable: a sync_file is readable once signalled.
-	err = rc.Read(func(uintptr) bool {
-		if first {
-			first = false
-			return false
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		return true
-	})
-	if errors.Is(err, os.ErrDeadlineExceeded) && ctx.Err() != nil {
-		return ctx.Err()
+		left := time.Until(deadline)
+		if left <= 0 {
+			return os.ErrDeadlineExceeded
+		}
+		var set syscall.FdSet
+		set.Bits[n/64] |= 1 << (uint(n) % 64)
+		tv := syscall.NsecToTimeval(int64(min(left, 20*time.Millisecond)))
+		r, err := syscall.Select(n+1, &set, nil, nil, &tv)
+		if err == syscall.EINTR {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if r > 0 {
+			return nil
+		}
 	}
-	return err
 }
 
 // PresentDmabuf attaches an imported image to the window and commits it. ready
