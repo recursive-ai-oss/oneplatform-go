@@ -23,6 +23,15 @@ func KeyDown(vk uint16) bool {
 	return r&0x8000 != 0
 }
 
+// KeyTapped reports whether a virtual key is down now or went down since the
+// previous call for it; a tap shorter than the caller's polling interval is
+// still seen (the low bit of GetAsyncKeyState, which the documentation warns
+// another caller may consume).
+func KeyTapped(vk uint16) bool {
+	r, _ := pGetAsyncKeyState.Call(uintptr(vk))
+	return r&0x8001 != 0
+}
+
 // SetTimer starts a repeating timer on a window of the calling thread; the
 // window gets WM_TIMER with the id.
 func SetTimer(h uintptr, id uintptr, ms uint32) bool {

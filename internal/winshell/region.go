@@ -106,7 +106,8 @@ func (r *region) run(stop <-chan struct{}) error {
 	w32.SetForegroundWindow(hw)
 	// The key may go to another window if the system refuses the focus, so
 	// Escape is polled rather than waited for as a message.
-	w32.SetTimer(hw, regionTimer, 20)
+	w32.KeyTapped(vkEscape) // clear a tap from before the overlay
+	w32.SetTimer(hw, regionTimer, 10)
 	go func() { <-stop; w32.PostMessage(hw, wmClose, 0, 0) }()
 	var m w32.Msg
 	for w32.GetMessage(&m) {
@@ -163,7 +164,7 @@ func regionDispatch(h uintptr, msg uint32, wp, lp uintptr) uintptr {
 		r.finish(h, regionResult{err: ErrCancelled})
 		return 0
 	case wmTimer:
-		if w32.KeyDown(vkEscape) {
+		if w32.KeyTapped(vkEscape) {
 			r.finish(h, regionResult{err: ErrCancelled})
 		}
 		return 0

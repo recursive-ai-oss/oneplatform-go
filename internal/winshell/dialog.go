@@ -133,10 +133,16 @@ func showDialog(s DialogSpec) ([]string, error) {
 	if s.FileName != "" {
 		w32.DialogString(dlg, 15, s.FileName) // SetFileName
 	}
-	if s.StartDir != "" {
+	start := s.StartDir
+	if start == "" {
+		// Without one the shell reopens the folder it remembers for the
+		// program, which may be gone; the working directory always is not.
+		start, _ = os.Getwd()
+	}
+	if start != "" {
 		// A folder that does not exist makes the shell raise its own "Location is
 		// not available" box, so only a real folder is offered.
-		dir := filepath.Clean(s.StartDir)
+		dir := filepath.Clean(start)
 		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
 			w32.DialogSetFolder(dlg, dir)
 		}
