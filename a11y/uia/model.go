@@ -538,3 +538,9 @@ func readOnly(n *a11y.Node) bool {
 func unnamedLandmark(n *a11y.Node) bool {
 	return (n.Role == a11y.RoleForm || n.Role == a11y.RoleRegion) && n.Name == ""
 }
+
+// providerOptions is what ProviderOptions reports: ProviderOptions_ServerSideProvider
+// (0x2), so the core treats the element as the application's own and delivers
+// the events raised for it, plus ProviderOptions_UseComThreading (0x20)
+// (https://learn.microsoft.com/windows/win32/api/uiautomationcore/ne-uiautomationcore-provideroptions).
+const providerOptions = 0x22

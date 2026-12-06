@@ -260,7 +260,7 @@ func tables() *[nKinds]uintptr {
 			})
 		}
 		tableSet[kSimple] = w32.NewVtable(qi, ar, rl,
-			m(func(e *elem, a, _, _ uintptr) uint32 { return putI32(a, providerOptions()) }), // ProviderOptions_ServerSideProvider unless probed
+			m(func(e *elem, a, _, _ uintptr) uint32 { return putI32(a, providerOptions) }),
 			m((*elem).getPattern), m((*elem).getProperty), m((*elem).hostProvider))
 		tableSet[kFragment] = w32.NewVtable(qi, ar, rl,
 			m((*elem).navigate), m((*elem).runtimeID), m((*elem).boundingRect),
@@ -290,8 +290,8 @@ func tables() *[nKinds]uintptr {
 		// IRawElementProviderAdviseEvents: the core tells the root which events a
 		// client wants (AdviseEventAdded, AdviseEventRemoved).
 		tableSet[kAdvise] = w32.NewVtable(qi, ar, rl,
-			m(func(e *elem, a, b, _ uintptr) uint32 { probeLog("AdviseEventAdded event=%d", a); return sOK }),
-			m(func(e *elem, a, b, _ uintptr) uint32 { probeLog("AdviseEventRemoved event=%d", a); return sOK }))
+			m(func(e *elem, a, b, _ uintptr) uint32 { return sOK }),
+			m(func(e *elem, a, b, _ uintptr) uint32 { return sOK }))
 		tableSet[kExpand] = w32.NewVtable(qi, ar, rl,
 			m(func(e *elem, _, _, _ uintptr) uint32 { return e.act(a11y.ActionExpand) }),
 			m(func(e *elem, _, _, _ uintptr) uint32 { return e.act(a11y.ActionCollapse) }),
@@ -328,7 +328,6 @@ func queryInterface(this, riid, out uintptr) uint32 {
 		return elementGone
 	}
 	id := w32.Load[w32.GUID](riid)
-	probeLog("QueryInterface %v root=%v", id, e.isRoot())
 	kind := -1
 	if id == iidUnknown {
 		kind = kSimple
@@ -345,7 +344,6 @@ func queryInterface(this, riid, out uintptr) uint32 {
 	}
 	e.addRef()
 	w32.Store(out, e.slot(kind))
-	probeLog("  -> offered kind=%d", kind)
 	return sOK
 }
 
@@ -358,7 +356,7 @@ func (e *elem) offers(kind int) bool {
 	case kFragmentRoot:
 		return e.isRoot()
 	case kAdvise:
-		return e.isRoot() && !probeOn("noadvise")
+		return e.isRoot()
 	}
 	n, ok := e.node()
 	if !ok {
@@ -387,7 +385,6 @@ func (e *elem) nodeID() a11y.NodeID {
 // getPattern is IRawElementProviderSimple::GetPatternProvider
 // (https://learn.microsoft.com/windows/win32/api/uiautomationcore/nf-uiautomationcore-irawelementprovidersimple-getpatternprovider).
 func (e *elem) getPattern(pattern, out, _ uintptr) uint32 {
-	probeLog("GetPatternProvider node=%d pattern=%d", e.id, pattern)
 	if out == 0 {
 		return ePointer
 	}
@@ -428,18 +425,12 @@ func (e *elem) getProperty(prop, out, _ uintptr) uint32 {
 		w32.Store(out, w32.VariantI4(int32(os.Getpid())))
 		return sOK
 	}
-	if int32(prop) == 30020 && e.isRoot() && (probeOn("hwnd") || (probeOn("evhwnd") && raising.Load())) {
-		// NativeWindowHandle: the window the root is hosted in.
-		w32.Store(out, w32.VariantI4(int32(e.b.host.HWND)))
-		return sOK
-	}
 	n, ok := e.node()
 	if !ok {
 		return sOK
 	}
 	ctx := e.ctx(&n)
 	v := property(&n, ctx, int32(prop))
-	probeLog("GetPropertyValue node=%d prop=%d kind=%d", e.id, prop, v.kind)
 	var vv w32.Variant
 	switch v.kind {
 	case vI4:
@@ -471,7 +462,6 @@ func (e *elem) ctx(n *a11y.Node) nodeCtx {
 // hostProvider is get_HostRawElementProvider: the window's own provider, so
 // UI Automation merges the window and the provider's tree.
 func (e *elem) hostProvider(out, _, _ uintptr) uint32 {
-	probeLog("HostRawElementProvider node=%d root=%v", e.id, e.isRoot())
 	if out == 0 {
 		return ePointer
 	}
@@ -500,7 +490,6 @@ func (e *elem) exists(id a11y.NodeID) bool {
 }
 
 func (e *elem) navigate(dir, out, _ uintptr) uint32 {
-	probeLog("Navigate node=%d dir=%d", e.id, dir)
 	if out == 0 {
 		return ePointer
 	}
@@ -586,7 +575,6 @@ func (e *elem) navigate(dir, out, _ uintptr) uint32 {
 // system replaces with the window's identifier, then the node's ID in two
 // 32-bit halves.
 func (e *elem) runtimeID(out, _, _ uintptr) uint32 {
-	probeLog("RuntimeId node=%d", e.id)
 	if out == 0 {
 		return ePointer
 	}
@@ -643,7 +631,6 @@ func (g geom) offscreen(r rect) bool {
 }
 
 func (e *elem) boundingRect(out, _, _ uintptr) uint32 {
-	probeLog("BoundingRectangle node=%d", e.id)
 	if out == 0 {
 		return ePointer
 	}
@@ -672,7 +659,6 @@ func (e *elem) setFocus(_, _, _ uintptr) uint32 {
 }
 
 func (e *elem) fragmentRoot(out, _, _ uintptr) uint32 {
-	probeLog("FragmentRoot node=%d", e.id)
 	if out == 0 {
 		return ePointer
 	}
