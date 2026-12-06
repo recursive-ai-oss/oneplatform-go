@@ -178,7 +178,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 	}
 	id := n.Node
 	if id == 0 {
-		id = b.root.id
+		id = b.p.Root()
 	}
 	e := b.acquire(id)
 	if e == nil {

@@ -88,12 +88,24 @@ var reg struct {
 func (b *Bridge) acquire(id a11y.NodeID) *elem {
 	vt := tables()
 	n, hasNode := b.p.Node(id)
+	rid := b.p.Root()
 	reg.Lock()
 	defer reg.Unlock()
 	if b.closed {
 		return nil
 	}
+	// The window's root object is created once and stays the root whatever
+	// node the provider currently calls its root: UI Automation holds it as
+	// the fragment root and the window's host element.
+	if b.root != nil && id == rid {
+		b.elems[id] = b.root
+		b.root.refs++
+		return b.root
+	}
 	e := b.elems[id]
+	if e != nil && e == b.root {
+		e = nil // the root's old id is an ordinary node in the new tree
+	}
 	if e == nil {
 		mem := w32.AllocOS(nKinds * slotSize)
 		if mem == 0 {
@@ -164,7 +176,7 @@ func (e *elem) node() (a11y.Node, bool) {
 	if e.b.isClosed() {
 		return a11y.Node{}, false
 	}
-	return e.b.p.Node(e.id)
+	return e.b.p.Node(e.nodeID())
 }
 
 func (b *Bridge) isClosed() bool {
@@ -356,7 +368,19 @@ func (e *elem) offers(kind int) bool {
 var patternBit = [nKinds]patterns{kInvoke: patInvokeBit, kToggle: patToggleBit, kValue: patValueBit,
 	kRange: patRangeBit, kSelItem: patSelItemBit, kExpand: patExpandBit}
 
-func (e *elem) isRoot() bool { return e.id == e.b.p.Root() }
+// isRoot reports whether this is the window's root object, the one created
+// for the window, as opposed to whichever node the provider calls its root.
+func (e *elem) isRoot() bool { return e == e.b.root }
+
+// nodeID is the node the element stands for now: the provider's current root
+// for the root object, so a swapped tree changes what it reports and never
+// its identity.
+func (e *elem) nodeID() a11y.NodeID {
+	if e.isRoot() {
+		return e.b.p.Root()
+	}
+	return e.id
+}
 
 // getPattern is IRawElementProviderSimple::GetPatternProvider
 // (https://learn.microsoft.com/windows/win32/api/uiautomationcore/nf-uiautomationcore-irawelementprovidersimple-getpatternprovider).
@@ -704,7 +728,7 @@ func (e *elem) actArgs(a a11y.Action, args a11y.ActionArgs) uint32 {
 	if !n.HasAction(a) {
 		return notSupported
 	}
-	if !e.b.p.Perform(e.id, a, args) {
+	if !e.b.p.Perform(e.nodeID(), a, args) {
 		return eFail
 	}
 	return sOK
