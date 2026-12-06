@@ -2,7 +2,12 @@ package atspi
 
 import "recursiveai.org/go/oneplatform/a11y"
 
-// AT-SPI2 Role enumeration values used by the mapping (org.a11y.atspi.Role).
+// AT-SPI2 Role enumeration values used by the mapping: the numbering of
+// AtspiRole in at-spi2-core's atspi-constants.h and of the org.a11y.atspi
+// Role enumeration (GetRole returns these numbers; screen readers branch on
+// them). The values were read from the Atspi-2.0 typelib of at-spi2-core
+// 2.60.0, where ATSPI_ROLE_PUSH_BUTTON is exposed as Role.BUTTON (43); see
+// TestRoleNumbers.
 const (
 	roleAlert        = 2
 	roleCheckBox     = 7
@@ -12,40 +17,40 @@ const (
 	roleDialog       = 16
 	roleFrame        = 23
 	roleImage        = 27
-	roleLink         = 31
-	roleList         = 32
-	roleListItem     = 33
-	roleMenu         = 34
-	roleMenuBar      = 35
-	roleMenuItem     = 36
-	rolePageTab      = 38
-	rolePageTabList  = 39
-	rolePanel        = 40
-	rolePasswordText = 41
-	roleProgressBar  = 43
-	rolePushButton   = 44
-	roleRadioButton  = 45
-	roleRadioMenu    = 46
-	roleRowHeader    = 48
-	roleScrollBar    = 49
-	roleScrollPane   = 50
-	roleSeparator    = 51
-	roleSlider       = 52
-	roleSpinButton   = 53
-	roleStatusBar    = 55
-	roleTable        = 56
-	roleTableCell    = 57
-	roleToggleButton = 63
-	roleToolBar      = 64
-	roleToolTip      = 65
-	roleTree         = 66
-	roleParagraph    = 74
-	roleApplication  = 76
-	roleEntry        = 80
-	roleDocFrame     = 83
-	roleHeading      = 84
-	roleSection      = 86
-	roleForm         = 88
+	roleLink         = 88
+	roleList         = 31
+	roleListItem     = 32
+	roleMenu         = 33
+	roleMenuBar      = 34
+	roleMenuItem     = 35
+	rolePageTab      = 37
+	rolePageTabList  = 38
+	rolePanel        = 39
+	rolePasswordText = 40
+	roleProgressBar  = 42
+	rolePushButton   = 43
+	roleRadioButton  = 44
+	roleRadioMenu    = 45
+	roleRowHeader    = 47
+	roleScrollBar    = 48
+	roleScrollPane   = 49
+	roleSeparator    = 50
+	roleSlider       = 51
+	roleSpinButton   = 52
+	roleStatusBar    = 54
+	roleTable        = 55
+	roleTableCell    = 56
+	roleToggleButton = 62
+	roleToolBar      = 63
+	roleToolTip      = 64
+	roleTree         = 65
+	roleParagraph    = 73
+	roleApplication  = 75
+	roleEntry        = 79
+	roleDocFrame     = 82
+	roleHeading      = 83
+	roleSection      = 85
+	roleForm         = 87
 	roleTableRow     = 90
 	roleTreeItem     = 91
 	roleDocumentWeb  = 95
