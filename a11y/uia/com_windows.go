@@ -39,6 +39,7 @@ const (
 	kRange
 	kSelItem
 	kExpand
+	kAdvise
 	nKinds
 )
 
@@ -58,6 +59,7 @@ var iids = [nKinds]w32.GUID{
 	kRange:        {Data1: 0x36DC7AEF, Data2: 0x33E6, Data3: 0x4691, Data4: [8]byte{0xAF, 0xE1, 0x2B, 0xE7, 0x27, 0x4B, 0x3D, 0x33}},
 	kSelItem:      {Data1: 0x2ACAD808, Data2: 0xB2D4, Data3: 0x452D, Data4: [8]byte{0xA4, 0x07, 0x91, 0xFF, 0x1A, 0xD1, 0x67, 0xB2}},
 	kExpand:       {Data1: 0xD847D3A5, Data2: 0xCAB0, Data3: 0x4A98, Data4: [8]byte{0x8C, 0x32, 0xEC, 0xB4, 0x5C, 0x59, 0xAD, 0x24}},
+	kAdvise:       {Data1: 0xA407B27B, Data2: 0x0F6D, Data3: 0x4427, Data4: [8]byte{0x92, 0x92, 0x47, 0x3C, 0x7B, 0xF9, 0x3B, 0x9E}},
 }
 
 var iidUnknown = w32.GUID{Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
@@ -244,7 +246,7 @@ func tables() *[nKinds]uintptr {
 			})
 		}
 		tableSet[kSimple] = w32.NewVtable(qi, ar, rl,
-			m(func(e *elem, a, _, _ uintptr) uint32 { return putI32(a, 1) }), // ProviderOptions_ServerSideProvider
+			m(func(e *elem, a, _, _ uintptr) uint32 { return putI32(a, providerOptions()) }), // ProviderOptions_ServerSideProvider unless probed
 			m((*elem).getPattern), m((*elem).getProperty), m((*elem).hostProvider))
 		tableSet[kFragment] = w32.NewVtable(qi, ar, rl,
 			m((*elem).navigate), m((*elem).runtimeID), m((*elem).boundingRect),
@@ -271,6 +273,11 @@ func tables() *[nKinds]uintptr {
 			m(func(e *elem, _, _, _ uintptr) uint32 { return e.deselect() }),
 			m((*elem).isSelected),
 			m(func(e *elem, a, _, _ uintptr) uint32 { return setOut(a, 0) })) // SelectionContainer
+		// IRawElementProviderAdviseEvents: the core tells the root which events a
+		// client wants (AdviseEventAdded, AdviseEventRemoved).
+		tableSet[kAdvise] = w32.NewVtable(qi, ar, rl,
+			m(func(e *elem, a, b, _ uintptr) uint32 { probeLog("AdviseEventAdded event=%d", a); return sOK }),
+			m(func(e *elem, a, b, _ uintptr) uint32 { probeLog("AdviseEventRemoved event=%d", a); return sOK }))
 		tableSet[kExpand] = w32.NewVtable(qi, ar, rl,
 			m(func(e *elem, _, _, _ uintptr) uint32 { return e.act(a11y.ActionExpand) }),
 			m(func(e *elem, _, _, _ uintptr) uint32 { return e.act(a11y.ActionCollapse) }),
@@ -307,6 +314,7 @@ func queryInterface(this, riid, out uintptr) uint32 {
 		return elementGone
 	}
 	id := w32.Load[w32.GUID](riid)
+	probeLog("QueryInterface %v root=%v", id, e.isRoot())
 	kind := -1
 	if id == iidUnknown {
 		kind = kSimple
@@ -334,6 +342,8 @@ func (e *elem) offers(kind int) bool {
 		return true
 	case kFragmentRoot:
 		return e.isRoot()
+	case kAdvise:
+		return e.isRoot() && probeOn("advise")
 	}
 	n, ok := e.node()
 	if !ok {
