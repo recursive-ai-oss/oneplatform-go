@@ -56,6 +56,16 @@ type Cursor = backend.Cursor
 // Frame is one frame of BGRA pixels for [Window.Present].
 type Frame = backend.Frame
 
+// DMABufFrame is a GPU-rendered frame exported as dma-buf planes, for
+// [Window.PresentDMABuf]. Key names the underlying buffer so repeated frames
+// of one swapchain image reuse a single import; Ready is a sync_file that
+// signals when rendering is done; Release runs once the window system has
+// finished reading the buffer. Descriptors stay owned by the caller.
+type DMABufFrame = backend.DMABufFrame
+
+// DMAPlane is one plane of a [DMABufFrame].
+type DMAPlane = backend.DMAPlane
+
 // TextInput describes the field being edited, for input methods and
 // on-screen keyboards.
 type TextInput = backend.TextInput
@@ -323,3 +333,25 @@ func (w *Window) FillSolid(argb uint32) error {
 // PresentWouldBlock reports whether a [Window.Present] now would wait for the
 // window system; strict also counts a frame not yet on screen.
 func (w *Window) PresentWouldBlock(strict bool) bool { return w.impl.PresentWouldBlock(strict) }
+
+// CanPresentDMABuf reports whether [Window.PresentDMABuf] can show frames on
+// this window: on X11 that needs DRI3 1.2 and Present from the server.
+func (w *Window) CanPresentDMABuf() bool {
+	p, ok := w.impl.(backend.DMABufPresenter)
+	return ok && !w.closed && p.CanPresentDMABuf()
+}
+
+// PresentDMABuf shows a GPU frame without copying it through the CPU. It
+// returns [ErrUnsupported] where [Window.CanPresentDMABuf] is false; callers
+// then read the frame back and use [Window.Present]. Not safe for concurrent
+// use with other methods.
+func (w *Window) PresentDMABuf(f DMABufFrame) error {
+	if w.closed {
+		return ErrClosed
+	}
+	p, ok := w.impl.(backend.DMABufPresenter)
+	if !ok {
+		return ErrUnsupported
+	}
+	return p.PresentDMABuf(f)
+}

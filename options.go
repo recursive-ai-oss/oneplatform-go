@@ -1,6 +1,7 @@
 package oneplatform
 
 import (
+	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/placement"
 )
@@ -39,6 +40,7 @@ type appConfig struct {
 	stickDeadZone     float32
 	triggerDeadZone   float32
 	gamepads          bool
+	devices           func(wake func()) (DeviceSource, error)
 	accessory         bool
 	queueLimit        int
 }
@@ -63,6 +65,24 @@ func WithServerDecorations(on bool) Option { return func(c *appConfig) { c.serve
 // pointer and the left button (the default, true). Touch events are delivered
 // either way.
 func WithTouchEmulation(on bool) Option { return func(c *appConfig) { c.touchEmulates = on } }
+
+// DeviceSource feeds events from outside the window system, such as gamepads
+// read from device files, into an [App]. Events delivers them already
+// converted to window events; the App drains it in [App.Pump]. Close stops
+// the source and is called by [App.Close].
+type DeviceSource interface {
+	Events() <-chan event.Event
+	Close() error
+}
+
+// WithDeviceSource adds a source of device events. open runs inside [New] and
+// gets a wake function the source calls from any goroutine after it queues an
+// event, so a [App.Pump] in progress returns and drains it. The source is
+// reachable through [App.DeviceSource]. When [WithGamepadDevices] is on, the
+// gamepad package supplies a source this way.
+func WithDeviceSource(open func(wake func()) (DeviceSource, error)) Option {
+	return func(c *appConfig) { c.devices = open }
+}
 
 // WithGamepadDevices turns on reading gamepads from the operating system; off
 // by default.

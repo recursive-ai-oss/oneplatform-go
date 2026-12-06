@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"time"
 
@@ -438,4 +439,39 @@ func (e *TextInputUnavailableError) Error() string {
 // Unwrap returns the equivalent MobileCapabilityError.
 func (e *TextInputUnavailableError) Unwrap() error {
 	return &MobileCapabilityError{Capability: e.Capability, Expected: e.Expected}
+}
+
+// DMAPlane is one plane of a dma-buf frame.
+type DMAPlane struct {
+	// FD is the dma-buf descriptor; the caller keeps ownership.
+	FD *os.File
+	// Offset and Stride are in bytes.
+	Offset, Stride uint32
+}
+
+// DMABufFrame is a GPU-rendered frame exported as dma-buf planes.
+type DMABufFrame struct {
+	// Key identifies the underlying buffer: frames with the same Key, size,
+	// format and modifier share one server-side import.
+	Key           uint64
+	Width, Height int
+	// Fourcc is the DRM pixel format; only the 32-bit ARGB8888 and
+	// XRGB8888 families are presented.
+	Fourcc   uint32
+	Modifier uint64
+	Planes   []DMAPlane
+	// Ready, when not nil, is a sync_file descriptor that signals when the
+	// GPU has finished rendering; Present waits for it. Ownership stays with
+	// the caller.
+	Ready *os.File
+	// Release is called once the window system no longer reads the buffer.
+	Release func()
+}
+
+// DMABufPresenter is implemented by backends that can show dma-buf frames.
+type DMABufPresenter interface {
+	// CanPresentDMABuf reports whether PresentDMABuf can work on this window.
+	CanPresentDMABuf() bool
+	// PresentDMABuf shows the frame without copying it through the CPU.
+	PresentDMABuf(f DMABufFrame) error
 }

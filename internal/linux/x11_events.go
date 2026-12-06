@@ -40,6 +40,11 @@ func (b *x11Backend) handle(ev x11.Event) {
 		if w := b.winFor(e.Window); w != nil {
 			w.refreshPosition()
 			w.updateFrame()
+			if w.clickThrough {
+				// The window manager copies the input shape to its new frame
+				// when it hears of a change, so say it again once framed.
+				_ = w.SetClickThrough(true)
+			}
 		}
 	case *x11.MapNotifyEvent:
 		if w := b.winFor(e.Window); w != nil {
@@ -81,6 +86,10 @@ func (b *x11Backend) handle(ev x11.Event) {
 			if w.pres != nil {
 				w.pres.completed(e.Seg)
 			}
+		}
+	case *x11.PresentIdleNotifyEvent:
+		if w := b.winFor(e.Window); w != nil && w.dma != nil {
+			w.dma.idle(e.Serial)
 		}
 	case *x11.XIDeviceEvent:
 		b.onXIDevice(e)
@@ -250,6 +259,14 @@ func (w *x11Win) updateFrame() {
 		if v := b.u32s(p); len(v) >= 4 {
 			w.frame = [4]int{int(v[0]), int(v[1]), int(v[2]), int(v[3])}
 			w.haveFrame = true
+			if fp := w.fixPos; fp != nil {
+				// The window manager placed the frame's corner at the requested
+				// position; move so the content is there instead.
+				w.fixPos = nil
+				if w.refreshPosition(); w.x != fp[0] || w.y != fp[1] {
+					w.configure(x11.WindowConfig{Mask: x11.ConfigX | x11.ConfigY, X: int32(fp[0] - w.frame[0]), Y: int32(fp[1] - w.frame[2])})
+				}
+			}
 		}
 	}
 }

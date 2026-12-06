@@ -29,6 +29,7 @@ type App struct {
 	input   *Input
 	inj     *Injector
 	clip    *Clipboard
+	dev     DeviceSource
 	quit    bool
 	closed  bool
 
@@ -52,6 +53,14 @@ func New(opts ...Option) (*App, error) {
 		return nil, err
 	}
 	a.be = be
+	if cfg.devices != nil {
+		src, err := cfg.devices(a.Wake)
+		if err != nil {
+			be.Close()
+			return nil, err
+		}
+		a.dev = src
+	}
 	a.clip = &Clipboard{app: a}
 	return a, nil
 }
@@ -127,8 +136,35 @@ func (a *App) Pump(ctx context.Context, timeout time.Duration) error {
 	if a.head < len(a.queue) && timeout >= 0 {
 		timeout = -1
 	}
-	return a.be.Pump(ctx, timeout)
+	if a.dev != nil && len(a.dev.Events()) > 0 && timeout >= 0 {
+		timeout = -1
+	}
+	err := a.be.Pump(ctx, timeout)
+	a.drainDevices()
+	return err
 }
+
+// drainDevices delivers the events the device source has queued.
+func (a *App) drainDevices() {
+	if a.dev == nil {
+		return
+	}
+	for {
+		select {
+		case ev, ok := <-a.dev.Events():
+			if !ok {
+				a.dev = nil
+				return
+			}
+			a.deliver(ev)
+		default:
+			return
+		}
+	}
+}
+
+// DeviceSource returns the source added by [WithDeviceSource], or nil.
+func (a *App) DeviceSource() DeviceSource { return a.dev }
 
 // Next removes and returns the oldest queued event; ok is false when there is
 // none.
@@ -263,6 +299,10 @@ func (a *App) Close() error {
 		errs = append(errs, w.Close())
 	}
 	a.closed = true
+	if a.dev != nil {
+		errs = append(errs, a.dev.Close())
+		a.dev = nil
+	}
 	errs = append(errs, a.be.Close())
 	a.windows = nil
 	return errors.Join(errs...)

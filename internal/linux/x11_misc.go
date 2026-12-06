@@ -48,6 +48,8 @@ func (w *x11Win) grabPopup() {
 	mask := uint16(x11.MaskButtonPress | x11.MaskButtonRelease | x11.MaskPointerMotion | x11.MaskEnterWindow | x11.MaskLeaveWindow)
 	if st, err := b.c.GrabPointer(ctx, w.xid, true, mask, true, true, 0, 0, x11.CurrentTime); err == nil && st == 0 {
 		b.grab = w
+		// The grab owns the keyboard as well: key presses go to the popup.
+		_, _ = b.c.GrabKeyboard(ctx, w.xid, false, true, true, x11.CurrentTime)
 	}
 }
 
@@ -133,6 +135,16 @@ func (w *x11Win) SetClickThrough(on bool) error {
 	}
 	_ = b.xfixes.SetWindowShapeRegion(w.xid, x11.ShapeInput, 0, 0, x11.Region(rid))
 	_ = b.xfixes.DestroyRegion(x11.Region(rid))
+	if on {
+		// A reparenting window manager copies the client's input shape to its
+		// frame only for a client that has a bounding shape, so give the
+		// window one that covers all of it.
+		if full, err := b.c.NewID(); err == nil {
+			_ = b.xfixes.CreateRegion(x11.Region(full), x11.Rectangle{Width: uint16(w.pw), Height: uint16(w.ph)})
+			_ = b.xfixes.SetWindowShapeRegion(w.xid, x11.ShapeBounding, 0, 0, x11.Region(full))
+			_ = b.xfixes.DestroyRegion(x11.Region(full))
+		}
+	}
 	w.clickThrough = on
 	b.flush()
 	return nil
