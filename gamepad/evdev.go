@@ -301,3 +301,18 @@ func (e *Evdev) standard() State {
 	}
 	return s
 }
+
+// keyCodes lists the key codes the device was described with, ascending, for
+// a resynchronisation after the kernel dropped events.
+func (e *Evdev) keyCodes() []uint16 { return slices.Clone(e.rawKeys) }
+
+// absCodes lists the absolute axes the device has, ascending.
+func (e *Evdev) absCodes() []uint16 {
+	var out []uint16
+	for c := range e.abs {
+		if e.abs[c].present {
+			out = append(out, uint16(c))
+		}
+	}
+	return out
+}
