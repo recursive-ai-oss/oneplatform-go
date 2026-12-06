@@ -297,7 +297,7 @@ func (b *x11Backend) onXIDevice(e *x11.XIDeviceEvent) {
 		return
 	}
 	b.sink(event.Touch{Target: event.Target{Window: w.id}, Phase: ph, ID: int(e.Detail),
-		X: float32(e.EventX) / w.scale, Y: float32(e.EventY) / w.scale, Pressure: 1, Pointer: event.PointerTouch})
+		X: float32(e.EventX) / w.scale, Y: float32(e.EventY) / w.scale, Pressure: 1, Pointer: event.PointerTouch, Modifiers: b.keyst.Modifiers()})
 }
 
 func (b *x11Backend) onXIRaw(e *x11.XIRawEvent) {

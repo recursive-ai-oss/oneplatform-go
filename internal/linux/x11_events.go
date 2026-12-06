@@ -129,7 +129,7 @@ func (b *x11Backend) onButton(e *x11.ButtonEvent) {
 		if down {
 			w.onMotion(float32(e.EventX), float32(e.EventY))
 		}
-		b.sink(event.PointerButton{Target: t, Button: btn, Down: down, X: x, Y: y})
+		b.sink(event.PointerButton{Target: t, Button: btn, Down: down, X: x, Y: y, Modifiers: b.keyst.Modifiers()})
 	case 4, 5, 6, 7:
 		if !down {
 			return
@@ -145,7 +145,7 @@ func (b *x11Backend) onButton(e *x11.ButtonEvent) {
 		case 7:
 			dx = 1
 		}
-		b.sink(event.Scroll{Target: t, DX: dx, DY: dy})
+		b.sink(event.Scroll{Target: t, DX: dx, DY: dy, Modifiers: b.keyst.Modifiers()})
 	}
 }
 
@@ -157,7 +157,7 @@ func (w *x11Win) onMotion(px, py float32) {
 	}
 	dx, dy := x-w.px, y-w.py
 	w.px, w.py = x, y
-	w.b.sink(event.PointerMove{Target: event.Target{Window: w.id}, X: x, Y: y, DX: dx, DY: dy})
+	w.b.sink(event.PointerMove{Target: event.Target{Window: w.id}, X: x, Y: y, DX: dx, DY: dy, Modifiers: w.b.keyst.Modifiers()})
 }
 
 func (b *x11Backend) onCrossing(e *x11.CrossingEvent) {

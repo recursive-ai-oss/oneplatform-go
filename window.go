@@ -97,7 +97,12 @@ func (w *Window) App() *App { return w.app }
 func (w *Window) Parent() *Window { return w.parent }
 
 // Role returns what the window is for.
-func (w *Window) Role() Role { return w.role }
+func (w *Window) Role() Role {
+	if w.role == RoleOverlay && w.impl.Snapshot().FellBack {
+		return RoleToplevel
+	}
+	return w.role
+}
 
 // IsClosed reports whether the window is closed.
 func (w *Window) IsClosed() bool { return w.closed || w.impl.Snapshot().Closed }
@@ -355,3 +360,30 @@ func (w *Window) PresentDMABuf(f DMABufFrame) error {
 	}
 	return p.PresentDMABuf(f)
 }
+
+// The values of [TextInput.Keyboard]: the kind of on-screen keyboard.
+const (
+	KeyboardText = iota
+	KeyboardEmail
+	KeyboardNumber
+	KeyboardPhone
+	KeyboardURL
+	KeyboardPassword
+)
+
+// The values of [TextInput.ReturnKey]: the label of the return key.
+const (
+	ReturnDefault = iota
+	ReturnDone
+	ReturnGo
+	ReturnNext
+	ReturnSearch
+	ReturnSend
+	ReturnNewline
+)
+
+// SetTextInputOptions is [Window.SetTextInput] with the on-screen keyboard
+// hints: Keyboard takes the Keyboard* constants, ReturnKey the Return*
+// constants, and Autocorrect turns suggestions on. Desktop backends ignore
+// the hints.
+func (w *Window) SetTextInputOptions(t TextInput) error { return w.impl.SetTextInput(t) }

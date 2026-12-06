@@ -66,6 +66,11 @@ type Config struct {
 	ServerDecorations bool
 	// Sink receives every event, on the goroutine that pumps.
 	Sink func(event.Event)
+	// StickDeadZone and TriggerDeadZone are the gamepad dead zones, 0 to 1,
+	// from the app's options. Backends that read gamepads from the window
+	// system apply them; a backend with no dead zone of its own default (the
+	// browser uses none) takes them as given.
+	StickDeadZone, TriggerDeadZone float32
 }
 
 // Factory starts a backend.
@@ -250,6 +255,9 @@ const (
 type TextInput struct {
 	Active bool
 	// Keyboard, ReturnKey and Autocorrect are hints for on-screen keyboards.
+	// Keyboard is 0 text, 1 email, 2 number, 3 phone, 4 url, 5 password.
+	// ReturnKey is 0 default, 1 done, 2 go, 3 next, 4 search, 5 send,
+	// 6 newline. Unknown values act as 0.
 	Keyboard, ReturnKey int
 	Autocorrect         bool
 	// Area is the caret or field rectangle in content logical pixels; input
@@ -287,13 +295,17 @@ type State struct {
 	Focused                          bool
 	Maximized, Minimized, Fullscreen bool
 	KeepAbove                        bool
-	CanKeepAbove                     bool
-	CanPlace                         bool
-	CanPresentPixels                 bool
-	ClickThrough                     bool
-	CursorHidden, CursorLocked       bool
-	TextInputActive                  bool
-	Decoration                       DecorationKind
+	// FellBack is true for an overlay that became an ordinary toplevel
+	// because the window system has no overlay surface and the window asked
+	// for the fallback.
+	FellBack                   bool
+	CanKeepAbove               bool
+	CanPlace                   bool
+	CanPresentPixels           bool
+	ClickThrough               bool
+	CursorHidden, CursorLocked bool
+	TextInputActive            bool
+	Decoration                 DecorationKind
 	// Insets is the frame around the content in logical pixels.
 	InsetLeft, InsetTop, InsetRight, InsetBottom int
 	Closed                                       bool
