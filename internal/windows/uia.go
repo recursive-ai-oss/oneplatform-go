@@ -64,3 +64,7 @@ func (w *win) getObject(wp, lp uintptr) (uintptr, bool) {
 	}
 	return 0, false
 }
+
+// OnThread runs f on the window's thread, the one that answers WM_GETOBJECT,
+// and waits for it; false when the loop has ended.
+func (w *win) OnThread(f func()) bool { return w.b.do(f) }

@@ -18,6 +18,11 @@ type Host struct {
 	// It is called from UI Automation's threads, so it must not wait on the
 	// window's own thread.
 	Title func() string
+	// OnThread runs f on the window's own thread and waits for it, reporting
+	// false when it could not. UI Automation events are raised there, from the
+	// thread that answered WM_GETOBJECT; nil raises them on a thread of the
+	// bridge's own.
+	OnThread func(f func()) bool
 	// SetHook installs fn as the handler of WM_GETOBJECT messages for the
 	// window, called on the window's thread; nil removes it. fn returns the
 	// message result and whether it handled the message.
@@ -45,8 +50,12 @@ func Attach(h Host, p a11y.Provider) (*Bridge, error) {
 	if !w32.UiaAvailable() {
 		return nil, ErrUnavailable
 	}
-	b := &Bridge{host: h, p: p, elems: map[a11y.NodeID]*elem{},
-		events: make(chan a11y.Notification, eventQueue), done: make(chan struct{}), stopped: make(chan struct{})}
+	wake, ok := w32.NewSignal()
+	if !ok {
+		return nil, errors.New("uia: cannot create the event signal")
+	}
+	b := &Bridge{host: h, p: p, elems: map[a11y.NodeID]*elem{}, wake: wake,
+		done: make(chan struct{}), stopped: make(chan struct{})}
 	b.root = b.acquire(p.Root())
 	if b.root == nil {
 		return nil, errors.New("uia: out of memory")
@@ -92,10 +101,12 @@ func (b *Bridge) Notify(n a11y.Notification) {
 	if b.isClosed() {
 		return
 	}
-	select {
-	case b.events <- n:
-	case <-b.done:
+	b.qmu.Lock()
+	if len(b.queue) < eventQueue {
+		b.queue = append(b.queue, n)
 	}
+	b.qmu.Unlock()
+	b.wake.Set()
 }
 
 // Close disconnects the window's provider. It is safe to call twice.
@@ -108,7 +119,9 @@ func (b *Bridge) Close() error {
 		b.closed = true
 		reg.Unlock()
 		close(b.done)
+		b.wake.Set()
 		<-b.stopped
+		b.wake.Close()
 		w32.UiaReturnRawElementProvider(b.host.HWND, 0, 0, 0)
 		if b.root != nil {
 			w32.UiaDisconnectProvider(b.root.slot(kSimple))
@@ -119,17 +132,30 @@ func (b *Bridge) Close() error {
 }
 
 // raiseLoop raises events on a thread of its own, in the multithreaded
-// apartment, in the order the application notified them.
+// apartment, in the order the application notified them. The thread pumps its
+// window messages while it waits: UI Automation's event machinery creates
+// windows on the thread that raises events, and a window whose messages are
+// never dispatched delivers nothing.
 func (b *Bridge) raiseLoop() {
 	runtime.LockOSThread()
 	defer close(b.stopped)
 	w32.CoInitialize(true)
 	for {
+		b.wake.WaitAndPump()
 		select {
 		case <-b.done:
 			return
-		case n := <-b.events:
-			b.raise(n)
+		default:
+		}
+		b.qmu.Lock()
+		batch := b.queue
+		b.queue = nil
+		b.qmu.Unlock()
+		for _, n := range batch {
+			n := n
+			if b.host.OnThread == nil || !b.host.OnThread(func() { b.raise(n) }) {
+				b.raise(n)
+			}
 		}
 	}
 }

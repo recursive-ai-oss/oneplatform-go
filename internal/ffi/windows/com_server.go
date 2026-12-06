@@ -328,6 +328,15 @@ func UiaRaiseAutomationEvent(provider uintptr, event int32) HRESULT {
 // the VARIANTs it is given once the call returns
 // (https://learn.microsoft.com/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiaraiseautomationpropertychangedevent).
 func UiaRaisePropertyChanged(provider uintptr, property int32, old, new Variant) HRESULT {
+	// UI Automation wants both values of one type. An old value the caller
+	// does not know is a zero of the new value's type (for a Boolean, its
+	// opposite, so the change is a change).
+	if old.VT == VT_EMPTY && new.VT != VT_EMPTY {
+		old = Variant{VT: new.VT}
+		if new.VT == VT_BOOL && new.Data[0] == 0 {
+			old.Data[0] = 0xFFFF
+		}
+	}
 	// A VARIANT is 24 bytes, so it is passed by address in both 64-bit ABIs.
 	blk := AllocOS(48)
 	if blk == 0 {
@@ -419,3 +428,63 @@ func ClientGeometry(hwnd uintptr) (Geometry, bool) {
 
 // UiaAvailable reports whether UIAutomationCore is present.
 func UiaAvailable() bool { return pUiaReturnRawProvider.Available() }
+
+var (
+	pCreateEvent       = lazy(kernel32, "CreateEventW")
+	pSetEvent          = lazy(kernel32, "SetEvent")
+	pCloseHandle       = lazy(kernel32, "CloseHandle")
+	pMsgWaitMultiple   = lazy(user32, "MsgWaitForMultipleObjectsEx")
+	pPeekMessage       = lazy(user32, "PeekMessageW")
+	pDispatchMessageOS = lazy(user32, "DispatchMessageW")
+	pTranslateMessOS   = lazy(user32, "TranslateMessage")
+)
+
+// Signal is an auto-reset event that wakes a message-pumping thread.
+type Signal uintptr
+
+// NewSignal creates a signal
+// (https://learn.microsoft.com/windows/win32/api/synchapi/nf-synchapi-createeventw).
+func NewSignal() (Signal, bool) {
+	h, _ := pCreateEvent.Call(0, 0, 0, 0)
+	return Signal(h), h != 0
+}
+
+// Set wakes the waiter.
+func (s Signal) Set() { pSetEvent.Call(uintptr(s)) }
+
+// Close releases the signal; it must not be used afterwards.
+func (s Signal) Close() { pCloseHandle.Call(uintptr(s)) }
+
+// WaitAndPump blocks the thread until the signal is set, dispatching the
+// thread's window messages meanwhile, and reports whether the signal was
+// set. A thread that owns windows, as UI Automation's event machinery may
+// make it, has to keep pumping its queue
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-msgwaitformultipleobjectsex).
+func (s Signal) WaitAndPump() bool {
+	blk := AllocOS(64)
+	if blk == 0 {
+		return true
+	}
+	defer FreeOS(blk)
+	const qsAllInput, infinite = 0x04FF, 0xFFFFFFFF
+	for {
+		h := AllocOS(8)
+		if h == 0 {
+			return true
+		}
+		Store(h, uintptr(s))
+		r, _ := pMsgWaitMultiple.Call(1, h, infinite, qsAllInput, 0)
+		FreeOS(h)
+		if uint32(r) == 0 {
+			return true
+		}
+		const pmRemove = 1
+		for {
+			if ok, _ := pPeekMessage.Call(blk, 0, 0, 0, pmRemove); ok == 0 {
+				break
+			}
+			pTranslateMessOS.Call(blk)
+			pDispatchMessageOS.Call(blk)
+		}
+	}
+}

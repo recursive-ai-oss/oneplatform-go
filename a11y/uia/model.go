@@ -231,6 +231,12 @@ func localizedControlType(r a11y.Role) string {
 		return "heading"
 	case a11y.RoleSwitch:
 		return "toggleswitch"
+	case a11y.RoleToggleButton:
+		return "toggle button"
+	case a11y.RoleDialog:
+		return "dialog"
+	case a11y.RoleAlertDialog:
+		return "alert dialog"
 	case a11y.RoleSearchField:
 		return "search box"
 	case a11y.RoleMeter:
@@ -324,6 +330,9 @@ func expandState(n *a11y.Node) int32 {
 // valueText is what the Value pattern reads: the text of a text node, else
 // the node's value string.
 func valueText(n *a11y.Node) string {
+	if n.States.Has(a11y.StatePassword) {
+		return "" // a password is never read back (Value pattern, IsPassword)
+	}
 	if n.Text != "" {
 		return n.Text
 	}
@@ -440,11 +449,12 @@ func property(n *a11y.Node, c nodeCtx, id int32) value {
 	case propRequired:
 		return vBoolean(n.States.Has(a11y.StateRequired))
 	case propLandmark:
-		if t, _ := landmark(n.Role); t != 0 {
+		// A form or region with no name is not a landmark (Core-AAM 1.2).
+		if t, _ := landmark(n.Role); t != 0 && !unnamedLandmark(n) {
 			return vInt(t)
 		}
 	case propLocLand:
-		if t, s := landmark(n.Role); t == lmCustom {
+		if t, s := landmark(n.Role); t == lmCustom && !unnamedLandmark(n) {
 			return vString(s)
 		}
 	case propHeading:
@@ -520,4 +530,10 @@ func property(n *a11y.Node, c nodeCtx, id int32) value {
 // node, or one with no SetValue action.
 func readOnly(n *a11y.Node) bool {
 	return n.States.Has(a11y.StateReadOnly) || !n.HasAction(a11y.ActionSetValue)
+}
+
+// unnamedLandmark is true for a form or region without a name, which is no
+// landmark.
+func unnamedLandmark(n *a11y.Node) bool {
+	return (n.Role == a11y.RoleForm || n.Role == a11y.RoleRegion) && n.Name == ""
 }

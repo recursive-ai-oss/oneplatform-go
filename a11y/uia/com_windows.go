@@ -52,7 +52,7 @@ var iids = [nKinds]w32.GUID{
 	kSimple:       {Data1: 0xD6DD68D1, Data2: 0x86FD, Data3: 0x4332, Data4: [8]byte{0x86, 0x66, 0x9A, 0xBE, 0xDE, 0xA2, 0xD2, 0x4C}},
 	kFragment:     {Data1: 0xF7063DA8, Data2: 0x8359, Data3: 0x439C, Data4: [8]byte{0x92, 0x97, 0xBB, 0xC5, 0x29, 0x9A, 0x7D, 0x87}},
 	kFragmentRoot: {Data1: 0x620CE2A5, Data2: 0xAB8F, Data3: 0x40A9, Data4: [8]byte{0x86, 0xCB, 0xDE, 0x3C, 0x75, 0x59, 0x9B, 0x58}},
-	kInvoke:       {Data1: 0x54FCB24B, Data2: 0xE18E, Data3: 0x47A2, Data4: [8]byte{0xB4, 0xD3, 0xEC, 0xCB, 0xE7, 0x57, 0xF8, 0xD0}},
+	kInvoke:       {Data1: 0x54FCB24B, Data2: 0xE18E, Data3: 0x47A2, Data4: [8]byte{0xB4, 0xD3, 0xEC, 0xCB, 0xE7, 0x75, 0x99, 0xA2}},
 	kToggle:       {Data1: 0x56D00BD0, Data2: 0xC4F4, Data3: 0x433C, Data4: [8]byte{0xA8, 0x36, 0x1A, 0x52, 0xA5, 0x7E, 0x08, 0x92}},
 	kValue:        {Data1: 0xC7935180, Data2: 0x6FB3, Data3: 0x4201, Data4: [8]byte{0xB1, 0x74, 0x7D, 0xF7, 0x3A, 0xDB, 0xF6, 0x4A}},
 	kRange:        {Data1: 0x36DC7AEF, Data2: 0x33E6, Data3: 0x4691, Data4: [8]byte{0xAF, 0xE1, 0x2B, 0xE7, 0x27, 0x4B, 0x3D, 0x33}},
@@ -182,7 +182,9 @@ type Bridge struct {
 
 	active      atomic.Bool
 	activations atomic.Int32
-	events      chan a11y.Notification
+	qmu         sync.Mutex
+	queue       []a11y.Notification // guarded by qmu
+	wake        w32.Signal
 	done        chan struct{}
 	stopped     chan struct{}
 	closeOnce   sync.Once
@@ -692,8 +694,8 @@ func (e *elem) actArgs(a a11y.Action, args a11y.ActionArgs) uint32 {
 
 func (e *elem) act(a a11y.Action) uint32 { return e.actArgs(a, a11y.ActionArgs{}) }
 
-// press does what Invoke, Toggle and Select mean to a node: move focus to it
-// when it can take focus, then press it.
+// press does what Invoke, Toggle and Select mean to a node: it presses it.
+// Clients that want focus first call SetFocus themselves.
 func (e *elem) press() uint32 {
 	n, ok := e.node()
 	if !ok {
@@ -704,9 +706,6 @@ func (e *elem) press() uint32 {
 	}
 	if !n.HasAction(a11y.ActionPress) {
 		return notSupported
-	}
-	if n.HasAction(a11y.ActionFocus) {
-		e.b.p.Perform(e.id, a11y.ActionFocus, a11y.ActionArgs{})
 	}
 	return e.act(a11y.ActionPress)
 }
