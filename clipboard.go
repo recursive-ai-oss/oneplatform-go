@@ -15,7 +15,7 @@ const (
 
 // MaxClipboardText is the largest text the clipboard moves in either
 // direction, in bytes; longer text is refused (set) or cut off (get).
-const MaxClipboardText = 16 << 20
+const MaxClipboardText = 4 << 20
 
 // Clipboard is the system clipboard. Use it from the app's goroutine; it
 // answers other programs' requests while the app pumps events.
