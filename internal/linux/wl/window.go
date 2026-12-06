@@ -89,6 +89,8 @@ type Window struct {
 		states []byte
 	}
 	cw, ch     int // content size, logical pixels
+	normW      int // size outside maximized, fullscreen and tiled states, restored when
+	normH      int // the compositor leaves the size to the client (0 x 0)
 	state      StateEvent
 	csd        bool // a client-side frame is drawn
 	decoClient bool // the compositor leaves the frame to the client
@@ -351,6 +353,13 @@ func (w *Window) onXdgConfigure(serial uint32) {
 		}
 	case first:
 		nw, nh = w.cfg.Width, w.cfg.Height
+	case w.normW > 0 && !st.Maximized && !st.Fullscreen && !st.Tiled:
+		// xdg_toplevel.configure: 0 x 0 means the client picks, so go
+		// back to the size it had before the compositor changed it.
+		nw, nh = w.normW, w.normH
+	}
+	if !st.Maximized && !st.Fullscreen && !st.Tiled {
+		w.normW, w.normH = nw, nh
 	}
 	w.configured = true
 	changedState := st != w.state
@@ -625,6 +634,67 @@ func (w *Window) Resize(e placement.Edge) error {
 	return nil
 }
 
+// ResizeBits is Resize with the xdg-shell edge bit set: 1 top, 2 bottom,
+// 4 left, 8 right, combined for corners.
+func (w *Window) ResizeBits(edges uint32) error {
+	s := w.d.seat
+	if w.top == nil || s == nil {
+		return ErrUnsupported
+	}
+	w.top.Resize(s.proxy, s.serial, wayland.XdgToplevelResizeEdge(edges))
+	return nil
+}
+
+// ShowMenu asks the compositor to show its window menu at x, y (content
+// coordinates).
+func (w *Window) ShowMenu(x, y int) error {
+	s := w.d.seat
+	if w.top == nil || s == nil {
+		return ErrUnsupported
+	}
+	l, t, _, _ := w.Frame()
+	w.top.ShowWindowMenu(s.proxy, s.serial, int32(x+l), int32(y+t))
+	return nil
+}
+
+// SetSize changes the content size. A Wayland client sizes its own surface:
+// the compositor follows the next buffer, so the application is told through
+// a ResizeEvent to draw at the new size. A maximized, fullscreen or tiled
+// window keeps the compositor's size.
+func (w *Window) SetSize(width, height int) {
+	if w.closed || !w.configured || w.kind != KindToplevel || width <= 0 || height <= 0 {
+		return
+	}
+	if w.state.Maximized || w.state.Fullscreen || w.state.Tiled {
+		return
+	}
+	if width == w.cw && height == w.ch {
+		return
+	}
+	w.cw, w.ch = width, height
+	w.normW, w.normH = width, height
+	if w.csd {
+		sw, sh := frameSize(width, height)
+		w.xs.SetWindowGeometry(0, 0, int32(sw), int32(sh))
+	}
+	w.emit(ResizeEvent{Width: width, Height: height})
+}
+
+// Seat returns the display's seat (nil without one).
+func (w *Window) Seat() *Seat { return w.d.seat }
+
+// Output returns the output the window is mostly on, nil when unknown.
+func (w *Window) Output() *Output {
+	for _, p := range w.entered {
+		for _, o := range w.d.outputs {
+			if o.proxy == p {
+				return o
+			}
+		}
+	}
+	return nil
+}
+
 func edgeToResize(e placement.Edge) wayland.XdgToplevelResizeEdge {
 	switch e {
 	case placement.Top:
@@ -648,11 +718,21 @@ func edgeToResize(e placement.Edge) wayland.XdgToplevelResizeEdge {
 }
 
 // Activate asks the compositor to give the window focus, through an
-// xdg-activation token. It returns ErrUnsupported without the protocol.
-func (w *Window) Activate() error {
+// xdg-activation token it requests itself. It returns ErrUnsupported without
+// the protocol.
+func (w *Window) Activate() error { return w.ActivateWith("") }
+
+// ActivateWith activates the window with a token the application got from its
+// launcher (XDG_ACTIVATION_TOKEN); an empty token asks the compositor for a
+// new one first.
+func (w *Window) ActivateWith(token string) error {
 	d := w.d
 	if d.activ == nil {
 		return fmt.Errorf("%w: xdg-activation", ErrUnsupported)
+	}
+	if token != "" {
+		d.activ.Activate(token, w.surf)
+		return nil
 	}
 	tok := d.activ.GetActivationToken()
 	if d.seat != nil {
@@ -665,6 +745,20 @@ func (w *Window) Activate() error {
 	})
 	tok.Commit()
 	return nil
+}
+
+// WouldBlock reports whether Present would fail with ErrBusy now; strict
+// also counts a frame the compositor has not shown yet.
+func (w *Window) WouldBlock(strict bool) bool {
+	if strict && w.framePending {
+		return true
+	}
+	for i := range w.ring.bufs {
+		if w.ring.pool == nil || !w.ring.bufs[i].busy {
+			return false
+		}
+	}
+	return true
 }
 
 // Close destroys the window's protocol objects. The window is unusable

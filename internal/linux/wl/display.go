@@ -67,6 +67,7 @@ type Display struct {
 	mu     sync.Mutex
 	posted []func()
 	wake   context.CancelFunc
+	woken  bool // a Wake or Post arrived while no Step was waiting
 	closed bool
 }
 
@@ -230,6 +231,15 @@ func (d *Display) Post(fn func()) {
 		return
 	}
 	d.posted = append(d.posted, fn)
+	d.mu.Unlock()
+	d.Wake()
+}
+
+// Wake makes a Step in progress return, or the next Step return at once. It
+// is safe from any goroutine.
+func (d *Display) Wake() {
+	d.mu.Lock()
+	d.woken = true
 	wake := d.wake
 	d.mu.Unlock()
 	if wake != nil {
@@ -241,11 +251,8 @@ func (d *Display) Post(fn func()) {
 func (d *Display) Close() error {
 	d.mu.Lock()
 	d.closed = true
-	wake := d.wake
 	d.mu.Unlock()
-	if wake != nil {
-		wake()
-	}
+	d.Wake()
 	return d.conn.Close()
 }
 
@@ -263,13 +270,15 @@ func (d *Display) runPosted() {
 // whichever comes first, runs what is due and returns. It returns ctx.Err()
 // when ctx ends and the connection error if the compositor went away.
 func (d *Display) Step(ctx context.Context) error {
-	d.runPosted()
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	d.mu.Lock()
-	if len(d.posted) > 0 {
+	if d.woken {
+		d.woken = false
 		d.mu.Unlock()
-		return nil
+		d.runPosted()
+		d.fireRepeats(time.Now())
+		return d.conn.Err()
 	}
 	d.wake = cancel
 	d.mu.Unlock()
@@ -284,10 +293,13 @@ func (d *Display) Step(ctx context.Context) error {
 	}
 	err := d.conn.Dispatch(sctx)
 	stop()
+	d.mu.Lock()
+	d.woken = false
+	d.mu.Unlock()
 	d.runPosted()
 	d.fireRepeats(time.Now())
 	if err != nil && ctx.Err() == nil && d.conn.Err() == nil {
-		return nil // woken by Post or a repeat deadline
+		return nil // woken by Wake, Post or a repeat deadline
 	}
 	return err
 }

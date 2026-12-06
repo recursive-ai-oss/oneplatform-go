@@ -43,7 +43,7 @@ type Selection struct {
 	receive func(mime string, fd *os.File)
 	// own holds the data this process serves while it owns the selection.
 	own    map[string][]byte
-	gen    int // bumped by every Set, so a late cancel of an older source is ignored
+	gen    int    // bumped by every Set, so a late cancel of an older source is ignored
 	cancel func() // destroys our source
 	set    func(mimes []string, send func(string, *os.File), cancelled func(), serial uint32) func()
 	notify func()
@@ -326,4 +326,42 @@ func (s *Seat) initData() {
 			}
 		}
 	}
+}
+
+// ReadNow is a blocking read for the loop goroutine: it asks the owner for
+// one MIME type and waits for the data without dispatching events, so the
+// owner must be another process (an owner in this process is answered from
+// memory). ctx bounds the wait and limit the bytes accepted.
+func (sel *Selection) ReadNow(ctx context.Context, mime string, limit int) ([]byte, error) {
+	if sel.own != nil {
+		if b, ok := sel.own[mime]; ok {
+			return slices.Clone(b), nil
+		}
+		return nil, fmt.Errorf("%w: %q", ErrNoSelection, mime)
+	}
+	if limit <= 0 {
+		limit = defaultReadSize
+	}
+	limit = min(limit, maxReadLimit)
+	if sel.receive == nil || !slices.Contains(sel.mimes, mime) {
+		return nil, fmt.Errorf("%w: %q", ErrNoSelection, mime)
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	sel.receive(mime, w)
+	w.Close()
+	if dl, ok := ctx.Deadline(); ok {
+		_ = r.SetReadDeadline(dl)
+	}
+	b, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > limit {
+		return nil, ErrTooLarge
+	}
+	return b, nil
 }

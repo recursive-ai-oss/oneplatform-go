@@ -1,0 +1,324 @@
+//go:build linux
+
+package wlbackend
+
+import (
+	"errors"
+
+	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/linux/wl"
+	"recursiveai.org/go/oneplatform/placement"
+)
+
+type wlWindow struct {
+	b    *wlBackend
+	id   int
+	spec backend.WindowSpec
+	win  *wl.Window
+
+	title        string
+	scale        float32
+	focused      bool
+	maximized    bool
+	fullscreen   bool
+	clickThrough bool
+	cursorHidden bool
+	locked       bool
+	textActive   bool
+	insets       [4]int
+	px, py       int // popup position in the parent
+	lastX, lastY float32
+	closed       bool
+}
+
+func (w *wlWindow) target() event.Target { return event.Target{Window: w.id} }
+
+func (w *wlWindow) send(e event.Event) { w.b.emit(e) }
+
+// onEvent translates the Wayland layer's events into the portable ones.
+func (w *wlWindow) onEvent(e wl.Event) {
+	t := w.target()
+	switch e := e.(type) {
+	case wl.ResizeEvent:
+		l, tp, r, b := w.win.Frame()
+		if ins := [4]int{l, tp, r, b}; ins != w.insets {
+			w.insets = ins
+			w.send(event.InsetsChanged{Target: t, Left: l, Top: tp, Right: r, Bottom: b})
+		}
+		w.send(event.Resize{Target: t, Width: e.Width, Height: e.Height})
+	case wl.StateEvent:
+		changed := e.Maximized != w.maximized || e.Fullscreen != w.fullscreen
+		w.maximized, w.fullscreen = e.Maximized, e.Fullscreen
+		if changed {
+			w.send(event.StateChanged{Target: t, Maximized: e.Maximized, Fullscreen: e.Fullscreen})
+		}
+		if w.win.Kind() == wl.KindToplevel && e.Activated != w.focused {
+			w.focused = e.Activated
+			w.send(event.Focus{Target: t, Focused: e.Activated})
+		}
+	case wl.FocusEvent:
+		if w.win.Kind() != wl.KindToplevel && e.In != w.focused {
+			w.focused = e.In
+			w.send(event.Focus{Target: t, Focused: e.In})
+		}
+	case wl.CloseEvent:
+		w.send(event.CloseRequested{Target: t})
+	case wl.ScaleEvent:
+		w.scale = float32(e.Scale)
+		w.send(event.ScaleChanged{Target: t, Scale: float32(e.Scale)})
+	case wl.PointerEvent:
+		switch e.Kind {
+		case wl.PointerEnter:
+			w.lastX, w.lastY = float32(e.X), float32(e.Y)
+			w.send(event.PointerInside{Target: t, Inside: true, X: w.lastX, Y: w.lastY})
+		case wl.PointerLeave:
+			w.send(event.PointerInside{Target: t, Inside: false, X: float32(e.X), Y: float32(e.Y)})
+		case wl.PointerMove:
+			x, y := float32(e.X), float32(e.Y)
+			w.send(event.PointerMove{Target: t, X: x, Y: y, DX: x - w.lastX, DY: y - w.lastY})
+			w.lastX, w.lastY = x, y
+		case wl.PointerRelative:
+			w.send(event.RelativeMotion{Target: t, DX: float32(e.DX), DY: float32(e.DY)})
+		}
+	case wl.ButtonEvent:
+		if b, ok := button(e.Button); ok {
+			w.send(event.PointerButton{Target: t, Button: b, Down: e.Down, X: float32(e.X), Y: float32(e.Y)})
+		}
+	case wl.ScrollEvent:
+		w.send(event.Scroll{Target: t, DX: float32(e.DX), DY: float32(e.DY)})
+	case wl.KeyEvent:
+		w.send(event.Key{Target: t, Key: e.Key, Modifiers: e.Mods, Down: e.Down, Repeat: e.Repeat})
+		if e.Text != "" {
+			w.send(event.Text{Target: t, Text: e.Text})
+		}
+	case wl.TextEvent:
+		w.send(event.Text{Target: t, Text: e.Text})
+	case wl.CompositionEvent:
+		w.send(event.Composition{Target: t, Text: e.Text, CursorStart: e.CursorStart, CursorEnd: e.CursorEnd})
+	case wl.TouchEvent:
+		w.send(event.Touch{Target: t, Phase: touchPhase(e.Kind), ID: e.ID, X: float32(e.X), Y: float32(e.Y),
+			Pointer: event.PointerTouch, Primary: e.ID == 0})
+	case wl.PopupDoneEvent:
+		w.send(event.PopupDismissed{Target: t})
+	case wl.PopupConfigureEvent:
+		w.px, w.py = e.X, e.Y
+	}
+}
+
+// button maps a Linux input event code to a button (linux/input-event-codes.h:
+// BTN_LEFT 0x110, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA).
+func button(code uint32) (event.Button, bool) {
+	switch code {
+	case 0x110:
+		return event.Left, true
+	case 0x111:
+		return event.Right, true
+	case 0x112:
+		return event.Middle, true
+	case 0x113, 0x116: // BTN_SIDE, BTN_BACK
+		return event.Back, true
+	case 0x114, 0x115: // BTN_EXTRA, BTN_FORWARD
+		return event.Forward, true
+	}
+	return 0, false
+}
+
+func touchPhase(k wl.TouchKind) event.TouchPhase {
+	switch k {
+	case wl.TouchMove:
+		return event.TouchMove
+	case wl.TouchUp:
+		return event.TouchUp
+	case wl.TouchCancel:
+		return event.TouchCancel
+	}
+	return event.TouchDown
+}
+
+func (w *wlWindow) Close() error {
+	if w.closed {
+		return nil
+	}
+	w.closed = true
+	w.win.Close()
+	delete(w.b.windows, w.id)
+	return nil
+}
+
+func (w *wlWindow) Snapshot() backend.State {
+	cw, ch := w.win.Size()
+	sc := w.scale
+	if sc == 0 {
+		sc = float32(w.win.Scale())
+	}
+	l, t, r, b := w.win.Frame()
+	st := backend.State{
+		Title: w.title, Width: cw, Height: ch, Scale: sc, DensityDPI: 96 * sc,
+		Focused: w.focused, Maximized: w.maximized, Fullscreen: w.fullscreen,
+		CanPresentPixels: true, ClickThrough: w.clickThrough,
+		CursorHidden: w.cursorHidden, CursorLocked: w.locked, TextInputActive: w.textActive,
+		InsetLeft: l, InsetTop: t, InsetRight: r, InsetBottom: b, Closed: w.closed,
+		PosInParentX: w.px, PosInParentY: w.py,
+	}
+	if w.title == "" {
+		st.Title = w.spec.Title
+	}
+	switch {
+	case w.win.Kind() != wl.KindToplevel || w.spec.Decorations != backend.DecorAuto:
+		st.Decoration = backend.FrameNone
+	case w.win.ClientSideFrame():
+		st.Decoration = backend.FrameClient
+	default:
+		st.Decoration = backend.FrameServer
+	}
+	return st
+}
+
+// Native returns the wl_surface's object id: a pure-Go client has no
+// libwayland pointers, so GPU presentation takes the surface through the
+// connection instead (wl.Window.Surface).
+func (w *wlWindow) Native() backend.Handle {
+	return backend.Handle{Kind: backend.Wayland, Window: uint64(w.win.Surface().ID())}
+}
+
+// WlWindow returns the Wayland layer's window, for GPU presentation.
+func (w *wlWindow) WlWindow() *wl.Window { return w.win }
+
+func (w *wlWindow) SetTitle(title string) {
+	w.title = title
+	w.win.SetTitle(title)
+}
+
+func (w *wlWindow) SetIcon(icons []backend.Icon, name string) bool { return false }
+
+func (w *wlWindow) RequestSize(width, height int) { w.win.SetSize(width, height) }
+
+func (w *wlWindow) SetSizeLimits(minW, minH, maxW, maxH int) { w.win.SetLimits(minW, minH, maxW, maxH) }
+
+func (w *wlWindow) MoveTo(x, y int) error { return backend.ErrUnsupported }
+
+func (w *wlWindow) Maximize() { w.win.Maximize() }
+func (w *wlWindow) Minimize() { w.win.Minimize() }
+func (w *wlWindow) Restore() {
+	w.win.Unmaximize()
+	w.win.Unfullscreen()
+}
+func (w *wlWindow) SetFullscreen(on bool) {
+	if on {
+		w.win.Fullscreen(nil)
+	} else {
+		w.win.Unfullscreen()
+	}
+}
+
+func (w *wlWindow) SetKeepAbove(on bool) error {
+	return &backend.KeepAboveUnavailableError{
+		Message:     "this Wayland compositor has no protocol for keeping a window above others",
+		Requirement: "use an overlay window (wlr-layer-shell), or run on KWin",
+	}
+}
+
+func (w *wlWindow) Activate(token string) error {
+	if err := w.win.ActivateWith(token); err != nil {
+		if errors.Is(err, wl.ErrUnsupported) {
+			return &backend.ActivationUnavailableError{Message: "the compositor has no xdg-activation protocol", Requirement: "xdg_activation_v1"}
+		}
+		return err
+	}
+	return nil
+}
+
+var cursorMap = map[backend.Cursor]wl.Cursor{
+	backend.CursorDefault:    wl.CursorDefault,
+	backend.CursorText:       wl.CursorText,
+	backend.CursorPointer:    wl.CursorPointer,
+	backend.CursorCrosshair:  wl.CursorCrosshair,
+	backend.CursorMove:       wl.CursorMove,
+	backend.CursorWait:       wl.CursorWait,
+	backend.CursorNotAllowed: wl.CursorNotAllowed,
+	backend.CursorResizeEW:   wl.CursorEWResize,
+	backend.CursorResizeNS:   wl.CursorNSResize,
+	backend.CursorResizeNESW: wl.CursorNESWResize,
+	backend.CursorResizeNWSE: wl.CursorNWSEResize,
+}
+
+func (w *wlWindow) SetCursor(c backend.Cursor) {
+	if s := w.win.Seat(); s != nil {
+		if wc, ok := cursorMap[c]; ok {
+			s.SetCursor(wc)
+		}
+	}
+}
+
+func (w *wlWindow) SetCursorHidden(hidden bool) {
+	s := w.win.Seat()
+	if s == nil {
+		return
+	}
+	w.cursorHidden = hidden
+	if hidden {
+		s.SetCursor(wl.CursorHidden)
+	} else {
+		s.SetCursor(wl.CursorDefault)
+	}
+}
+
+func (w *wlWindow) SetCursorLocked(locked bool) {
+	s := w.win.Seat()
+	if s == nil {
+		return
+	}
+	if locked {
+		if s.Lock(w.win) == nil {
+			w.locked = true
+		}
+		return
+	}
+	s.Unlock()
+	w.locked = false
+}
+
+func (w *wlWindow) SetClickThrough(on bool) error {
+	w.win.SetClickThrough(on)
+	w.clickThrough = on
+	return nil
+}
+
+func (w *wlWindow) SetTextInput(ti backend.TextInput) error {
+	s := w.win.Seat()
+	if s == nil || !s.SetTextInput(w.win, ti.Active, ti.Area.X, ti.Area.Y, ti.Area.Width, ti.Area.Height) {
+		if !ti.Active {
+			return nil
+		}
+		return &backend.TextInputUnavailableError{Capability: "zwp_text_input_v3", Expected: "a compositor with an input method"}
+	}
+	w.textActive = ti.Active
+	return nil
+}
+
+func (w *wlWindow) ApplyPlacement(p placement.Window) {
+	if p.Width > 0 && p.Height > 0 {
+		w.win.SetSize(p.Width, p.Height)
+	}
+	switch p.State {
+	case placement.Maximized:
+		w.win.Maximize()
+	case placement.Fullscreen:
+		w.win.Fullscreen(nil)
+	}
+}
+
+func (w *wlWindow) StartMove() { _ = w.win.Move() }
+
+func (w *wlWindow) StartResize(edge int) { _ = w.win.ResizeBits(uint32(edge)) }
+
+func (w *wlWindow) ShowWindowMenu(x, y int) { _ = w.win.ShowMenu(x, y) }
+
+func (w *wlWindow) Present(f backend.Frame) error {
+	return w.win.Present(wl.Image{Pix: f.Pixels, Width: f.Width, Height: f.Height, Stride: f.Stride}, f.Damage...)
+}
+
+func (w *wlWindow) PresentWouldBlock(strict bool) bool {
+	return w.win.WouldBlock(strict)
+}

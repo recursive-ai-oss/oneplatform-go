@@ -120,8 +120,8 @@ type ButtonEvent struct {
 	X, Y   float64
 }
 
-// ScrollEvent is a wheel or touchpad scroll in logical pixels; positive DY
-// scrolls content down (the wheel moves away from the user).
+// ScrollEvent is a scroll in wheel notches (a touchpad reports fractions);
+// positive DY means the wheel moved away from the user.
 type ScrollEvent struct{ DX, DY float64 }
 
 // KeyEvent is a key press, release or auto-repeat. Code is the Linux input

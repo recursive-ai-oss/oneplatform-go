@@ -24,16 +24,15 @@ type textInput struct {
 	entered bool
 	enabled bool
 
-	preedit       string
-	preBegin      int32
-	preEnd        int32
-	commit        string
-	hasCommit     bool
-	hasPreedit    bool
-	deleteBefore  uint32
-	deleteAfter   uint32
-	composing     bool
-	pendingRebind bool
+	preedit      string
+	preBegin     int32
+	preEnd       int32
+	commit       string
+	hasCommit    bool
+	hasPreedit   bool
+	deleteBefore uint32
+	deleteAfter  uint32
+	composing    bool
 }
 
 func (s *Seat) initTextInput() {

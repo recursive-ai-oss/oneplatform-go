@@ -47,6 +47,8 @@ const (
 	CursorWResize    Cursor = 25
 	CursorEWResize   Cursor = 26
 	CursorNSResize   Cursor = 27
+	CursorNESWResize Cursor = 28
+	CursorNWSEResize Cursor = 29
 	CursorAllScroll  Cursor = 32
 )
 
@@ -71,8 +73,12 @@ type Seat struct {
 	cursorDev  *wayland.WpCursorShapeDeviceV1
 	lastClick  time.Time
 
-	axisX, axisY float64
-	axis120      bool
+	// Scroll accumulated until wl_pointer.frame, in notches: raw is the
+	// plain axis value, notch the value of an event that names notches
+	// (value120, discrete).
+	rawX, rawY     float64
+	notchX, notchY float64
+	haveNotch      bool
 
 	kbdFocus *Window
 	km       *xkb.Keymap
@@ -159,10 +165,6 @@ func (s *Seat) forget(w *Window) {
 
 // ---- pointer ----
 
-// axisPixelsPerNotch is the legacy wl_pointer.axis distance of one wheel
-// notch; wl_pointer.axis_value120 counts 120 per notch.
-const axisPixelsPerNotch = 10
-
 func (s *Seat) bindPointer() {
 	p := s.proxy.GetPointer()
 	s.ptr = p
@@ -207,38 +209,40 @@ func (s *Seat) bindPointer() {
 		w.emit(ButtonEvent{Button: button, Down: down, X: cx, Y: cy})
 	})
 	p.OnAxis(func(_ uint32, axis wayland.PointerAxis, v wayland.Fixed) {
-		if s.axis120 {
-			return // the value120 event of this frame already counted it
-		}
 		if axis == wayland.PointerAxisHorizontalScroll {
-			s.axisX += v.Float64()
+			s.rawX += v.Float64()
 		} else {
-			s.axisY += v.Float64()
+			s.rawY += v.Float64()
 		}
 	})
+	notch := func(axis wayland.PointerAxis, n float64) {
+		s.haveNotch = true
+		if axis == wayland.PointerAxisHorizontalScroll {
+			s.notchX += n
+		} else {
+			s.notchY += n
+		}
+	}
+	if p.Version() >= 5 && p.Version() < 8 {
+		p.OnAxisDiscrete(func(axis wayland.PointerAxis, d int32) { notch(axis, float64(d)) })
+	}
 	if p.Version() >= 8 {
-		p.OnAxisValue120(func(axis wayland.PointerAxis, v int32) {
-			if !s.axis120 { // discard the pixel value accumulated so far in this frame
-				s.axisX, s.axisY = 0, 0
-				s.axis120 = true
-			}
-			if axis == wayland.PointerAxisHorizontalScroll {
-				s.axisX += float64(v) / 120 * axisPixelsPerNotch
-			} else {
-				s.axisY += float64(v) / 120 * axisPixelsPerNotch
-			}
-		})
+		// wl_pointer.axis_value120: 120 units per wheel notch.
+		p.OnAxisValue120(func(axis wayland.PointerAxis, v int32) { notch(axis, float64(v)/120) })
 	}
 	p.OnFrame(func() {
 		w := s.ptrFocus
-		dx, dy := s.axisX, s.axisY
-		s.axisX, s.axisY, s.axis120 = 0, 0, false
+		dx, dy := s.rawX, s.rawY
+		if s.haveNotch { // a wheel reports notches; its raw value is a pixel distance
+			dx, dy = s.notchX, s.notchY
+		}
+		s.rawX, s.rawY, s.notchX, s.notchY, s.haveNotch = 0, 0, 0, 0, false
 		if w == nil || (dx == 0 && dy == 0) {
 			return
 		}
-		// Notches, positive Y away from the user; Wayland's axis is
-		// positive downwards.
-		w.emit(ScrollEvent{DX: dx / axisPixelsPerNotch, DY: -dy / axisPixelsPerNotch})
+		// Positive Y is away from the user; the protocol's axis is positive
+		// downwards.
+		w.emit(ScrollEvent{DX: dx, DY: -dy})
 	})
 	s.bindRelative()
 }
@@ -433,7 +437,9 @@ func (s *Seat) bindKeyboard() {
 		if format != wayland.KeyboardKeymapFormatXkbV1 {
 			return
 		}
-		km, err := readKeymap(fd, size)
+		// The descriptor shares its file offset with the compositor, which may have
+		// left it at the end: read from offset 0 explicitly.
+		km, err := readKeymap(io.NewSectionReader(fd, 0, int64(size)), size)
 		if err != nil {
 			return // keep the keymap we have; a malformed one must not end the connection
 		}
