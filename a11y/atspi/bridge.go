@@ -108,6 +108,7 @@ type Bridge struct {
 	kids     map[a11y.NodeID][]a11y.NodeID
 	parent   ref // the registry's reference to the application, once embedded
 	embedded bool
+	lastErr  error
 	closed   bool
 
 	geom        atomic.Pointer[[4]float64] // x, y, width, height set by SetGeometry
@@ -130,7 +131,7 @@ func Attach(ctx context.Context, p a11y.Provider, opts ...Option) (*Bridge, erro
 	b := &Bridge{prov: p, o: o, exported: map[a11y.NodeID]struct{}{}, states: map[a11y.NodeID]uint64{},
 		kids: map[a11y.NodeID][]a11y.NodeID{}}
 	var err error
-	if o.busAddress == "" {
+	if o.busAddress == "" || o.sessionBus != "" {
 		if o.sessionBus == "" {
 			b.sess, err = dbus.DialSession(ctx)
 		} else {
@@ -139,16 +140,18 @@ func Attach(ctx context.Context, p a11y.Provider, opts ...Option) (*Bridge, erro
 		if err != nil {
 			return nil, fmt.Errorf("%w: session bus: %v", a11y.ErrUnavailable, err)
 		}
-		var addr string
-		m, err := b.sess.Object("org.a11y.Bus", "/org/a11y/bus").Call(ctx, "org.a11y.Bus.GetAddress")
-		if err == nil {
-			err = m.Store(&addr)
+		if o.busAddress == "" {
+			var addr string
+			m, err := b.sess.Object("org.a11y.Bus", "/org/a11y/bus").Call(ctx, "org.a11y.Bus.GetAddress")
+			if err == nil {
+				err = m.Store(&addr)
+			}
+			if err != nil || addr == "" {
+				b.sess.Close()
+				return nil, fmt.Errorf("%w: org.a11y.Bus.GetAddress: %v", a11y.ErrUnavailable, err)
+			}
+			o.busAddress = addr
 		}
-		if err != nil || addr == "" {
-			b.sess.Close()
-			return nil, fmt.Errorf("%w: org.a11y.Bus.GetAddress: %v", a11y.ErrUnavailable, err)
-		}
-		o.busAddress = addr
 	}
 	b.conn, err = dbus.Dial(ctx, o.busAddress)
 	if err != nil {
@@ -225,6 +228,9 @@ func (b *Bridge) setActive(ctx context.Context, on bool) {
 	if on {
 		b.activations.Add(1)
 		if err := b.embed(ctx); err != nil {
+			b.mu.Lock()
+			b.lastErr = err
+			b.mu.Unlock()
 			b.active.Store(false)
 			b.activations.Add(-1)
 			return
@@ -239,7 +245,9 @@ func (b *Bridge) setActive(ctx context.Context, on bool) {
 // (org.a11y.atspi.Socket.Embed): the registry answers with its own reference,
 // which becomes the application's parent, and lists the application.
 func (b *Bridge) embed(ctx context.Context) error {
-	m, err := b.conn.Object(registryName, pathRoot).Call(ctx, ifSocket+".Embed", ref{b.conn.UniqueName(), pathRoot}.wire())
+	call := dbus.NewMethodCall(registryName, pathRoot, ifSocket, "Embed", ref{b.conn.UniqueName(), pathRoot}.wire())
+	call.Signature = "(so)"
+	m, err := b.conn.Call(ctx, call)
 	if err != nil {
 		return fmt.Errorf("%w: Socket.Embed: %v", a11y.ErrUnavailable, err)
 	}
@@ -269,6 +277,13 @@ func (b *Bridge) SetGeometry(x, y, width, height float64) {
 // Active reports whether assistive technology is attached: the desktop wants it
 // and the application is registered.
 func (b *Bridge) Active() bool { return b.active.Load() }
+
+// Err returns why the last attempt to register with the registry failed, or nil.
+func (b *Bridge) Err() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.lastErr
+}
 
 // Activations counts how many times the bridge became active.
 func (b *Bridge) Activations() int { return int(b.activations.Load()) }
