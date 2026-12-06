@@ -6,6 +6,7 @@
 package wlbackend
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -86,16 +87,9 @@ func (b *wlBackend) step(parent, c context.Context) error {
 
 func (b *wlBackend) Wake() { b.d.Wake() }
 
-func (b *wlBackend) WorkAreas() []placement.Rect {
-	var out []placement.Rect
-	for _, o := range b.d.Outputs() {
-		if o.Width > 0 && o.Height > 0 {
-			s := max(o.Scale, 1)
-			out = append(out, placement.Rect{X: o.X, Y: o.Y, Width: o.Width / s, Height: o.Height / s})
-		}
-	}
-	return out
-}
+// WorkAreas is empty: a Wayland client is never told where panels are, and
+// outputs alone would claim areas panels cover.
+func (b *wlBackend) WorkAreas() []placement.Rect { return nil }
 
 func (b *wlBackend) Clipboard() backend.Clipboard {
 	if b.clip == nil {
@@ -151,8 +145,11 @@ func (w *wlWindow) newToplevel(spec backend.WindowSpec, lw, lh int) error {
 		Title: spec.Title, AppID: spec.AppID, Width: lw, Height: lh,
 		MinWidth: spec.MinW, MinHeight: spec.MinH, MaxWidth: spec.MaxW, MaxHeight: spec.MaxH,
 		NoResize:   !spec.Resizable,
-		Borderless: spec.Decorations != backend.DecorAuto,
-		Fullscreen: spec.Fullscreen,
+		Borderless: spec.Decorations == backend.DecorNone,
+		// "Client" means the library draws the frame: asked for outright, or
+		// implied by turning server decorations off.
+		ClientFrame: spec.Decorations == backend.DecorClient || (spec.Decorations == backend.DecorAuto && !w.b.cfg.ServerDecorations),
+		Fullscreen:  spec.Fullscreen,
 	}
 	if p := spec.Placement; p != nil {
 		if p.Width > 0 && p.Height > 0 {
@@ -191,6 +188,14 @@ func (w *wlWindow) newPopup(spec backend.WindowSpec, lw, lh int) error {
 
 func (w *wlWindow) newOverlay(spec backend.WindowSpec, lw, lh int) error {
 	o := spec.Overlay
+	// wlr-layer-shell: a size of 0 along an axis anchored on both of its edges
+	// stretches the surface across the output.
+	if o.Anchors&12 == 12 {
+		lw = 0
+	}
+	if o.Anchors&3 == 3 {
+		lh = 0
+	}
 	if !w.b.d.Has("zwlr_layer_shell_v1") {
 		if o.Fallback {
 			return w.newToplevel(spec, lw, lh)
@@ -225,13 +230,13 @@ func (w *wlWindow) newOverlay(spec backend.WindowSpec, lw, lh int) error {
 
 type clipboard struct{ b *wlBackend }
 
+// sel returns the selection. The primary selection is not offered on Wayland:
+// OnePlatform has it on X11 only, and compositors disagree on whether the
+// middle-click paste exists at all.
 func (c *clipboard) sel(n int) *wl.Selection {
 	s := c.b.d.Seat()
-	if s == nil {
+	if s == nil || n != 0 {
 		return nil
-	}
-	if n == 1 {
-		return s.Primary()
 	}
 	return s.Clipboard()
 }
@@ -253,11 +258,22 @@ func (c *clipboard) SetText(n int, text string) bool {
 	return s.Set(data) == nil
 }
 
+// sync makes the compositor deliver what it has already sent about the
+// selection, so a read sees a change another program just made.
+func (c *clipboard) sync() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = c.b.d.Roundtrip(ctx)
+}
+
+// GetText returns the selection's text up to the first NUL, "" when it holds
+// none (or the selection does not exist here).
 func (c *clipboard) GetText(n int) (string, error) {
 	s := c.sel(n)
 	if s == nil {
-		return "", backend.ErrUnsupported
+		return "", nil
 	}
+	c.sync()
 	for _, m := range textTypes {
 		if !slices.Contains(s.Offered(), m) {
 			continue
@@ -265,6 +281,9 @@ func (c *clipboard) GetText(n int) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		b, err := s.ReadNow(ctx, m, 64<<20)
 		cancel()
+		if i := bytes.IndexByte(b, 0); i >= 0 {
+			b = b[:i]
+		}
 		return string(b), err
 	}
 	return "", nil
@@ -273,7 +292,8 @@ func (c *clipboard) GetText(n int) (string, error) {
 func (c *clipboard) Offered(n int) ([]string, error) {
 	s := c.sel(n)
 	if s == nil {
-		return nil, backend.ErrUnsupported
+		return nil, nil
 	}
+	c.sync()
 	return s.Offered(), nil
 }

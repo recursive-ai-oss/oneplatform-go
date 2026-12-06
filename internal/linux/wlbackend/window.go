@@ -8,6 +8,7 @@ import (
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/internal/linux/wl"
+	"recursiveai.org/go/oneplatform/keys"
 	"recursiveai.org/go/oneplatform/placement"
 )
 
@@ -24,6 +25,7 @@ type wlWindow struct {
 	fullscreen   bool
 	clickThrough bool
 	keepAbove    bool
+	minimized    bool
 	cursorHidden bool
 	locked       bool
 	textActive   bool
@@ -56,6 +58,9 @@ func (w *wlWindow) onEvent(e wl.Event) {
 		}
 		if w.win.Kind() == wl.KindToplevel && e.Activated != w.focused {
 			w.focused = e.Activated
+			if e.Activated {
+				w.minimized = false // a minimised window cannot be active
+			}
 			w.send(event.Focus{Target: t, Focused: e.Activated})
 		}
 	case wl.FocusEvent:
@@ -73,6 +78,9 @@ func (w *wlWindow) onEvent(e wl.Event) {
 		case wl.PointerEnter:
 			w.lastX, w.lastY = float32(e.X), float32(e.Y)
 			w.send(event.PointerInside{Target: t, Inside: true, X: w.lastX, Y: w.lastY})
+			// A Wayland pointer appears with a position: report it as a move too,
+			// so a program tracking the position sees where it entered.
+			w.send(event.PointerMove{Target: t, X: w.lastX, Y: w.lastY})
 		case wl.PointerLeave:
 			w.send(event.PointerInside{Target: t, Inside: false, X: float32(e.X), Y: float32(e.Y)})
 		case wl.PointerMove:
@@ -96,7 +104,8 @@ func (w *wlWindow) onEvent(e wl.Event) {
 	case wl.TextEvent:
 		w.send(event.Text{Target: t, Text: e.Text})
 	case wl.CompositionEvent:
-		w.send(event.Composition{Target: t, Text: e.Text, CursorStart: e.CursorStart, CursorEnd: e.CursorEnd})
+		// The protocol counts bytes; the portable event counts UTF-16 units.
+		w.send(event.Composition{Target: t, Text: e.Text, CursorStart: utf16At(e.Text, e.CursorStart), CursorEnd: utf16At(e.Text, e.CursorEnd)})
 	case wl.TouchEvent:
 		w.send(event.Touch{Target: t, Phase: touchPhase(e.Kind), ID: e.ID, X: float32(e.X), Y: float32(e.Y),
 			Pointer: event.PointerTouch, Primary: e.ID == 0})
@@ -156,9 +165,9 @@ func (w *wlWindow) Snapshot() backend.State {
 	l, t, r, b := w.win.Frame()
 	st := backend.State{
 		Title: w.title, Width: cw, Height: ch, Scale: sc, DensityDPI: 96 * sc,
-		Focused: w.focused, Maximized: w.maximized, Fullscreen: w.fullscreen,
+		Focused: w.focused, Minimized: w.minimized, Maximized: w.maximized, Fullscreen: w.fullscreen,
 		CanPresentPixels: true, KeepAbove: w.keepAbove, CanKeepAbove: w.win.Kind() == wl.KindToplevel && w.b.kw.available(), ClickThrough: w.clickThrough,
-		CursorHidden: w.cursorHidden, CursorLocked: w.locked, TextInputActive: w.textActive,
+		CursorHidden: w.cursorHidden || w.locked, CursorLocked: w.locked, TextInputActive: w.textActive,
 		InsetLeft: l, InsetTop: t, InsetRight: r, InsetBottom: b, Closed: w.closed,
 		PosInParentX: w.px, PosInParentY: w.py,
 	}
@@ -166,7 +175,7 @@ func (w *wlWindow) Snapshot() backend.State {
 		st.Title = w.spec.Title
 	}
 	switch {
-	case w.win.Kind() != wl.KindToplevel || w.spec.Decorations != backend.DecorAuto:
+	case w.win.Kind() != wl.KindToplevel || w.spec.Decorations == backend.DecorNone:
 		st.Decoration = backend.FrameNone
 	case w.win.ClientSideFrame():
 		st.Decoration = backend.FrameClient
@@ -176,11 +185,12 @@ func (w *wlWindow) Snapshot() backend.State {
 	return st
 }
 
-// Native returns the wl_surface's object id: a pure-Go client has no
-// libwayland pointers, so GPU presentation takes the surface through the
-// connection instead (wl.Window.Surface).
+// Native returns protocol object ids: Display is wl_display's (always 1) and
+// Window the wl_surface's. A pure-Go client has no libwayland pointers, so GPU
+// presentation takes the surface through the connection instead
+// (wl.Window.Surface).
 func (w *wlWindow) Native() backend.Handle {
-	return backend.Handle{Kind: backend.Wayland, Window: uint64(w.win.Surface().ID())}
+	return backend.Handle{Kind: backend.Wayland, Display: 1, Window: uint64(w.win.Surface().ID())}
 }
 
 // WlWindow returns the Wayland layer's window, for GPU presentation.
@@ -200,8 +210,15 @@ func (w *wlWindow) SetSizeLimits(minW, minH, maxW, maxH int) { w.win.SetLimits(m
 func (w *wlWindow) MoveTo(x, y int) error { return backend.ErrUnsupported }
 
 func (w *wlWindow) Maximize() { w.win.Maximize() }
-func (w *wlWindow) Minimize() { w.win.Minimize() }
+
+// Minimize minimises the window. xdg-shell reports no minimised state, so the
+// window remembers the request until it becomes active again.
+func (w *wlWindow) Minimize() {
+	w.minimized = true
+	w.win.Minimize()
+}
 func (w *wlWindow) Restore() {
+	w.minimized = false
 	w.win.Unmaximize()
 	w.win.Unfullscreen()
 }
@@ -221,7 +238,14 @@ func (w *wlWindow) SetKeepAbove(on bool) error {
 	return nil
 }
 
+// utf16At converts a byte offset into text to a UTF-16 unit offset.
+func utf16At(text string, off int) int {
+	off = min(max(off, 0), len(text))
+	return keys.UTF16Len(text[:off])
+}
+
 func (w *wlWindow) Activate(token string) error {
+	w.minimized = false
 	if err := w.win.ActivateWith(token); err != nil {
 		if errors.Is(err, wl.ErrUnsupported) {
 			return &backend.ActivationUnavailableError{Message: "the compositor has no xdg-activation protocol", Requirement: "xdg_activation_v1"}
@@ -266,6 +290,9 @@ func (w *wlWindow) SetCursorHidden(hidden bool) {
 	}
 }
 
+// SetCursorLocked locks the pointer in place and hides it, the way a game or a
+// canvas drag wants it; unlocking brings the cursor back unless the program
+// hid it separately.
 func (w *wlWindow) SetCursorLocked(locked bool) {
 	s := w.win.Seat()
 	if s == nil {
@@ -274,11 +301,15 @@ func (w *wlWindow) SetCursorLocked(locked bool) {
 	if locked {
 		if s.Lock(w.win) == nil {
 			w.locked = true
+			s.SetCursor(wl.CursorHidden)
 		}
 		return
 	}
 	s.Unlock()
 	w.locked = false
+	if !w.cursorHidden {
+		s.SetCursor(wl.CursorDefault)
+	}
 }
 
 func (w *wlWindow) SetClickThrough(on bool) error {

@@ -83,7 +83,7 @@ func TestWindowLifecycle(t *testing.T) {
 		defer cancel()
 		n := 0
 		start := time.Now()
-		steps := []func(){w.Maximize, w.Restore, func() { w.SetFullscreen(true) }, func() { w.SetFullscreen(false) }, func() { w.RequestSize(260, 180) }}
+		steps := []func(){func() { w.SetCursorLocked(true); t.Logf("locked=%v", w.Snapshot().CursorLocked) }, func() { w.SetCursorLocked(false) }, w.Maximize, w.Restore, func() { w.SetFullscreen(true) }, func() { w.SetFullscreen(false) }, func() { w.RequestSize(260, 180) }}
 		for ctx.Err() == nil {
 			_ = b.Pump(ctx, 100*time.Millisecond)
 			for ; n < len(*evs); n++ {
@@ -208,4 +208,61 @@ func TestKeepAbove(t *testing.T) {
 	default:
 		t.Fatal(err)
 	}
+}
+
+// TestClipboardServe takes the clipboard like an application does (a window
+// with focus, text set twice) and serves it for a few seconds so a second
+// client can read it; it needs ONEPLATFORM_WL_FOREIGN.
+func TestClipboardServe(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_WL_FOREIGN") == "" {
+		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
+	}
+	b, evs := openTest(t)
+	w, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "c", AppID: "org.example.clip", Width: 200, Height: 100, Logical: true, Resizable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	pumpUntil(t, b, "resize", func() bool { return len(*evs) > 0 })
+	for _, text := range []string{"x", ""} {
+		if !b.Clipboard().SetText(0, text) {
+			t.Fatal("SetText")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		_ = b.Pump(ctx, 100*time.Millisecond)
+		cancel()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	for ctx.Err() == nil {
+		_ = b.Pump(ctx, 100*time.Millisecond)
+	}
+}
+
+// TestClipboardReplace: own text, taken over by another client, taken back
+// (ONEPLATFORM_WL_FOREIGN; the other client acts at about 1.5 s).
+func TestClipboardReplace(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_WL_FOREIGN") == "" {
+		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
+	}
+	b, evs := openTest(t)
+	w, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "c", AppID: "org.example.clip", Width: 200, Height: 100, Logical: true, Resizable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	pumpUntil(t, b, "resize", func() bool { return len(*evs) > 0 })
+	b.Clipboard().SetText(0, "mine")
+	pumpFor := func(d time.Duration) {
+		ctx, cancel := context.WithTimeout(context.Background(), d)
+		defer cancel()
+		for ctx.Err() == nil {
+			_ = b.Pump(ctx, 50*time.Millisecond)
+		}
+	}
+	pumpFor(3 * time.Second)
+	got, err := b.Clipboard().GetText(0)
+	t.Logf("after the other client: %q %v", got, err)
+	t.Logf("SetText: %v", b.Clipboard().SetText(0, "mine again"))
+	pumpFor(5 * time.Second)
 }

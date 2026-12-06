@@ -57,6 +57,9 @@ type Config struct {
 	// Borderless asks for no frame at all: no server decorations are
 	// requested and no client-side frame is drawn.
 	Borderless bool
+	// ClientFrame draws the window's own title bar and border even where the
+	// compositor would draw one (xdg-decoration mode client_side is requested).
+	ClientFrame bool
 	// Parent makes the window a transient child (a dialog) of another.
 	Parent *Window
 	// Maximized and Fullscreen request the state before the first frame.
@@ -254,13 +257,16 @@ func (d *Display) NewToplevel(cfg Config) (*Window, error) {
 	if d.deco != nil {
 		w.deco = d.deco.GetToplevelDecoration(w.top)
 		w.deco.OnConfigure(func(m wayland.ZxdgToplevelDecorationV1Mode) {
-			w.decoClient = m == wayland.ZxdgToplevelDecorationV1ModeClientSide
+			w.decoClient = m == wayland.ZxdgToplevelDecorationV1ModeClientSide || cfg.ClientFrame
 		})
-		if cfg.Borderless {
+		if cfg.Borderless || cfg.ClientFrame {
 			w.deco.SetMode(wayland.ZxdgToplevelDecorationV1ModeClientSide)
 		} else {
 			w.deco.SetMode(wayland.ZxdgToplevelDecorationV1ModeServerSide)
 			w.decoClient = false // until the compositor says otherwise
+		}
+		if cfg.ClientFrame {
+			w.decoClient = true
 		}
 	}
 	w.csd = w.decoClient && !cfg.Borderless

@@ -58,9 +58,10 @@ type Seat struct {
 	proxy *wayland.Seat
 	caps  wayland.SeatCapability
 
-	ptr   *wayland.Pointer
-	kbd   *wayland.Keyboard
-	touch *wayland.Touch
+	ptr     *wayland.Pointer
+	ptrGone bool
+	kbd     *wayland.Keyboard
+	touch   *wayland.Touch
 
 	// serial is the serial of the latest input event that may start a grab,
 	// move, resize, clipboard write or activation.
@@ -118,11 +119,20 @@ func (d *Display) bindSeat(g wayland.Global) error {
 
 func (s *Seat) onCaps(c wayland.SeatCapability) {
 	s.caps = c
-	if c&wayland.SeatCapabilityPointer != 0 && s.ptr == nil {
-		s.bindPointer()
-	} else if c&wayland.SeatCapabilityPointer == 0 && s.ptr != nil {
-		s.ptr.Release()
-		s.ptr, s.cursorDev = nil, nil
+	// A pointer that disappears (an input device unplugged, or a virtual one
+	// closed) keeps its wl_pointer object: constraints can still name it and
+	// compositors accept that, and the next device with a pointer replaces it.
+	if c&wayland.SeatCapabilityPointer != 0 {
+		if s.ptr != nil && s.ptrGone {
+			s.ptr.Release()
+			s.ptr, s.cursorDev, s.rel = nil, nil, nil
+		}
+		s.ptrGone = false
+		if s.ptr == nil {
+			s.bindPointer()
+		}
+	} else if s.ptr != nil {
+		s.ptrGone = true
 	}
 	if c&wayland.SeatCapabilityKeyboard != 0 && s.kbd == nil {
 		s.bindKeyboard()
@@ -140,7 +150,7 @@ func (s *Seat) onCaps(c wayland.SeatCapability) {
 }
 
 // HasPointer reports whether the seat has a pointer.
-func (s *Seat) HasPointer() bool { return s.ptr != nil }
+func (s *Seat) HasPointer() bool { return s.ptr != nil && !s.ptrGone }
 
 // HasKeyboard reports whether the seat has a keyboard.
 func (s *Seat) HasKeyboard() bool { return s.kbd != nil }

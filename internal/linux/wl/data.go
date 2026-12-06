@@ -220,6 +220,13 @@ func (o *offerState) add(m string) {
 
 func (s *Seat) initData() {
 	d := s.d
+	// ext-data-control needs no focus and no input serial, so the clipboard
+	// works for a program that was not the last thing the user touched; the
+	// core wl_data_device is the fallback.
+	if s.initDataControl() {
+		s.initPrimary()
+		return
+	}
 	if g, ok := wayland.Find(d.globals, "wl_data_device_manager"); ok {
 		if m, err := wayland.Bind[wayland.DataDeviceManager](d.reg, g, 3); err == nil {
 			dev := m.GetDataDevice(s.proxy)
@@ -273,6 +280,11 @@ func (s *Seat) initData() {
 			}
 		}
 	}
+	s.initPrimary()
+}
+
+func (s *Seat) initPrimary() {
+	d := s.d
 	if g, ok := wayland.Find(d.globals, "zwp_primary_selection_device_manager_v1"); ok {
 		if m, err := wayland.Bind[wayland.ZwpPrimarySelectionDeviceManagerV1](d.reg, g, 1); err == nil {
 			dev := m.GetDevice(s.proxy)
@@ -364,4 +376,77 @@ func (sel *Selection) ReadNow(ctx context.Context, mime string, limit int) ([]by
 		return nil, ErrTooLarge
 	}
 	return b, nil
+}
+
+// initDataControl wires the clipboard through ext_data_control_v1. It reports
+// whether the protocol is there.
+func (s *Seat) initDataControl() bool {
+	d := s.d
+	g, ok := wayland.Find(d.globals, "ext_data_control_manager_v1")
+	if !ok {
+		return false
+	}
+	m, err := wayland.Bind[wayland.ExtDataControlManagerV1](d.reg, g, 1)
+	if err != nil {
+		return false
+	}
+	dev := m.GetDataDevice(s.proxy)
+	sel := &s.dd.clip
+	sel.s = s
+	offers := map[*wayland.ExtDataControlOfferV1]*offerState{}
+	dev.OnDataOffer(func(o *wayland.ExtDataControlOfferV1) {
+		if len(offers) >= maxLiveOffers {
+			for old := range offers {
+				old.Destroy()
+				delete(offers, old)
+				break
+			}
+		}
+		st := &offerState{}
+		offers[o] = st
+		o.OnOffer(st.add)
+	})
+	var cur *wayland.ExtDataControlOfferV1
+	dev.OnSelection(func(o *wayland.ExtDataControlOfferV1) {
+		if cur != nil {
+			cur.Destroy()
+			delete(offers, cur)
+			cur = nil
+		}
+		if o == nil {
+			sel.mimes, sel.receive = nil, nil
+			sel.changed()
+			return
+		}
+		cur = o
+		if st := offers[o]; st != nil {
+			sel.mimes = slices.Clone(st.mimes)
+		}
+		sel.receive = func(mime string, fd *os.File) { o.Receive(mime, fd) }
+		sel.changed()
+	})
+	// Primary-selection offers on this device are announced too; they are
+	// destroyed unread (the primary selection has its own device).
+	dev.OnPrimarySelection(func(o *wayland.ExtDataControlOfferV1) {
+		if o != nil {
+			delete(offers, o)
+			o.Destroy()
+		}
+	})
+	dev.OnFinished(func() { sel.mimes, sel.receive = nil, nil })
+	sel.set = func(mimes []string, send func(string, *os.File), cancelled func(), _ uint32) func() {
+		if mimes == nil {
+			dev.SetSelection(nil)
+			return nil
+		}
+		src := m.CreateDataSource()
+		for _, mt := range mimes {
+			src.Offer(mt)
+		}
+		src.OnSend(send)
+		src.OnCancelled(func() { cancelled(); src.Destroy() })
+		dev.SetSelection(src)
+		return src.Destroy
+	}
+	return true
 }

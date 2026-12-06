@@ -187,3 +187,84 @@ func TestDmabufFormats(t *testing.T) {
 		t.Fatal("compositor offers linux-dmabuf but no formats")
 	}
 }
+
+// TestClipboardForeign waits for another client to take the clipboard (run a
+// second client against the same compositor meanwhile) and reads it. It is
+// skipped unless ONEPLATFORM_WL_FOREIGN is set, because it needs that client.
+func TestClipboardForeign(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_WL_FOREIGN") == "" {
+		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
+	}
+	d := testDisplay(t)
+	sel := d.Seat().Clipboard()
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	for len(sel.Offered()) == 0 {
+		if err := d.Step(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Logf("offered %v", sel.Offered())
+	b, err := sel.ReadNow(ctx, "text/plain;charset=utf-8", 0)
+	t.Logf("read %q, %v", b, err)
+}
+
+// TestPointerLockLive locks the pointer over a window once an input device
+// exists (run witness input meanwhile); it needs ONEPLATFORM_WL_FOREIGN.
+func TestPointerLockLive(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_WL_FOREIGN") == "" {
+		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
+	}
+	d := testDisplay(t)
+	w, err := d.NewToplevel(Config{Title: "lock", Width: 300, Height: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	rel := 0
+	w.SetHandler(func(e Event) {
+		switch e := e.(type) {
+		case ResizeEvent:
+			w.Present(solid(e.Width, e.Height, 1, 2, 3))
+		case PointerEvent:
+			if e.Kind == PointerRelative {
+				rel++
+				t.Logf("relative %v,%v", e.DX, e.DY)
+			}
+		}
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 14*time.Second)
+	defer cancel()
+	locked := false
+	for rel == 0 {
+		if d.Seat().HasPointer() && !locked {
+			err := d.Seat().Lock(w)
+			t.Logf("Lock: %v", err)
+			locked = err == nil
+		}
+		if err := d.Step(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestClipboardServe takes the clipboard and serves it for a few seconds so a
+// second client can read it (ONEPLATFORM_WL_FOREIGN, with ONEPLATFORM_WL_TEXT).
+func TestClipboardServe(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_WL_FOREIGN") == "" {
+		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
+	}
+	d := testDisplay(t)
+	sel := d.Seat().Clipboard()
+	for _, text := range []string{"x", os.Getenv("ONEPLATFORM_WL_TEXT")} {
+		if err := sel.Set(map[string][]byte{"text/plain;charset=utf-8": []byte(text), "text/plain": []byte(text), "UTF8_STRING": []byte(text), "TEXT": []byte(text), "STRING": []byte(text)}); err != nil {
+			t.Fatal(err)
+		}
+		pctx, pcancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		_ = d.Run(pctx)
+		pcancel()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	_ = d.Run(ctx)
+}
