@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"syscall"
@@ -270,7 +271,15 @@ func (c *Conn) registerServer(id uint32, p Proxy) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, dup := c.server[id]; dup {
-		return fmt.Errorf("%w: server reused live id %d", ErrMalformed, id)
+		// The compositor reuses an id once it has processed our destructor
+		// request; that id is a tombstone here, not a live object.
+		i := slices.Index(c.dead, id)
+		if i < 0 {
+			return fmt.Errorf("%w: server reused live id %d", ErrMalformed, id)
+		}
+		c.dead = slices.Delete(c.dead, i, i+1)
+		delete(c.server, id)
+		c.live--
 	}
 	if c.live >= maxObjects {
 		return ErrTooManyObjects
