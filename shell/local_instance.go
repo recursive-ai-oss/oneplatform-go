@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,10 @@ type localMessage struct {
 // the temporary directory when there is no runtime directory.
 func localSocketPath(id string) (string, error) {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
+	if runtime.GOOS == "windows" && dir == "" {
+		// %TEMP% is the user's own folder, readable by nobody else.
+		return filepath.Join(os.TempDir(), id+".sock"), nil
+	}
 	if dir == "" {
 		dir = filepath.Join(os.TempDir(), fmt.Sprintf("oneplatform-%d", os.Getuid()))
 		if err := os.MkdirAll(dir, 0o700); err != nil {

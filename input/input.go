@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"sync"
 	"unicode/utf8"
 
@@ -92,6 +93,10 @@ const (
 	XTest
 	// RemoteDesktopPortal is the XDG RemoteDesktop portal.
 	RemoteDesktopPortal
+	// Windows is SendInput, on Windows only. Auto picks it there.
+	Windows
+	// Quartz is the macOS event service. It is not available on other systems.
+	Quartz
 )
 
 // String returns the backend's name.
@@ -103,6 +108,10 @@ func (b Backend) String() string {
 		return "XTest"
 	case RemoteDesktopPortal:
 		return "RemoteDesktopPortal"
+	case Windows:
+		return "Windows"
+	case Quartz:
+		return "Quartz"
 	}
 	return fmt.Sprintf("Backend(%d)", uint8(b))
 }
@@ -169,17 +178,27 @@ func Open(ctx context.Context, opts ...Option) (*Input, error) {
 	bk := cfg.backend
 	if bk == Auto {
 		bk = XTest
-		if sysdesk.WaylandSession() {
+		if runtime.GOOS == "windows" {
+			bk = Windows
+		} else if sysdesk.WaylandSession() {
 			bk = RemoteDesktopPortal
 		}
 	}
 	var b backend
 	var err error
 	switch bk {
-	case XTest:
-		b, err = openXTest(ctx, cfg)
-	case RemoteDesktopPortal:
-		b, err = openPortal(ctx, cfg)
+	case XTest, RemoteDesktopPortal:
+		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+			err = unavailableX(fmt.Sprintf("%v needs X11 or Wayland, which this system does not have", bk))
+		} else if bk == XTest {
+			b, err = openXTest(ctx, cfg)
+		} else {
+			b, err = openPortal(ctx, cfg)
+		}
+	case Windows:
+		b, err = openWindows(ctx, cfg)
+	case Quartz:
+		err = unavailableX("macOS, whose backend this system is not")
 	default:
 		err = fmt.Errorf("%w: unknown backend %v", ErrInvalid, bk)
 	}

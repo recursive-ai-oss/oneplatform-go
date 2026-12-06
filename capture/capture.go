@@ -16,6 +16,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"runtime"
 
 	"recursiveai.org/go/oneplatform/dbus"
 	"recursiveai.org/go/oneplatform/internal/sysdesk"
@@ -72,6 +73,10 @@ const (
 	X11
 	// ScreenshotPortal is the XDG Screenshot portal.
 	ScreenshotPortal
+	// Windows copies the screen with GDI, on Windows only. Auto picks it there.
+	Windows
+	// Quartz is the macOS capture service. It is not available on other systems.
+	Quartz
 )
 
 // String returns the backend's name.
@@ -83,6 +88,10 @@ func (b Backend) String() string {
 		return "X11"
 	case ScreenshotPortal:
 		return "ScreenshotPortal"
+	case Windows:
+		return "Windows"
+	case Quartz:
+		return "Quartz"
 	}
 	return fmt.Sprintf("Backend(%d)", uint8(b))
 }
@@ -126,7 +135,9 @@ func resolve(opts []Option) (Backend, config) {
 	b := cfg.backend
 	if b == Auto {
 		b = X11
-		if sysdesk.WaylandSession() {
+		if runtime.GOOS == "windows" {
+			b = Windows
+		} else if sysdesk.WaylandSession() {
 			b = ScreenshotPortal
 		}
 	}
@@ -138,7 +149,14 @@ func Displays(ctx context.Context, opts ...Option) ([]Display, error) {
 	b, cfg := resolve(opts)
 	switch b {
 	case X11:
+		if runtime.GOOS == "windows" {
+			return nil, &UnavailableError{Service: serviceName, Requirement: "an X server, which Windows does not have"}
+		}
 		return x11Displays(ctx, cfg)
+	case Windows:
+		return winDisplays(ctx)
+	case Quartz:
+		return nil, &UnavailableError{Service: serviceName, Requirement: "macOS, whose backend this system is not"}
 	case ScreenshotPortal:
 		// The portal captures the whole desktop as one image and says nothing
 		// about its layout.
@@ -174,7 +192,14 @@ func Capture(ctx context.Context, display int, opts ...Option) (*Image, error) {
 	b, cfg := resolve(opts)
 	switch b {
 	case X11:
+		if runtime.GOOS == "windows" {
+			return nil, &UnavailableError{Service: serviceName, Requirement: "an X server, which Windows does not have"}
+		}
 		return x11Capture(ctx, display, cfg)
+	case Windows:
+		return winCapture(ctx, display)
+	case Quartz:
+		return nil, &UnavailableError{Service: serviceName, Requirement: "macOS, whose backend this system is not"}
 	case ScreenshotPortal:
 		if display != 0 {
 			return nil, fmt.Errorf("%w: the portal captures the whole desktop as display 0, not %d", ErrNoSuchDisplay, display)

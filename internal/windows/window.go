@@ -22,6 +22,7 @@ const useDefault int32 = -1 << 31
 // win is one top-level, dialog, overlay or popup window. Fields are used only
 // on the loop thread.
 type win struct {
+	bar   *menuBar // native menu bar, nil when none; see menubar.go
 	b     *be
 	hwnd  uintptr
 	id    int
