@@ -1,0 +1,178 @@
+//go:build linux
+
+package wl
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"recursiveai.org/go/oneplatform/placement"
+	"recursiveai.org/go/oneplatform/wayland"
+)
+
+// These tests talk to a real compositor: they run when
+// ONEPLATFORM_WAYLAND_SOCKET names the socket of a compositor started for the
+// purpose (a nested or headless one, never a person's desktop) and skip
+// otherwise.
+func testDisplay(t *testing.T) *Display {
+	t.Helper()
+	path := os.Getenv("ONEPLATFORM_WAYLAND_SOCKET")
+	if path == "" {
+		t.Skip("ONEPLATFORM_WAYLAND_SOCKET not set: no compositor to test against")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := Open(ctx, WithConnectOptions(wayland.WithDisplay(path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	return d
+}
+
+// until steps the loop until cond holds.
+func until(t *testing.T, d *Display, what string, cond func() bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for !cond() {
+		if err := d.Step(ctx); err != nil {
+			t.Fatalf("waiting for %s: %v", what, err)
+		}
+	}
+}
+
+func solid(w, h int, b, g, r byte) Image {
+	pix := make([]byte, w*h*4)
+	for i := 0; i < len(pix); i += 4 {
+		pix[i], pix[i+1], pix[i+2], pix[i+3] = b, g, r, 0xff
+	}
+	return Image{Pix: pix, Width: w, Height: h, Stride: w * 4}
+}
+
+func TestToplevelPresent(t *testing.T) {
+	d := testDisplay(t)
+	w, err := d.NewToplevel(Config{Title: "wl test", AppID: "org.example.wltest", Width: 300, Height: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	var resized ResizeEvent
+	frames := 0
+	w.SetHandler(func(e Event) {
+		switch e := e.(type) {
+		case ResizeEvent:
+			resized = e
+		case FrameEvent:
+			frames++
+		}
+	})
+	until(t, d, "first configure", func() bool { return resized.Width > 0 })
+	pw, ph := w.PixelSize()
+	t.Logf("content %dx%d pixels %dx%d csd=%v scale=%v", resized.Width, resized.Height, pw, ph, w.ClientSideFrame(), w.Scale())
+	if err := w.Present(solid(pw, ph, 0x30, 0x60, 0xc0)); err != nil {
+		t.Fatal(err)
+	}
+	until(t, d, "frame callback", func() bool { return frames > 0 })
+	if os.Getenv("ONEPLATFORM_WL_HOLD") != "" { // leave the window up for a capture
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		_ = d.Run(ctx)
+	}
+	// A second present reuses a buffer: damage only part of it.
+	if err := w.Present(solid(pw, ph, 0, 0xff, 0), placement.Rect{X: 10, Y: 10, Width: 20, Height: 20}); err != nil {
+		t.Fatal(err)
+	}
+	until(t, d, "second frame", func() bool { return frames > 1 })
+}
+
+func TestPresentBeforeConfigure(t *testing.T) {
+	d := testDisplay(t)
+	w, err := d.NewToplevel(Config{Title: "early"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	if err := w.Present(solid(4, 4, 0, 0, 0)); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("got %v, want ErrNotConfigured", err)
+	}
+}
+
+func TestPopup(t *testing.T) {
+	d := testDisplay(t)
+	w, err := d.NewToplevel(Config{Title: "parent", Width: 400, Height: 300})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	ready := false
+	w.SetHandler(func(e Event) {
+		if _, ok := e.(ResizeEvent); ok {
+			ready = true
+		}
+	})
+	until(t, d, "parent configure", func() bool { return ready })
+	pw, ph := w.PixelSize()
+	if err := w.Present(solid(pw, ph, 0xff, 0xff, 0xff)); err != nil {
+		t.Fatal(err)
+	}
+	p, err := d.NewPopup(w, placement.Below(placement.Rect{X: 20, Y: 20, Width: 100, Height: 30}, placement.Size{Width: 80, Height: 60}), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	var cfg PopupConfigureEvent
+	got := false
+	p.SetHandler(func(e Event) {
+		if c, ok := e.(PopupConfigureEvent); ok {
+			cfg, got = c, true
+		}
+	})
+	until(t, d, "popup configure", func() bool { return got && p.Configured() })
+	want := placement.Below(placement.Rect{X: 20, Y: 20, Width: 100, Height: 30}, placement.Size{Width: 80, Height: 60}).Solve()
+	if cfg.X != want.X || cfg.Y != want.Y || cfg.Width != 80 || cfg.Height != 60 {
+		t.Fatalf("popup configured at %+v, placement says %+v", cfg, want)
+	}
+}
+
+func TestLayerOrUnsupported(t *testing.T) {
+	d := testDisplay(t)
+	l, err := d.NewLayer(LayerConfig{Namespace: "test", Layer: 3, Anchor: 1 | 4, Width: 120, Height: 40, Margin: [4]int{10, 0, 0, 10}})
+	if err != nil {
+		if !d.Has("zwlr_layer_shell_v1") && errors.Is(err, ErrUnsupported) {
+			t.Skip("no layer shell")
+		}
+		t.Fatal(err)
+	}
+	defer l.Close()
+	ok := false
+	l.SetHandler(func(e Event) {
+		if r, is := e.(ResizeEvent); is && r.Width == 120 && r.Height == 40 {
+			ok = true
+		}
+	})
+	until(t, d, "layer configure", func() bool { return ok })
+}
+
+func TestClipboardOwn(t *testing.T) {
+	d := testDisplay(t)
+	if d.Seat() == nil || d.Seat().Clipboard() == nil {
+		t.Skip("no seat")
+	}
+	sel := d.Seat().Clipboard()
+	if err := sel.Set(map[string][]byte{"text/plain;charset=utf-8": []byte("hello")}); err != nil {
+		t.Fatal(err)
+	}
+	var got []byte
+	var gerr error
+	done := false
+	sel.ReadAsync("text/plain;charset=utf-8", 0, func(b []byte, err error) { got, gerr, done = b, err, true })
+	until(t, d, "read", func() bool { return done })
+	if gerr != nil || !bytes.Equal(got, []byte("hello")) {
+		t.Fatalf("read %q, %v", got, gerr)
+	}
+}
