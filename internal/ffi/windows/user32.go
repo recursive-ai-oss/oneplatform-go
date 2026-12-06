@@ -53,7 +53,7 @@ var (
 	pLoadCursorW                   = lazy(user32, "LoadCursorW")
 	pSetCursor                     = lazy(user32, "SetCursor")
 	pShowCursor                    = lazy(user32, "ShowCursor")
-	pGetCursorInfo          = lazy(user32, "GetCursorInfo")
+	pGetCursorInfo                 = lazy(user32, "GetCursorInfo")
 	pClipCursor                    = lazy(user32, "ClipCursor")
 	pGetCursorPos                  = lazy(user32, "GetCursorPos")
 	pSetCursorPos                  = lazy(user32, "SetCursorPos")
