@@ -480,6 +480,44 @@ type DMABufFrame struct {
 	Release func()
 }
 
+// MenuBarItem is one entry of a window's menu bar menu.
+type MenuBarItem struct {
+	// ID is reported to the callback when the item is chosen; empty for
+	// separators and for items that open a submenu.
+	ID string
+	// Label is the text; a & marks the mnemonic letter and && is a literal &.
+	Label string
+	// Shortcut is a key combination such as "Ctrl+N". It is shown beside the
+	// label and runs the item.
+	Shortcut string
+	// Separator makes the entry a dividing line.
+	Separator bool
+	// Check gives the item a check mark that shows when Checked.
+	Check, Checked bool
+	// Disabled greys the item out; its shortcut does nothing.
+	Disabled bool
+	// Children are the entries of a submenu.
+	Children []MenuBarItem
+}
+
+// MenuBarMenu is one top-level menu of a menu bar.
+type MenuBarMenu struct {
+	// Title is the text on the bar, with the same & markers as item labels.
+	Title string
+	// Items are the menu's entries.
+	Items []MenuBarItem
+}
+
+// MenuBarSetter is implemented by backends whose windows can carry a native
+// menu bar.
+type MenuBarSetter interface {
+	// SetMenuBar replaces the window's menu bar; no menus removes it. fire is
+	// called with the item ID when the user chooses an item or presses its
+	// shortcut, on the window system's own thread. It returns ErrUnsupported
+	// for a window whose frame the program draws.
+	SetMenuBar(menus []MenuBarMenu, fire func(id string)) error
+}
+
 // DMABufPresenter is implemented by backends that can show dma-buf frames.
 type DMABufPresenter interface {
 	// CanPresentDMABuf reports whether PresentDMABuf can work on this window.

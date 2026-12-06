@@ -68,6 +68,9 @@ type TrayOptions struct {
 	Status TrayStatus
 	// Menu is the context menu.
 	Menu []MenuItem
+	// IconFile is the path of an .ico file; it is used on Windows when set,
+	// before Icons, and ignored elsewhere.
+	IconFile string
 }
 
 // TrayEventKind says what the user did to a tray icon.

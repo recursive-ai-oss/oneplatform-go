@@ -112,10 +112,18 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 	case w32.WM_SYSCOMMAND:
 		// A bare Alt or F10 press would enter the (empty) menu loop and hold the
 		// program's keyboard; only Alt+Space, the window menu, is wanted.
-		if wp&0xFFF0 == w32.SC_KEYMENU && lp != ' ' {
+		if wp&0xFFF0 == w32.SC_KEYMENU && lp != ' ' && w.bar == nil {
+			return 0
+		}
+	case w32.WM_COMMAND:
+		if w.bar != nil && lp == 0 && wp>>16 == 0 { // from a menu, not a control or accelerator table
+			w.bar.command(uint32(wp & 0xFFFF))
 			return 0
 		}
 	case w32.WM_KEYDOWN, w32.WM_SYSKEYDOWN:
+		if w.bar != nil && w.bar.accelerator(uint16(wp)) {
+			return 0
+		}
 		w.onKey(wp, lp, true)
 		if msg == w32.WM_KEYDOWN {
 			return 0

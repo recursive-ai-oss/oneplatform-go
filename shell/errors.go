@@ -16,6 +16,9 @@ var (
 	// ErrInvalidURL is returned by [Desktop.OpenURL] for an address that is
 	// not an absolute http, https, mailto or tel address.
 	ErrInvalidURL = errors.New("shell: not an absolute http, https, mailto or tel address")
+	// ErrInvalidShortcut is returned for a shortcut with no ID, no trigger or
+	// a trigger that cannot be read.
+	ErrInvalidShortcut = errors.New("shell: invalid shortcut")
 	// ErrInvalidID is returned for an application id that is not a valid
 	// D-Bus well-known name.
 	ErrInvalidID = errors.New("shell: invalid application id")
