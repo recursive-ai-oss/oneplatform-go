@@ -360,6 +360,7 @@ func (e *elem) isRoot() bool { return e.id == e.b.p.Root() }
 // getPattern is IRawElementProviderSimple::GetPatternProvider
 // (https://learn.microsoft.com/windows/win32/api/uiautomationcore/nf-uiautomationcore-irawelementprovidersimple-getpatternprovider).
 func (e *elem) getPattern(pattern, out, _ uintptr) uint32 {
+	probeLog("GetPatternProvider node=%d pattern=%d", e.id, pattern)
 	if out == 0 {
 		return ePointer
 	}
@@ -400,6 +401,7 @@ func (e *elem) getProperty(prop, out, _ uintptr) uint32 {
 	}
 	ctx := e.ctx(&n)
 	v := property(&n, ctx, int32(prop))
+	probeLog("GetPropertyValue node=%d prop=%d kind=%d", e.id, prop, v.kind)
 	var vv w32.Variant
 	switch v.kind {
 	case vI4:
@@ -431,6 +433,7 @@ func (e *elem) ctx(n *a11y.Node) nodeCtx {
 // hostProvider is get_HostRawElementProvider: the window's own provider, so
 // UI Automation merges the window and the provider's tree.
 func (e *elem) hostProvider(out, _, _ uintptr) uint32 {
+	probeLog("HostRawElementProvider node=%d root=%v", e.id, e.isRoot())
 	if out == 0 {
 		return ePointer
 	}
@@ -459,6 +462,7 @@ func (e *elem) exists(id a11y.NodeID) bool {
 }
 
 func (e *elem) navigate(dir, out, _ uintptr) uint32 {
+	probeLog("Navigate node=%d dir=%d", e.id, dir)
 	if out == 0 {
 		return ePointer
 	}
