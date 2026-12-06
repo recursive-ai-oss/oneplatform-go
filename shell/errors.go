@@ -16,6 +16,9 @@ var (
 	// ErrInvalidURL is returned by [Desktop.OpenURL] for an address that is
 	// not an absolute http, https, mailto or tel address.
 	ErrInvalidURL = errors.New("shell: not an absolute http, https, mailto or tel address")
+	// ErrInvalidShortcut is returned for a shortcut with no ID, no trigger or
+	// a trigger that cannot be read.
+	ErrInvalidShortcut = errors.New("shell: invalid shortcut")
 	// ErrInvalidID is returned for an application id that is not a valid
 	// D-Bus well-known name.
 	ErrInvalidID = errors.New("shell: invalid application id")
@@ -52,6 +55,23 @@ func (e *UnavailableError) Unwrap() error { return e.Err }
 
 // Is reports whether target is [ErrUnavailable].
 func (e *UnavailableError) Is(target error) bool { return target == ErrUnavailable }
+
+// NotificationsDisabledError says the system has notifications switched off
+// for the application, so a notification was not shown.
+type NotificationsDisabledError struct {
+	// Setting names the system's reason: "DisabledForApplication",
+	// "DisabledForUser", "DisabledByGroupPolicy" or "DisabledByManifest" on
+	// Windows (the NotificationSetting values).
+	Setting string
+}
+
+// Error implements error.
+func (e *NotificationsDisabledError) Error() string {
+	return "shell: notifications are disabled (" + e.Setting + ")"
+}
+
+// Is reports whether target is [ErrUnavailable].
+func (e *NotificationsDisabledError) Is(target error) bool { return target == ErrUnavailable }
 
 // PortalError is a portal request that ended other than by success or
 // cancellation (response code 2 and above).

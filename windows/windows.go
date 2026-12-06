@@ -17,3 +17,11 @@ func AllowForeground(pid int) bool { return allowForeground(pid) }
 // when the process already has one, it returns false and changes nothing.
 // Standard streams the parent redirected are left as they are.
 func AttachParentConsole() bool { return attachParentConsole() }
+
+// PackageIdentity reports the package identity of the running process: its
+// full package name and family name. Windows gives an identity to a packaged
+// application, or to an unpackaged one registered with an external location;
+// only such a process can read its toast notification setting or show toast
+// buttons. It reports false on an unpackaged process and on every other
+// operating system.
+func PackageIdentity() (fullName, familyName string, ok bool) { return packageIdentity() }

@@ -49,9 +49,20 @@ func autostartFile(id string) (string, error) {
 	return filepath.Join(dir, id+".desktop"), nil
 }
 
+// osAutostart replaces the desktop-entry files where the system keeps its
+// start-up programs elsewhere; Windows sets it.
+var osAutostart interface {
+	enable(Autostart) error
+	disable(id string) error
+	enabled(id string) (bool, error)
+}
+
 // EnableAutostart writes the autostart entry, replacing an earlier one of the
 // same ID.
 func EnableAutostart(a Autostart) error {
+	if osAutostart != nil {
+		return osAutostart.enable(a)
+	}
 	path, err := autostartFile(a.ID)
 	if err != nil {
 		return err
@@ -88,6 +99,9 @@ func EnableAutostart(a Autostart) error {
 // DisableAutostart removes the entry; removing one that is not there is not an
 // error.
 func DisableAutostart(id string) error {
+	if osAutostart != nil {
+		return osAutostart.disable(id)
+	}
 	path, err := autostartFile(id)
 	if err != nil {
 		return err
@@ -100,6 +114,9 @@ func DisableAutostart(id string) error {
 
 // AutostartEnabled reports whether an entry for id exists.
 func AutostartEnabled(id string) (bool, error) {
+	if osAutostart != nil {
+		return osAutostart.enabled(id)
+	}
 	path, err := autostartFile(id)
 	if err != nil {
 		return false, err

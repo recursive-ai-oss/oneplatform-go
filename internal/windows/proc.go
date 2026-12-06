@@ -123,10 +123,18 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 	case w32.WM_SYSCOMMAND:
 		// A bare Alt or F10 press would enter the (empty) menu loop and hold the
 		// program's keyboard; only Alt+Space, the window menu, is wanted.
-		if wp&0xFFF0 == w32.SC_KEYMENU && lp != ' ' {
+		if wp&0xFFF0 == w32.SC_KEYMENU && lp != ' ' && w.bar == nil {
+			return 0
+		}
+	case w32.WM_COMMAND:
+		if w.bar != nil && lp == 0 && wp>>16 == 0 { // from a menu, not a control or accelerator table
+			w.bar.command(uint32(wp & 0xFFFF))
 			return 0
 		}
 	case w32.WM_KEYDOWN, w32.WM_SYSKEYDOWN:
+		if w.bar != nil && w.bar.accelerator(uint16(wp)) {
+			return 0
+		}
 		w.onKey(wp, lp, true)
 		if msg == w32.WM_KEYDOWN {
 			return 0
@@ -140,6 +148,11 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 		w.onChar(wp)
 		return 0
 	case w32.WM_SYSCHAR:
+		// With a menu bar, DefWindowProc turns Alt+letter into SC_KEYMENU, which
+		// opens the menu whose mnemonic it is (WM_SYSCHAR documentation).
+		if w.bar != nil {
+			return w32.DefWindowProc(w.hwnd, msg, wp, lp)
+		}
 		return 0
 	case w32.WM_IME_SETCONTEXT:
 		// The program draws the pre-edit text itself: hide the system's composition window.
