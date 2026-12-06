@@ -176,3 +176,14 @@ func TestClipboardOwn(t *testing.T) {
 		t.Fatalf("read %q, %v", got, gerr)
 	}
 }
+
+func TestDmabufFormats(t *testing.T) {
+	d := testDisplay(t)
+	if !d.Has("zwp_linux_dmabuf_v1") {
+		t.Skip("no linux-dmabuf")
+	}
+	t.Logf("%d formats, device % x", len(d.DmabufFormats()), d.DmabufDevice())
+	if len(d.DmabufFormats()) == 0 {
+		t.Fatal("compositor offers linux-dmabuf but no formats")
+	}
+}

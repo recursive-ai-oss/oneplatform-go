@@ -58,6 +58,8 @@ type Display struct {
 	layer    *wayland.ZwlrLayerShellV1
 	dmabuf   *wayland.ZwpLinuxDmabufV1
 
+	dmabufInfo dmabufState
+
 	argb bool // wl_shm announced ARGB8888 (always, by the protocol, but checked)
 
 	outputs []*Output
@@ -160,6 +162,7 @@ func (d *Display) setup(ctx context.Context) error {
 		d.dmabuf, err = wayland.Bind[wayland.ZwpLinuxDmabufV1](reg, g, 4)
 		return
 	})
+	d.initDmabuf()
 	for _, g := range globals {
 		if g.Interface == "wl_output" {
 			if err := d.addOutput(g); err != nil {

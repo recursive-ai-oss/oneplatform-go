@@ -127,3 +127,29 @@ func TestClampCursor(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatTable(t *testing.T) {
+	tab := make([]byte, 32)
+	copy(tab, []byte{'A', 'R', '2', '4', 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x02}) // format, pad, modifier
+	copy(tab[16:], []byte{'X', 'R', '2', '4', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	got := readFormatTable(bytes.NewReader(tab), uint32(len(tab)))
+	if len(got) != 2 || got[0].Fourcc != 0x34325241 || got[0].Modifier != 0x0200000000000001 || got[1].Fourcc != 0x34325258 {
+		t.Fatalf("%+v", got)
+	}
+	// A table cut short keeps its whole entries; an absurd size is refused.
+	if got := readFormatTable(bytes.NewReader(tab[:20]), 32); len(got) != 1 {
+		t.Fatalf("short table: %d entries", len(got))
+	}
+	if got := readFormatTable(bytes.NewReader(tab), 1<<31); got != nil {
+		t.Fatal("huge table accepted")
+	}
+}
+
+func FuzzFormatTable(f *testing.F) {
+	f.Add([]byte{1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8, 9, 10, 11, 12}, uint32(16))
+	f.Fuzz(func(t *testing.T, b []byte, size uint32) {
+		if got := readFormatTable(bytes.NewReader(b), size); len(got) > maxFormatTable/16 {
+			t.Fatal("too many entries")
+		}
+	})
+}
