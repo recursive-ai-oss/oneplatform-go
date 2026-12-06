@@ -35,6 +35,7 @@ const (
 	TrayNeedsAttention
 )
 
+// String returns the protocol's status name: "Active", "Passive" or "NeedsAttention".
 func (s TrayStatus) String() string {
 	return [...]string{"Active", "Passive", "NeedsAttention"}[s%3]
 }

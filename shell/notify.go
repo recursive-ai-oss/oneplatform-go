@@ -66,6 +66,7 @@ const (
 	BackendFreedesktop
 )
 
+// String returns "Portal" or "FreedesktopNotifications".
 func (b NotificationBackend) String() string {
 	switch b {
 	case BackendPortal:

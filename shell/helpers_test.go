@@ -42,3 +42,5 @@ func nodeOf(tb testing.TB, v dbus.Variant) (id int32, props map[string]dbus.Vari
 	}
 	return
 }
+
+func portalApp(id string) dbus.PortalApp { return dbus.PortalApp{ID: id, Name: id} }
