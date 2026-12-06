@@ -37,13 +37,15 @@ const appModelNoPackage = 15700
 
 func packageString(p Proc) (string, bool) {
 	var n uint32
+	// The result is a 32-bit LONG: the upper half of the register is undefined.
 	r, _ := p.Call(pin(unsafe.Pointer(&n)), 0)
+	r = uintptr(uint32(r))
 	if r == appModelNoPackage || n == 0 || n > 4096 {
 		return "", false
 	}
 	buf := make([]uint16, n)
 	r, _ = p.Call(pin(unsafe.Pointer(&n)), pin(unsafe.Pointer(&buf[0])))
-	if r != 0 {
+	if uint32(r) != 0 {
 		return "", false
 	}
 	return FromUTF16(buf), true
@@ -88,7 +90,7 @@ func ToastSetting() (string, error) {
 	pRoInitialize.Call(1) // RO_INIT_MULTITHREADED; already-initialised is fine
 	class := UTF16("Windows.UI.Notifications.ToastNotificationManager")
 	var hs uintptr
-	if r, _ := pWindowsCreateString.Call(pin(unsafe.Pointer(&class[0])), uintptr(len(class)-1), pin(unsafe.Pointer(&hs))); r != 0 {
+	if r, _ := pWindowsCreateString.Call(pin(unsafe.Pointer(&class[0])), uintptr(len(class)-1), pin(unsafe.Pointer(&hs))); int32(r) != 0 {
 		return "", HRESULT(int32(r))
 	}
 	defer pWindowsDeleteString.Call(hs)
