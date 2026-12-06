@@ -54,6 +54,7 @@ type win struct {
 	lastState [3]bool
 
 	keepAbove, clickThrough, cursorHidden, locked bool
+	cursorOff                                     bool
 	textActive                                    bool
 	textArea                                      placement.Rect
 	cursor                                        backend.Cursor
@@ -159,7 +160,7 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	}
 	w.lastState = [3]bool{w.isMaximized(), w.isMinimized(), w.fullscreen}
 	if s.Role == backend.Overlay && s.Overlay != nil && s.Overlay.ClickThrough {
-		_ = w.SetClickThrough(true)
+		w.setClickThrough(true)
 	}
 	return w, nil
 }
@@ -171,7 +172,7 @@ func (w *win) chooseStyle(s backend.WindowSpec) {
 	case backend.Overlay:
 		w.style = w32.WS_POPUP
 		w.ex = w32.WS_EX_TOPMOST | w32.WS_EX_TOOLWINDOW
-		if s.Overlay == nil || s.Overlay.Keyboard != 2 {
+		if s.Overlay == nil || s.Overlay.Keyboard == 0 {
 			w.ex |= w32.WS_EX_NOACTIVATE
 		}
 		w.frame = backend.FrameNone
@@ -363,14 +364,10 @@ func (w *win) snapshot() backend.State {
 	st.Maximized, st.Minimized, st.Fullscreen = w.isMaximized(), w.isMinimized(), w.fullscreen
 	st.X, st.Y = w.x, w.y
 	st.Width, st.Height = int(math.Round(w.lg(w.cw))), int(math.Round(w.lg(w.ch)))
-	if w.frame == backend.FrameServer && !w.fullscreen && !st.Minimized {
-		if wr, ok := w32.ExtendedFrameBounds(w.hwnd); ok {
-			st.InsetLeft = int(math.Round(w.lg(w.x - int(wr.Left))))
-			st.InsetTop = int(math.Round(w.lg(w.y - int(wr.Top))))
-			st.InsetRight = int(math.Round(w.lg(int(wr.Right) - (w.x + w.cw))))
-			st.InsetBottom = int(math.Round(w.lg(int(wr.Bottom) - (w.y + w.ch))))
-		}
-	} else if w.frame == backend.FrameServer {
+	// Insets stay zero: the frame is reported as Decoration, and the client
+	// rectangle (Width, Height, X, Y) is exact, so a program never has to
+	// subtract a frame from the content area.
+	if w.fullscreen {
 		st.Decoration = backend.FrameNone
 	}
 	return st
@@ -584,10 +581,19 @@ func (w *win) applyCursor() {
 	w32.SetCursor(w.cursorHandle())
 }
 
-func (w *win) cursorHandle() uintptr {
-	if w.cursorHidden || w.locked {
-		return 0
+// syncCursorVisibility keeps the system's cursor display counter balanced:
+// the cursor is hidden while the program asked for it or the pointer is locked
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-showcursor).
+func (w *win) syncCursorVisibility() {
+	want := w.cursorHidden || w.locked
+	if want == w.cursorOff {
+		return
 	}
+	w.cursorOff = want
+	w32.ShowCursor(!want)
+}
+
+func (w *win) cursorHandle() uintptr {
 	id := cursorIDs[backend.CursorDefault]
 	if int(w.cursor) < len(cursorIDs) {
 		id = cursorIDs[w.cursor]
@@ -604,6 +610,7 @@ func (w *win) pointOverClient(screen w32.Point) bool {
 func (w *win) SetCursorHidden(hidden bool) {
 	w.b.do(func() {
 		w.cursorHidden = hidden
+		w.syncCursorVisibility()
 		w.applyCursor()
 	})
 }
@@ -626,6 +633,7 @@ func (w *win) SetCursorLocked(locked bool) {
 			w32.RegisterRawMouse(w.hwnd, false)
 			w.haveLast = false
 		}
+		w.syncCursorVisibility()
 		w.applyCursor()
 	})
 }
@@ -633,7 +641,12 @@ func (w *win) SetCursorLocked(locked bool) {
 // SetClickThrough lets mouse input fall to the window below
 // (WS_EX_TRANSPARENT on a layered window).
 func (w *win) SetClickThrough(on bool) error {
-	w.b.do(func() {
+	w.b.do(func() { w.setClickThrough(on) })
+	return nil
+}
+
+func (w *win) setClickThrough(on bool) {
+	{
 		if w.closed {
 			return
 		}
@@ -649,8 +662,7 @@ func (w *win) SetClickThrough(on bool) error {
 		}
 		w.ex = ex
 		w.clickThrough = on
-	})
-	return nil
+	}
 }
 
 // SetTextInput attaches the input method while a text field is active and

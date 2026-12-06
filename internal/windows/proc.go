@@ -263,6 +263,8 @@ func (w *win) onDestroy() {
 		w32.ClipCursor(nil)
 		w.locked = false
 	}
+	w.cursorHidden = false
+	w.syncCursorVisibility()
 	if w.grab {
 		w32.ReleaseCapture()
 	}
@@ -312,6 +314,9 @@ func (w *win) onKey(wp, lp uintptr, down bool) {
 	scan := int(lp>>16) & 0xFF
 	ext := lp&(1<<24) != 0
 	key := keys.FromWindowsScan(scan, ext)
+	if wp == 0x13 { // VK_PAUSE: its scan code (0x45) is NumLock's, only the virtual key tells them apart
+		key = keys.FromWindowsVK(int(wp))
+	}
 	if key == keys.KeyUnknown {
 		key = keys.FromWindowsVK(int(wp))
 	}
@@ -394,8 +399,12 @@ func (w *win) onButton(btn event.Button, down bool, lp uintptr) {
 	px, py := loword(lp), hiword(lp)
 	x, y := w.logical(px), w.logical(py)
 	if w.grab && down && (px < 0 || py < 0 || px >= w.cw || py >= w.ch) {
+		// The click that dismisses a grabbed popup still belongs to whatever is
+		// under it, as with an xdg_popup grab: hand it to our window there.
+		pt := w32.ClientToScreen(w.hwnd, w32.Point{X: int32(px), Y: int32(py)})
 		w.b.emit(event.PopupDismissed{Target: w.target()})
 		w32.DestroyWindow(w.hwnd)
+		w.b.forwardPress(btn, pt)
 		return
 	}
 	bit := uint8(1) << btn
@@ -488,4 +497,28 @@ func (w *win) onPointer(msg uint32, wp uintptr) bool {
 	}
 	w.b.emit(t)
 	return true
+}
+
+// forwardPress posts a button press at a screen point to the window of this
+// backend under it, if any.
+func (b *be) forwardPress(btn event.Button, pt w32.Point) {
+	msg := [...]uint32{event.Left: w32.WM_LBUTTONDOWN, event.Right: w32.WM_RBUTTONDOWN, event.Middle: w32.WM_MBUTTONDOWN,
+		event.Back: w32.WM_XBUTTONDOWN, event.Forward: w32.WM_XBUTTONDOWN}[btn]
+	var wp uintptr
+	switch btn {
+	case event.Back:
+		wp = 1 << 16
+	case event.Forward:
+		wp = 2 << 16
+	}
+	for _, t := range b.winList() {
+		if t.closed || w32.IsIconic(t.hwnd) {
+			continue
+		}
+		if r, ok := w32.GetWindowRect(t.hwnd); ok && pt.X >= r.Left && pt.X < r.Right && pt.Y >= r.Top && pt.Y < r.Bottom {
+			c := w32.ScreenToClient(t.hwnd, pt)
+			w32.PostMessage(t.hwnd, msg, wp, uintptr(uint16(c.X))|uintptr(uint16(c.Y))<<16)
+			return
+		}
+	}
 }

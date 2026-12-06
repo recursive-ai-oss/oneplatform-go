@@ -1,6 +1,9 @@
 package windows
 
-import "unicode/utf16"
+import (
+	"strings"
+	"unicode/utf16"
+)
 
 // maxClipText bounds the text moved through the clipboard, in UTF-8 bytes.
 const maxClipText = 4 << 20
@@ -17,9 +20,15 @@ func decodeUTF16Text(raw []byte) string {
 		}
 		u = append(u, v)
 	}
-	s := string(utf16.Decode(u))
+	s := strings.ReplaceAll(string(utf16.Decode(u)), "\r\n", "\n")
 	if len(s) > maxClipText {
 		return ""
 	}
 	return s
+}
+
+// toCRLF writes line breaks the way Windows text on the clipboard has them:
+// every bare LF becomes CR LF (CF_UNICODETEXT convention).
+func toCRLF(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
 }

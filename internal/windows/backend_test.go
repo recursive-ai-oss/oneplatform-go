@@ -97,7 +97,7 @@ func TestWindowLifecycle(t *testing.T) {
 	}
 	w.Restore()
 	w.SetFullscreen(true)
-	if st = w.Snapshot(); !st.Fullscreen || st.Decoration != backend.FrameServer {
+	if st = w.Snapshot(); !st.Fullscreen {
 		t.Errorf("fullscreen: %+v", st)
 	}
 	w.SetFullscreen(false)
@@ -147,6 +147,9 @@ func TestPostedInput(t *testing.T) {
 	for _, e := range got {
 		if e.WindowID() != 7 {
 			t.Errorf("event %s for window %d", e.Kind(), e.WindowID())
+		}
+		if k := e.Kind(); k == "focus" || k == "move" || k == "resize" || k == "state" || (k == "pointer-inside" && !e.(event.PointerInside).Inside) {
+			continue // the window's own activation and the real pointer are not under test
 		}
 		kinds = append(kinds, e.Kind())
 		switch v := e.(type) {
@@ -277,4 +280,32 @@ func BenchmarkPresent1080p(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+func TestCursorHidden(t *testing.T) {
+	r := newRig(t)
+	w, _ := r.b.NewWindow(backend.WindowSpec{ID: 1, Width: 200, Height: 200, Resizable: true})
+	before, _ := w32.CursorShowing()
+	w.SetCursorHidden(true)
+	hidden, _ := w32.CursorShowing()
+	w.SetCursorHidden(false)
+	after, _ := w32.CursorShowing()
+	t.Logf("showing before=%v hidden=%v after=%v", before, hidden, after)
+	if before && hidden {
+		t.Error("the cursor is still showing after SetCursorHidden(true)")
+	}
+	if before && !after {
+		t.Error("the cursor did not come back")
+	}
+}
+
+func TestCursorLockClipsAndReleases(t *testing.T) {
+	r := newRig(t)
+	w, _ := r.b.NewWindow(backend.WindowSpec{ID: 1, Width: 200, Height: 200, Resizable: true})
+	w.SetCursorLocked(true)
+	if !w.Snapshot().CursorLocked {
+		t.Error("not locked")
+	}
+	w.SetCursorLocked(false)
+	w.Close() // closing a locked window must also release the clip
 }

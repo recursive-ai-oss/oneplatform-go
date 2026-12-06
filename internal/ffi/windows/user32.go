@@ -52,6 +52,8 @@ var (
 	pTrackMouseEvent               = lazy(user32, "TrackMouseEvent")
 	pLoadCursorW                   = lazy(user32, "LoadCursorW")
 	pSetCursor                     = lazy(user32, "SetCursor")
+	pShowCursor                    = lazy(user32, "ShowCursor")
+	pGetCursorInfo          = lazy(user32, "GetCursorInfo")
 	pClipCursor                    = lazy(user32, "ClipCursor")
 	pGetCursorPos                  = lazy(user32, "GetCursorPos")
 	pSetCursorPos                  = lazy(user32, "SetCursorPos")
@@ -606,3 +608,24 @@ func CreateIcon(w, h int, bgra []byte) (uintptr, error) {
 
 // DestroyIcon frees an icon (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-destroyicon).
 func DestroyIcon(i uintptr) { pDestroyIcon.Call(i) }
+
+// ShowCursor raises (true) or lowers the display counter; the cursor shows
+// while the counter is zero or more
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-showcursor).
+func ShowCursor(show bool) int { r, _ := pShowCursor.Call(b2u(show)); return int(int32(r)) }
+
+// CursorShowing reports the system's own view of the cursor: whether it is
+// showing and which cursor handle it uses
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getcursorinfo).
+func CursorShowing() (showing bool, cursor uintptr) {
+	ci := struct {
+		Size, Flags uint32
+		Cursor      uintptr
+		Pt          Point
+	}{}
+	ci.Size = uint32(unsafe.Sizeof(ci))
+	if r, _ := pGetCursorInfo.Call(ptr(unsafe.Pointer(&ci))); r == 0 {
+		return false, 0
+	}
+	return ci.Flags&1 != 0, ci.Cursor
+}

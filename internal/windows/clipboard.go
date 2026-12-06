@@ -36,7 +36,7 @@ func (c *clipboard) SetText(sel int, text string) bool {
 	}
 	ok := false
 	c.b.do(func() {
-		u16 := utf16.Encode([]rune(text))
+		u16 := utf16.Encode([]rune(toCRLF(text)))
 		u16 = append(u16, 0)
 		raw := make([]byte, len(u16)*2)
 		for i, v := range u16 {
