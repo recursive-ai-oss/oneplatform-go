@@ -41,9 +41,11 @@ type x11Win struct {
 	posInParent                                          [2]int
 	overrideRedirect                                     bool
 	wantPos                                              bool
+	fixPos                                               *[2]int // content position to restore once the frame's extents are known
 	cursor                                               x11.Cursor
 	blank                                                x11.Cursor
 	pres                                                 *presenter
+	dma                                                  *dmaPresenter
 	pendingMin                                           bool
 	decor                                                backend.Decorations
 	resizing                                             bool
@@ -104,6 +106,7 @@ func (w *x11Win) create() error {
 	if s.Placement != nil && s.Placement.HasPosition && s.Role == backend.Toplevel {
 		x, y = s.Placement.X, s.Placement.Y
 		w.wantPos = true
+		w.fixPos = &[2]int{x, y}
 	}
 	if s.Role == backend.Overlay {
 		w.wantPos = true
@@ -129,13 +132,13 @@ func (w *x11Win) create() error {
 	if s.Role == backend.Popup && s.Popup != nil && s.Popup.Grab {
 		// grabbed after mapping
 	}
+	if s.Role == backend.Overlay && s.Overlay != nil && s.Overlay.ClickThrough {
+		_ = w.SetClickThrough(true) // before mapping, so the window manager sees the shape when it frames the window
+	}
 	_ = b.c.MapWindow(id)
 	w.mapped = true
 	if s.Role == backend.Popup {
 		w.grabPopup()
-	}
-	if s.Role == backend.Overlay && s.Overlay != nil && s.Overlay.ClickThrough {
-		_ = w.SetClickThrough(true)
 	}
 	if s.Role == backend.Toplevel || s.Role == backend.Dialog {
 		w.afterMap()
@@ -236,7 +239,7 @@ func (w *x11Win) setSizeHints(minW, minH, maxW, maxH int) {
 		pSz  = 1 << 3
 		uSz  = 1 << 1
 	)
-	flags := uint32(uSz | pSz | 1<<9) // size given by the user; static window gravity, so x and y name the content
+	flags := uint32(uSz | pSz) // size given by the user
 	if w.wantPos {
 		flags |= 1 // USPosition
 	}
@@ -261,8 +264,8 @@ func (w *x11Win) setSizeHints(minW, minH, maxW, maxH int) {
 		flags |= pMin | pMax
 		mn, mx = [2]uint32{uint32(w.pw), uint32(w.ph)}, [2]uint32{uint32(w.pw), uint32(w.ph)}
 	}
-	w.b.setCard32(w.xid, x11.AtomWMNormalHints, x11.AtomWMNormalHints, flags, uint32(int32(w.x)), uint32(int32(w.y)), uint32(w.pw), uint32(w.ph),
-		mn[0], mn[1], mx[0], mx[1], 0, 0, 0, 0, 0, 0, uint32(w.pw), uint32(w.ph), 10)
+	w.b.setCard32(w.xid, x11.AtomWMNormalHints, x11.AtomWMSizeHints, flags, uint32(int32(w.x)), uint32(int32(w.y)), uint32(w.pw), uint32(w.ph),
+		mn[0], mn[1], mx[0], mx[1], 0, 0, 0, 0, 0, 0, uint32(w.pw), uint32(w.ph), 1)
 }
 
 func (w *x11Win) Close() error {
@@ -274,6 +277,10 @@ func (w *x11Win) Close() error {
 	if b.grab == w {
 		b.grab = nil
 		_ = b.c.UngrabPointer(x11.CurrentTime)
+		_ = b.c.UngrabKeyboard(x11.CurrentTime)
+	}
+	if w.dma != nil {
+		w.dma.free()
 	}
 	if w.pres != nil {
 		w.pres.free()
@@ -306,8 +313,6 @@ func (w *x11Win) Snapshot() backend.State {
 		st.Decoration = backend.FrameNone
 	case w.haveFrame && (w.frame[0]|w.frame[1]|w.frame[2]|w.frame[3]) != 0:
 		st.Decoration = backend.FrameServer
-		st.InsetLeft, st.InsetRight = int(float32(w.frame[0])/sc+0.5), int(float32(w.frame[1])/sc+0.5)
-		st.InsetTop, st.InsetBottom = int(float32(w.frame[2])/sc+0.5), int(float32(w.frame[3])/sc+0.5)
 	case w.decor == backend.DecorClient:
 		st.Decoration = backend.FrameClient
 	default:
@@ -365,7 +370,8 @@ func (w *x11Win) SetSizeLimits(minW, minH, maxW, maxH int) {
 }
 
 func (w *x11Win) MoveTo(x, y int) error {
-	// WM_NORMAL_HINTS asks for static gravity, so x and y name the content.
+	// ConfigureWindow on a framed window names the frame's corner (default
+	// north-west gravity), so the content lands at x plus the frame's left.
 	w.configure(x11.WindowConfig{Mask: x11.ConfigX | x11.ConfigY, X: int32(x), Y: int32(y)})
 	return nil
 }
@@ -453,7 +459,8 @@ func (w *x11Win) ApplyPlacement(p placement.Window) {
 	cfg := x11.WindowConfig{Mask: x11.ConfigWidth | x11.ConfigHeight, Width: uint32(max(float64(p.Width)*sc, 1)), Height: uint32(max(float64(p.Height)*sc, 1))}
 	if p.HasPosition {
 		cfg.Mask |= x11.ConfigX | x11.ConfigY
-		cfg.X, cfg.Y = int32(p.X), int32(p.Y)
+		// Placement positions name the content, so the frame's extent is taken off.
+		cfg.X, cfg.Y = int32(p.X-w.frame[0]), int32(p.Y-w.frame[2])
 	}
 	if p.Width > 0 && p.Height > 0 {
 		w.configure(cfg)
