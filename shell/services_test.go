@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -295,12 +296,16 @@ func TestAutostart(t *testing.T) {
 	if err := shell.EnableAutostart(shell.Autostart{ID: "org.example.App", Name: "App\nX-Evil=1", Exec: "/usr/bin/app --tray"}); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "autostart", "org.example.App.desktop"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "Name=App X-Evil=1\nExec=/usr/bin/app --tray\n"; !contains(string(b), want) {
-		t.Fatalf("entry:\n%s", b)
+	// Windows keeps autostart in the user's Run registry key, not in an XDG
+	// desktop entry, so the entry text is checked where the file exists.
+	if runtime.GOOS != "windows" {
+		b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "autostart", "org.example.App.desktop"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "Name=App X-Evil=1\nExec=/usr/bin/app --tray\n"; !contains(string(b), want) {
+			t.Fatalf("entry:\n%s", b)
+		}
 	}
 	if on, _ := shell.AutostartEnabled("org.example.App"); !on {
 		t.Fatal("not enabled")
