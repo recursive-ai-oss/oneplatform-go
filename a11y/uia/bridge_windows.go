@@ -158,7 +158,7 @@ func (b *Bridge) raiseLoop() {
 		b.qmu.Unlock()
 		for _, n := range batch {
 			n := n
-			if b.host.OnThread == nil || !b.host.OnThread(func() { b.raise(n) }) {
+			if probeOn("direct") || b.host.OnThread == nil || !b.host.OnThread(func() { b.raise(n) }) {
 				b.raise(n)
 			}
 		}
@@ -178,7 +178,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 	}
 	id := n.Node
 	if id == 0 {
-		id = b.p.Root()
+		id = b.root.id
 	}
 	e := b.acquire(id)
 	if e == nil {
@@ -186,8 +186,10 @@ func (b *Bridge) raise(n a11y.Notification) {
 	}
 	defer e.release()
 	prov := e.slot(kSimple)
+	probeLog("raising node=%d", id)
+	// An announcement carries its own text and needs no node in the tree.
 	node, ok := b.p.Node(id)
-	if !ok {
+	if !ok && n.Kind != a11y.NotifyAnnounce {
 		return
 	}
 	switch n.Kind {
@@ -221,6 +223,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 		if n.Priority == a11y.PriorityAssertive {
 			proc = importantMostRecent
 		}
+		probeLog("calling UiaRaiseNotification text=%q", n.Text)
 		lg("UiaRaiseNotification", w32.UiaRaiseNotification(prov, kindOther, proc, n.Text, frameworkID))
 	}
 }
