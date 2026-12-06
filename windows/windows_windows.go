@@ -12,3 +12,5 @@ func allowForeground(pid int) bool {
 }
 
 func attachParentConsole() bool { return w32.AttachParentConsole() }
+
+func packageIdentity() (string, string, bool) { return w32.CurrentPackage() }

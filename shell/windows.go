@@ -234,6 +234,14 @@ func (d *WindowsDesktop) Notify(ctx context.Context, n Notification) error {
 	if len(n.Actions) > 0 {
 		return &UnavailableError{Service: "Windows notification buttons", Requirement: "a packaged application with toast notifications"}
 	}
+	// A packaged application can ask Windows whether it may show
+	// notifications (ToastNotifier.Setting); an unpackaged one has no notifier
+	// and shows the balloon.
+	if _, _, packaged := w32.CurrentPackage(); packaged {
+		if s, err := w32.ToastSetting(); err == nil && s != "Enabled" {
+			return &NotificationsDisabledError{Setting: s}
+		}
+	}
 	d.mu.Lock()
 	tr := d.tray
 	d.mu.Unlock()

@@ -56,6 +56,23 @@ func (e *UnavailableError) Unwrap() error { return e.Err }
 // Is reports whether target is [ErrUnavailable].
 func (e *UnavailableError) Is(target error) bool { return target == ErrUnavailable }
 
+// NotificationsDisabledError says the system has notifications switched off
+// for the application, so a notification was not shown.
+type NotificationsDisabledError struct {
+	// Setting names the system's reason: "DisabledForApplication",
+	// "DisabledForUser", "DisabledByGroupPolicy" or "DisabledByManifest" on
+	// Windows (the NotificationSetting values).
+	Setting string
+}
+
+// Error implements error.
+func (e *NotificationsDisabledError) Error() string {
+	return "shell: notifications are disabled (" + e.Setting + ")"
+}
+
+// Is reports whether target is [ErrUnavailable].
+func (e *NotificationsDisabledError) Is(target error) bool { return target == ErrUnavailable }
+
 // PortalError is a portal request that ended other than by success or
 // cancellation (response code 2 and above).
 type PortalError struct {
