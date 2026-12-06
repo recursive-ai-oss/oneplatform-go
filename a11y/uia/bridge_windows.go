@@ -187,11 +187,21 @@ func (b *Bridge) raise(n a11y.Notification) {
 	if _, known := b.p.Node(id); id == 0 || !known {
 		id = b.p.Root()
 	}
+	reg.Lock()
+	_, held := b.elems[id]
+	reg.Unlock()
 	e := b.acquire(id)
 	if e == nil {
 		return
 	}
 	defer e.release()
+	if !held {
+		// No client has read this element yet, so its creation snapshot is the
+		// state after the change and would hide it: report every state.
+		reg.Lock()
+		e.snap = nil
+		reg.Unlock()
+	}
 	prov := e.slot(kSimple)
 	if probeOn("hostraise") {
 		slotp := w32.AllocOS(8)

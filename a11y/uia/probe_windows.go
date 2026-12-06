@@ -50,7 +50,11 @@ func providerOptions() int32 {
 			return int32(v)
 		}
 	}
-	return 1
+	// ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading
+	// (https://learn.microsoft.com/windows/win32/api/uiautomationcore/ne-uiautomationcore-provideroptions).
+	// Without ServerSideProvider the core treats the element as a client-side
+	// one and drops the events raised for it.
+	return 0x22
 }
 
 func probeLog(format string, args ...any) {
