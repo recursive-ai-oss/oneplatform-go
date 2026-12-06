@@ -1,0 +1,5128 @@
+dead_tilde space	~
+dead_tilde dead_tilde	~
+Multi_key minus space	~
+Multi_key space minus	~
+dead_acute space	'
+dead_acute dead_acute	´
+Multi_key apostrophe apostrophe	´
+dead_grave space	`
+dead_grave dead_grave	`
+dead_circumflex space	^
+dead_circumflex dead_circumflex	^
+Multi_key greater space	^
+Multi_key space greater	^
+dead_abovering space	°
+dead_abovering dead_abovering	°
+Multi_key o o	°
+Multi_key asterisk 0	°
+Multi_key 0 asterisk	°
+dead_macron space	¯
+dead_macron dead_macron	¯
+Multi_key minus asciicircum	¯
+Multi_key underscore space	¯
+Multi_key space underscore	¯
+Multi_key underscore underscore	¯
+Multi_key underscore asciicircum	¯
+dead_breve space	˘
+dead_breve dead_breve	˘
+Multi_key parenleft space	˘
+Multi_key space parenleft	˘
+dead_abovedot space	˙
+dead_abovedot dead_abovedot	˙
+Multi_key period space	˙
+dead_diaeresis dead_diaeresis	¨
+Multi_key quotedbl space	¨
+Multi_key quotedbl quotedbl	¨
+dead_diaeresis space	"
+dead_doubleacute space	˝
+dead_doubleacute dead_doubleacute	˝
+dead_caron space	ˇ
+dead_caron dead_caron	ˇ
+Multi_key less space	ˇ
+Multi_key space less	ˇ
+dead_cedilla space	¸
+dead_cedilla dead_cedilla	¸
+Multi_key comma space	¸
+Multi_key space comma	¸
+Multi_key comma comma	¸
+dead_ogonek space	˛
+dead_ogonek dead_ogonek	˛
+Multi_key semicolon space	˛
+dead_iota space	ͺ
+dead_iota dead_iota	ͺ
+Multi_key plus plus	#
+Multi_key A T	@
+Multi_key parenleft parenleft	[
+Multi_key parenright parenright	]
+Multi_key parenleft minus	{
+Multi_key minus parenleft	{
+Multi_key parenright minus	}
+Multi_key minus parenright	}
+Multi_key slash asciicircum	|
+Multi_key asciicircum slash	|
+Multi_key V L	|
+Multi_key L V	|
+Multi_key v l	|
+Multi_key l v	|
+Multi_key L T	<
+Multi_key l t	<
+Multi_key G T	>
+Multi_key g t	>
+Multi_key space space	 
+Multi_key space period	 
+Multi_key o c	©
+Multi_key O C	©
+Multi_key C O	©
+Multi_key o r	®
+Multi_key O R	®
+Multi_key R O	®
+Multi_key parenleft parenright parenright	🄯
+Multi_key period period	…
+Multi_key period minus	·
+Multi_key period asciicircum	·
+Multi_key asciicircum period	·
+dead_circumflex period	·
+Multi_key period equal	•
+Multi_key exclam asciicircum	¦
+Multi_key exclam exclam	¡
+Multi_key plus minus	±
+Multi_key minus plus	±
+Multi_key question question	¿
+Multi_key exclam question	‽
+Multi_key question exclam	⸘
+Multi_key minus minus space	­
+Multi_key bar minus	†
+Multi_key bar equal	‡
+Multi_key percent o	‰
+Multi_key a e	æ
+Multi_key A E	Æ
+Multi_key o e	œ
+Multi_key O E	Œ
+Multi_key s s	ß
+Multi_key S S	ẞ
+Multi_key f f	ﬀ
+Multi_key f i	ﬁ
+Multi_key f l	ﬂ
+Multi_key F i	ﬃ
+Multi_key F l	ﬄ
+Multi_key i j	ĳ
+Multi_key I j	Ĳ
+Multi_key I J	Ĳ
+Multi_key less less	«
+Multi_key greater greater	»
+Multi_key period less	‹
+Multi_key period greater	›
+Multi_key less apostrophe	‘
+Multi_key apostrophe less	‘
+Multi_key greater apostrophe	’
+Multi_key apostrophe greater	’
+Multi_key comma apostrophe	‚
+Multi_key apostrophe comma	‚
+Multi_key less quotedbl	“
+Multi_key quotedbl less	“
+Multi_key greater quotedbl	”
+Multi_key quotedbl greater	”
+Multi_key comma quotedbl	„
+Multi_key quotedbl comma	„
+Multi_key S bar	$
+Multi_key bar S	$
+Multi_key c bar	¢
+Multi_key bar c	¢
+Multi_key c slash	¢
+Multi_key slash c	¢
+Multi_key L minus	£
+Multi_key minus L	£
+Multi_key l minus	£
+Multi_key minus l	£
+Multi_key Y equal	¥
+Multi_key equal Y	¥
+Multi_key y equal	¥
+Multi_key equal y	¥
+Multi_key B bar	฿
+Multi_key bar B	฿
+Multi_key C E	₠
+Multi_key C slash	₡
+Multi_key slash C	₡
+Multi_key C r	₢
+Multi_key F r	₣
+Multi_key L equal	₤
+Multi_key equal L	₤
+Multi_key m slash	₥
+Multi_key slash m	₥
+Multi_key N equal	₦
+Multi_key equal N	₦
+Multi_key P t	₧
+Multi_key R s	₨
+Multi_key W equal	₩
+Multi_key equal W	₩
+Multi_key d equal	₫
+Multi_key equal d	₫
+Multi_key C equal	€
+Multi_key equal C	€
+Multi_key c equal	€
+Multi_key equal c	€
+Multi_key E equal	€
+Multi_key equal E	€
+Multi_key e equal	€
+Multi_key equal e	€
+Multi_key Cyrillic_ES equal	€
+Multi_key equal Cyrillic_ES	€
+Multi_key Cyrillic_IE equal	€
+Multi_key equal Cyrillic_IE	€
+Multi_key K minus	₭
+Multi_key minus K	₭
+Multi_key T equal	₮
+Multi_key equal T	₮
+Multi_key G bar	₲
+Multi_key bar G	₲
+Multi_key H equal	₴
+Multi_key equal H	₴
+Multi_key h equal	₴
+Multi_key equal h	₴
+Multi_key Cyrillic_GHE equal	₴
+Multi_key equal Cyrillic_GHE	₴
+Multi_key Cyrillic_ghe equal	₴
+Multi_key equal Cyrillic_ghe	₴
+Multi_key C bar	₵
+Multi_key bar C	₵
+Multi_key R equal	₹
+Multi_key equal R	₹
+Multi_key r equal	₹
+Multi_key equal r	₹
+Multi_key P equal	₽
+Multi_key equal P	₽
+Multi_key p equal	₽
+Multi_key equal p	₽
+Multi_key Cyrillic_ZE equal	₽
+Multi_key equal Cyrillic_ZE	₽
+Multi_key Cyrillic_ze equal	₽
+Multi_key equal Cyrillic_ze	₽
+Multi_key minus minus period	–
+Multi_key minus minus minus	—
+Multi_key numbersign q	♩
+Multi_key numbersign e	♪
+Multi_key numbersign E	♫
+Multi_key numbersign S	♬
+Multi_key numbersign b	♭
+Multi_key numbersign f	♮
+Multi_key numbersign numbersign	♯
+Multi_key s o	§
+Multi_key o s	§
+Multi_key S O	§
+Multi_key O S	§
+Multi_key s exclam	§
+Multi_key S exclam	§
+Multi_key Cyrillic_pe Cyrillic_a	§
+Multi_key p exclam	¶
+Multi_key P exclam	¶
+Multi_key P P	¶
+Multi_key o x	¤
+Multi_key x o	¤
+Multi_key O X	¤
+Multi_key X O	¤
+Multi_key N o	№
+Multi_key N O	№
+Multi_key Cyrillic_EN Cyrillic_o	№
+Multi_key Cyrillic_EN Cyrillic_O	№
+Multi_key question backslash	☭
+Multi_key backslash question	☭
+Multi_key O Y	☮
+Multi_key O A	Ⓐ
+Multi_key less 3	♥
+Multi_key colon parenright	☺
+Multi_key colon parenleft	☹
+Multi_key backslash o slash	🙌
+Multi_key p o o	💩
+Multi_key F U	🖕
+Multi_key L L A P	🖖
+Multi_key comma minus	¬
+Multi_key minus comma	¬
+dead_circumflex Multi_key underscore a	ª
+Multi_key asciicircum underscore a	ª
+dead_circumflex Multi_key underscore o	º
+Multi_key asciicircum underscore o	º
+dead_circumflex 1	¹
+Multi_key asciicircum 1	¹
+Multi_key 1 asciicircum	¹
+dead_circumflex KP_1	¹
+Multi_key asciicircum KP_1	¹
+dead_circumflex 2	²
+Multi_key asciicircum 2	²
+Multi_key 2 asciicircum	²
+dead_circumflex KP_2	²
+Multi_key asciicircum KP_2	²
+dead_circumflex 3	³
+Multi_key asciicircum 3	³
+Multi_key 3 asciicircum	³
+dead_circumflex KP_3	³
+Multi_key asciicircum KP_3	³
+Multi_key m u	µ
+Multi_key slash u	µ
+Multi_key u slash	µ
+Multi_key 1 4	¼
+Multi_key 1 2	½
+Multi_key 3 4	¾
+dead_grave A	À
+Multi_key grave A	À
+Multi_key A grave	À
+dead_acute A	Á
+Multi_key acute A	Á
+Multi_key A acute	Á
+Multi_key apostrophe A	Á
+Multi_key A apostrophe	Á
+dead_circumflex A	Â
+Multi_key asciicircum A	Â
+Multi_key A asciicircum	Â
+Multi_key greater A	Â
+Multi_key A greater	Â
+dead_tilde A	Ã
+Multi_key asciitilde A	Ã
+Multi_key A asciitilde	Ã
+dead_diaeresis A	Ä
+Multi_key quotedbl A	Ä
+Multi_key A quotedbl	Ä
+Multi_key diaeresis A	Ä
+Multi_key A diaeresis	Ä
+dead_abovering A	Å
+Multi_key o A	Å
+Multi_key asterisk A	Å
+Multi_key A asterisk	Å
+Multi_key A A	Å
+dead_cedilla C	Ç
+Multi_key comma C	Ç
+Multi_key C comma	Ç
+Multi_key cedilla C	Ç
+dead_grave E	È
+Multi_key grave E	È
+Multi_key E grave	È
+dead_acute E	É
+Multi_key acute E	É
+Multi_key E acute	É
+Multi_key apostrophe E	É
+Multi_key E apostrophe	É
+dead_circumflex E	Ê
+Multi_key asciicircum E	Ê
+Multi_key E asciicircum	Ê
+Multi_key greater E	Ê
+Multi_key E greater	Ê
+dead_diaeresis E	Ë
+Multi_key quotedbl E	Ë
+Multi_key E quotedbl	Ë
+Multi_key diaeresis E	Ë
+Multi_key E diaeresis	Ë
+dead_grave I	Ì
+Multi_key grave I	Ì
+Multi_key I grave	Ì
+dead_acute I	Í
+Multi_key acute I	Í
+Multi_key I acute	Í
+Multi_key apostrophe I	Í
+Multi_key I apostrophe	Í
+dead_circumflex I	Î
+Multi_key asciicircum I	Î
+Multi_key I asciicircum	Î
+Multi_key greater I	Î
+Multi_key I greater	Î
+dead_diaeresis I	Ï
+Multi_key quotedbl I	Ï
+Multi_key I quotedbl	Ï
+Multi_key diaeresis I	Ï
+Multi_key I diaeresis	Ï
+dead_acute J	J́
+Multi_key apostrophe J	J́
+Multi_key J apostrophe	J́
+Multi_key acute J	J́
+Multi_key J acute	J́
+Multi_key D H	Ð
+dead_tilde N	Ñ
+Multi_key asciitilde N	Ñ
+Multi_key N asciitilde	Ñ
+dead_grave O	Ò
+Multi_key grave O	Ò
+Multi_key O grave	Ò
+dead_acute O	Ó
+Multi_key acute O	Ó
+Multi_key O acute	Ó
+Multi_key apostrophe O	Ó
+Multi_key O apostrophe	Ó
+dead_circumflex O	Ô
+Multi_key asciicircum O	Ô
+Multi_key O asciicircum	Ô
+Multi_key greater O	Ô
+Multi_key O greater	Ô
+dead_tilde O	Õ
+Multi_key asciitilde O	Õ
+Multi_key O asciitilde	Õ
+dead_diaeresis O	Ö
+Multi_key quotedbl O	Ö
+Multi_key O quotedbl	Ö
+Multi_key diaeresis O	Ö
+Multi_key O diaeresis	Ö
+Multi_key x x	×
+dead_stroke O	Ø
+Multi_key slash O	Ø
+Multi_key O slash	Ø
+Multi_key KP_Divide O	Ø
+dead_grave U	Ù
+Multi_key grave U	Ù
+Multi_key U grave	Ù
+dead_acute U	Ú
+Multi_key acute U	Ú
+Multi_key U acute	Ú
+Multi_key apostrophe U	Ú
+Multi_key U apostrophe	Ú
+dead_circumflex U	Û
+Multi_key asciicircum U	Û
+Multi_key U asciicircum	Û
+Multi_key greater U	Û
+Multi_key U greater	Û
+dead_diaeresis U	Ü
+Multi_key quotedbl U	Ü
+Multi_key U quotedbl	Ü
+Multi_key diaeresis U	Ü
+Multi_key U diaeresis	Ü
+dead_acute Y	Ý
+Multi_key acute Y	Ý
+Multi_key Y acute	Ý
+Multi_key apostrophe Y	Ý
+Multi_key Y apostrophe	Ý
+Multi_key T H	Þ
+dead_grave a	à
+Multi_key grave a	à
+Multi_key a grave	à
+dead_acute a	á
+Multi_key acute a	á
+Multi_key a acute	á
+Multi_key apostrophe a	á
+Multi_key a apostrophe	á
+dead_circumflex a	â
+Multi_key asciicircum a	â
+Multi_key a asciicircum	â
+Multi_key greater a	â
+Multi_key a greater	â
+dead_tilde a	ã
+Multi_key asciitilde a	ã
+Multi_key a asciitilde	ã
+dead_diaeresis a	ä
+Multi_key quotedbl a	ä
+Multi_key a quotedbl	ä
+Multi_key diaeresis a	ä
+Multi_key a diaeresis	ä
+dead_abovering a	å
+Multi_key o a	å
+Multi_key asterisk a	å
+Multi_key a asterisk	å
+Multi_key a a	å
+dead_cedilla c	ç
+Multi_key comma c	ç
+Multi_key c comma	ç
+Multi_key cedilla c	ç
+dead_grave e	è
+Multi_key grave e	è
+Multi_key e grave	è
+dead_acute e	é
+Multi_key acute e	é
+Multi_key e acute	é
+Multi_key apostrophe e	é
+Multi_key e apostrophe	é
+dead_circumflex e	ê
+Multi_key asciicircum e	ê
+Multi_key e asciicircum	ê
+Multi_key greater e	ê
+Multi_key e greater	ê
+dead_diaeresis e	ë
+Multi_key quotedbl e	ë
+Multi_key e quotedbl	ë
+Multi_key diaeresis e	ë
+Multi_key e diaeresis	ë
+dead_grave i	ì
+Multi_key grave i	ì
+Multi_key i grave	ì
+dead_acute i	í
+Multi_key acute i	í
+Multi_key i acute	í
+Multi_key apostrophe i	í
+Multi_key i apostrophe	í
+dead_circumflex i	î
+Multi_key asciicircum i	î
+Multi_key i asciicircum	î
+Multi_key greater i	î
+Multi_key i greater	î
+dead_diaeresis i	ï
+Multi_key quotedbl i	ï
+Multi_key i quotedbl	ï
+Multi_key diaeresis i	ï
+Multi_key i diaeresis	ï
+dead_acute j	j́
+Multi_key apostrophe j	j́
+Multi_key j apostrophe	j́
+Multi_key acute j	j́
+Multi_key j acute	j́
+Multi_key d h	ð
+dead_tilde n	ñ
+Multi_key asciitilde n	ñ
+Multi_key n asciitilde	ñ
+dead_grave o	ò
+Multi_key grave o	ò
+Multi_key o grave	ò
+dead_acute o	ó
+Multi_key acute o	ó
+Multi_key o acute	ó
+Multi_key apostrophe o	ó
+Multi_key o apostrophe	ó
+dead_circumflex o	ô
+Multi_key asciicircum o	ô
+Multi_key o asciicircum	ô
+Multi_key greater o	ô
+Multi_key o greater	ô
+dead_tilde o	õ
+Multi_key asciitilde o	õ
+Multi_key o asciitilde	õ
+dead_diaeresis o	ö
+Multi_key o diaeresis	ö
+Multi_key diaeresis o	ö
+Multi_key quotedbl o	ö
+Multi_key o quotedbl	ö
+Multi_key colon minus	÷
+Multi_key minus colon	÷
+dead_stroke o	ø
+Multi_key slash o	ø
+Multi_key o slash	ø
+Multi_key KP_Divide o	ø
+dead_grave u	ù
+Multi_key grave u	ù
+Multi_key u grave	ù
+dead_acute u	ú
+Multi_key acute u	ú
+Multi_key u acute	ú
+Multi_key apostrophe u	ú
+Multi_key u apostrophe	ú
+dead_circumflex u	û
+Multi_key asciicircum u	û
+Multi_key u asciicircum	û
+Multi_key greater u	û
+Multi_key u greater	û
+dead_diaeresis u	ü
+Multi_key quotedbl u	ü
+Multi_key u quotedbl	ü
+Multi_key diaeresis u	ü
+Multi_key u diaeresis	ü
+dead_acute y	ý
+Multi_key acute y	ý
+Multi_key y acute	ý
+Multi_key apostrophe y	ý
+Multi_key y apostrophe	ý
+Multi_key t h	þ
+dead_diaeresis y	ÿ
+Multi_key quotedbl y	ÿ
+Multi_key y quotedbl	ÿ
+Multi_key diaeresis y	ÿ
+Multi_key y diaeresis	ÿ
+dead_macron A	Ā
+Multi_key macron A	Ā
+Multi_key underscore A	Ā
+Multi_key A underscore	Ā
+Multi_key minus A	Ā
+Multi_key A minus	Ā
+dead_macron a	ā
+Multi_key macron a	ā
+Multi_key underscore a	ā
+Multi_key a underscore	ā
+Multi_key minus a	ā
+Multi_key a minus	ā
+dead_breve A	Ă
+Multi_key U A	Ă
+Multi_key u A	Ă
+Multi_key b A	Ă
+Multi_key A parenleft	Ă
+dead_breve a	ă
+Multi_key U a	ă
+Multi_key u a	ă
+Multi_key b a	ă
+Multi_key a parenleft	ă
+dead_ogonek A	Ą
+Multi_key semicolon A	Ą
+Multi_key A semicolon	Ą
+Multi_key comma A	Ą
+Multi_key A comma	Ą
+dead_ogonek a	ą
+Multi_key semicolon a	ą
+Multi_key a semicolon	ą
+Multi_key comma a	ą
+Multi_key a comma	ą
+dead_acute C	Ć
+Multi_key acute C	Ć
+Multi_key apostrophe C	Ć
+Multi_key C apostrophe	Ć
+dead_acute c	ć
+Multi_key acute c	ć
+Multi_key apostrophe c	ć
+Multi_key c apostrophe	ć
+dead_circumflex C	Ĉ
+Multi_key asciicircum C	Ĉ
+dead_circumflex c	ĉ
+Multi_key asciicircum c	ĉ
+dead_abovedot C	Ċ
+Multi_key period C	Ċ
+Multi_key C period	Ċ
+dead_abovedot c	ċ
+Multi_key period c	ċ
+Multi_key c period	ċ
+dead_caron C	Č
+Multi_key c C	Č
+Multi_key v C	Č
+Multi_key less C	Č
+Multi_key C less	Č
+dead_caron c	č
+Multi_key c c	č
+Multi_key v c	č
+Multi_key less c	č
+Multi_key c less	č
+dead_caron D	Ď
+Multi_key c D	Ď
+Multi_key v D	Ď
+Multi_key less D	Ď
+Multi_key D less	Ď
+dead_caron d	ď
+Multi_key c d	ď
+Multi_key v d	ď
+Multi_key less d	ď
+Multi_key d less	ď
+dead_stroke D	Đ
+Multi_key minus D	Đ
+Multi_key D minus	Đ
+Multi_key slash D	Đ
+Multi_key KP_Divide D	Đ
+dead_stroke d	đ
+Multi_key minus d	đ
+Multi_key d minus	đ
+Multi_key slash d	đ
+Multi_key KP_Divide d	đ
+dead_macron E	Ē
+Multi_key macron E	Ē
+Multi_key underscore E	Ē
+Multi_key E underscore	Ē
+Multi_key minus E	Ē
+Multi_key E minus	Ē
+dead_macron e	ē
+Multi_key macron e	ē
+Multi_key underscore e	ē
+Multi_key e underscore	ē
+Multi_key minus e	ē
+Multi_key e minus	ē
+dead_breve E	Ĕ
+Multi_key U E	Ĕ
+Multi_key u E	Ĕ
+Multi_key b E	Ĕ
+dead_breve e	ĕ
+Multi_key U e	ĕ
+Multi_key u e	ĕ
+Multi_key b e	ĕ
+dead_abovedot E	Ė
+Multi_key period E	Ė
+Multi_key E period	Ė
+dead_abovedot e	ė
+Multi_key period e	ė
+Multi_key e period	ė
+dead_ogonek E	Ę
+Multi_key semicolon E	Ę
+Multi_key E semicolon	Ę
+Multi_key comma E	Ę
+Multi_key E comma	Ę
+dead_ogonek e	ę
+Multi_key semicolon e	ę
+Multi_key e semicolon	ę
+Multi_key comma e	ę
+Multi_key e comma	ę
+dead_caron E	Ě
+Multi_key c E	Ě
+Multi_key v E	Ě
+Multi_key less E	Ě
+Multi_key E less	Ě
+dead_caron e	ě
+Multi_key c e	ě
+Multi_key v e	ě
+Multi_key less e	ě
+Multi_key e less	ě
+dead_circumflex G	Ĝ
+Multi_key asciicircum G	Ĝ
+dead_circumflex g	ĝ
+Multi_key asciicircum g	ĝ
+dead_breve G	Ğ
+Multi_key U G	Ğ
+Multi_key u G	Ğ
+Multi_key b G	Ğ
+Multi_key breve G	Ğ
+Multi_key G breve	Ğ
+Multi_key G U	Ğ
+Multi_key G parenleft	Ğ
+dead_breve g	ğ
+Multi_key U g	ğ
+Multi_key u g	ğ
+Multi_key b g	ğ
+Multi_key breve g	ğ
+Multi_key g breve	ğ
+Multi_key g U	ğ
+Multi_key g parenleft	ğ
+dead_abovedot G	Ġ
+Multi_key period G	Ġ
+Multi_key G period	Ġ
+dead_abovedot g	ġ
+Multi_key period g	ġ
+Multi_key g period	ġ
+dead_cedilla G	Ģ
+Multi_key comma G	Ģ
+Multi_key G comma	Ģ
+Multi_key cedilla G	Ģ
+dead_cedilla g	ģ
+Multi_key comma g	ģ
+Multi_key g comma	ģ
+Multi_key cedilla g	ģ
+dead_circumflex H	Ĥ
+Multi_key asciicircum H	Ĥ
+dead_circumflex h	ĥ
+Multi_key asciicircum h	ĥ
+dead_stroke H	Ħ
+Multi_key slash H	Ħ
+Multi_key KP_Divide H	Ħ
+dead_stroke h	ħ
+Multi_key slash h	ħ
+Multi_key KP_Divide h	ħ
+dead_tilde I	Ĩ
+Multi_key asciitilde I	Ĩ
+Multi_key I asciitilde	Ĩ
+dead_tilde i	ĩ
+Multi_key asciitilde i	ĩ
+Multi_key i asciitilde	ĩ
+dead_macron I	Ī
+Multi_key macron I	Ī
+Multi_key underscore I	Ī
+Multi_key I underscore	Ī
+Multi_key minus I	Ī
+Multi_key I minus	Ī
+dead_macron i	ī
+Multi_key macron i	ī
+Multi_key underscore i	ī
+Multi_key i underscore	ī
+Multi_key minus i	ī
+Multi_key i minus	ī
+dead_breve I	Ĭ
+Multi_key U I	Ĭ
+Multi_key u I	Ĭ
+Multi_key b I	Ĭ
+dead_breve i	ĭ
+Multi_key U i	ĭ
+Multi_key u i	ĭ
+Multi_key b i	ĭ
+dead_ogonek I	Į
+Multi_key semicolon I	Į
+Multi_key I semicolon	Į
+Multi_key comma I	Į
+Multi_key I comma	Į
+dead_ogonek i	į
+Multi_key semicolon i	į
+Multi_key i semicolon	į
+Multi_key comma i	į
+Multi_key i comma	į
+dead_abovedot I	İ
+Multi_key period I	İ
+Multi_key I period	İ
+dead_abovedot i	ı
+Multi_key i period	ı
+Multi_key period i	ı
+dead_circumflex J	Ĵ
+Multi_key asciicircum J	Ĵ
+dead_circumflex j	ĵ
+Multi_key asciicircum j	ĵ
+dead_cedilla K	Ķ
+Multi_key comma K	Ķ
+Multi_key K comma	Ķ
+Multi_key cedilla K	Ķ
+dead_cedilla k	ķ
+Multi_key comma k	ķ
+Multi_key k comma	ķ
+Multi_key cedilla k	ķ
+Multi_key k k	ĸ
+dead_acute L	Ĺ
+Multi_key acute L	Ĺ
+Multi_key apostrophe L	Ĺ
+Multi_key L apostrophe	Ĺ
+dead_acute l	ĺ
+Multi_key acute l	ĺ
+Multi_key apostrophe l	ĺ
+Multi_key l apostrophe	ĺ
+dead_cedilla L	Ļ
+Multi_key comma L	Ļ
+Multi_key L comma	Ļ
+Multi_key cedilla L	Ļ
+dead_cedilla l	ļ
+Multi_key comma l	ļ
+Multi_key l comma	ļ
+Multi_key cedilla l	ļ
+dead_caron L	Ľ
+Multi_key c L	Ľ
+Multi_key less L	Ľ
+Multi_key L less	Ľ
+dead_caron l	ľ
+Multi_key c l	ľ
+Multi_key less l	ľ
+Multi_key l less	ľ
+dead_stroke L	Ł
+Multi_key slash L	Ł
+Multi_key L slash	Ł
+Multi_key KP_Divide L	Ł
+dead_stroke l	ł
+Multi_key slash l	ł
+Multi_key l slash	ł
+Multi_key KP_Divide l	ł
+dead_acute N	Ń
+Multi_key acute N	Ń
+Multi_key apostrophe N	Ń
+Multi_key N apostrophe	Ń
+dead_acute n	ń
+Multi_key acute n	ń
+Multi_key apostrophe n	ń
+Multi_key n apostrophe	ń
+dead_cedilla N	Ņ
+Multi_key comma N	Ņ
+Multi_key N comma	Ņ
+Multi_key cedilla N	Ņ
+dead_cedilla n	ņ
+Multi_key comma n	ņ
+Multi_key n comma	ņ
+Multi_key cedilla n	ņ
+dead_caron N	Ň
+Multi_key c N	Ň
+Multi_key v N	Ň
+Multi_key less N	Ň
+Multi_key N less	Ň
+dead_caron n	ň
+Multi_key c n	ň
+Multi_key v n	ň
+Multi_key less n	ň
+Multi_key n less	ň
+Multi_key N G	Ŋ
+Multi_key n g	ŋ
+dead_macron O	Ō
+Multi_key macron O	Ō
+Multi_key underscore O	Ō
+Multi_key O underscore	Ō
+Multi_key minus O	Ō
+Multi_key O minus	Ō
+dead_macron o	ō
+Multi_key macron o	ō
+Multi_key underscore o	ō
+Multi_key o underscore	ō
+Multi_key minus o	ō
+Multi_key o minus	ō
+dead_breve O	Ŏ
+Multi_key U O	Ŏ
+Multi_key u O	Ŏ
+Multi_key b O	Ŏ
+dead_breve o	ŏ
+Multi_key U o	ŏ
+Multi_key u o	ŏ
+Multi_key b o	ŏ
+dead_doubleacute O	Ő
+Multi_key equal O	Ő
+dead_doubleacute o	ő
+Multi_key equal o	ő
+dead_acute R	Ŕ
+Multi_key acute R	Ŕ
+Multi_key apostrophe R	Ŕ
+Multi_key R apostrophe	Ŕ
+dead_acute r	ŕ
+Multi_key acute r	ŕ
+Multi_key apostrophe r	ŕ
+Multi_key r apostrophe	ŕ
+dead_cedilla R	Ŗ
+Multi_key comma R	Ŗ
+Multi_key R comma	Ŗ
+Multi_key cedilla R	Ŗ
+dead_cedilla r	ŗ
+Multi_key comma r	ŗ
+Multi_key r comma	ŗ
+Multi_key cedilla r	ŗ
+dead_caron R	Ř
+Multi_key c R	Ř
+Multi_key v R	Ř
+Multi_key less R	Ř
+Multi_key R less	Ř
+dead_caron r	ř
+Multi_key c r	ř
+Multi_key v r	ř
+Multi_key less r	ř
+Multi_key r less	ř
+dead_acute S	Ś
+Multi_key acute S	Ś
+Multi_key apostrophe S	Ś
+Multi_key S apostrophe	Ś
+dead_acute s	ś
+Multi_key acute s	ś
+Multi_key apostrophe s	ś
+Multi_key s apostrophe	ś
+dead_circumflex S	Ŝ
+Multi_key asciicircum S	Ŝ
+dead_circumflex s	ŝ
+Multi_key asciicircum s	ŝ
+dead_cedilla S	Ş
+Multi_key comma S	Ş
+Multi_key S comma	Ş
+Multi_key cedilla S	Ş
+dead_cedilla s	ş
+Multi_key comma s	ş
+Multi_key s comma	ş
+Multi_key cedilla s	ş
+dead_caron S	Š
+Multi_key c S	Š
+Multi_key v S	Š
+Multi_key less S	Š
+Multi_key S less	Š
+dead_caron s	š
+Multi_key c s	š
+Multi_key v s	š
+Multi_key less s	š
+Multi_key s less	š
+dead_cedilla T	Ţ
+Multi_key comma T	Ţ
+Multi_key T comma	Ţ
+Multi_key cedilla T	Ţ
+dead_cedilla t	ţ
+Multi_key comma t	ţ
+Multi_key t comma	ţ
+Multi_key cedilla t	ţ
+dead_caron T	Ť
+Multi_key c T	Ť
+Multi_key v T	Ť
+Multi_key less T	Ť
+Multi_key T less	Ť
+dead_caron t	ť
+Multi_key c t	ť
+Multi_key v t	ť
+Multi_key less t	ť
+Multi_key t less	ť
+dead_stroke T	Ŧ
+Multi_key slash T	Ŧ
+Multi_key KP_Divide T	Ŧ
+Multi_key T slash	Ŧ
+Multi_key T minus	Ŧ
+dead_stroke t	ŧ
+Multi_key slash t	ŧ
+Multi_key KP_Divide t	ŧ
+Multi_key t slash	ŧ
+Multi_key t minus	ŧ
+dead_tilde U	Ũ
+Multi_key asciitilde U	Ũ
+Multi_key U asciitilde	Ũ
+dead_tilde u	ũ
+Multi_key asciitilde u	ũ
+Multi_key u asciitilde	ũ
+dead_macron U	Ū
+Multi_key macron U	Ū
+Multi_key underscore U	Ū
+Multi_key U underscore	Ū
+Multi_key minus U	Ū
+Multi_key U minus	Ū
+dead_macron u	ū
+Multi_key macron u	ū
+Multi_key underscore u	ū
+Multi_key u underscore	ū
+Multi_key minus u	ū
+Multi_key u minus	ū
+dead_breve U	Ŭ
+Multi_key U U	Ŭ
+Multi_key u U	Ŭ
+Multi_key b U	Ŭ
+dead_breve u	ŭ
+Multi_key U u	ŭ
+Multi_key u u	ŭ
+Multi_key b u	ŭ
+dead_abovering U	Ů
+Multi_key o U	Ů
+Multi_key asterisk U	Ů
+Multi_key U asterisk	Ů
+dead_abovering u	ů
+Multi_key o u	ů
+Multi_key asterisk u	ů
+Multi_key u asterisk	ů
+dead_doubleacute U	Ű
+Multi_key equal U	Ű
+dead_doubleacute u	ű
+Multi_key equal u	ű
+dead_ogonek U	Ų
+Multi_key semicolon U	Ų
+Multi_key U semicolon	Ų
+Multi_key comma U	Ų
+Multi_key U comma	Ų
+dead_ogonek u	ų
+Multi_key semicolon u	ų
+Multi_key u semicolon	ų
+Multi_key comma u	ų
+Multi_key u comma	ų
+dead_circumflex W	Ŵ
+Multi_key asciicircum W	Ŵ
+Multi_key W asciicircum	Ŵ
+dead_circumflex w	ŵ
+Multi_key asciicircum w	ŵ
+Multi_key w asciicircum	ŵ
+dead_circumflex Y	Ŷ
+Multi_key asciicircum Y	Ŷ
+Multi_key Y asciicircum	Ŷ
+dead_circumflex y	ŷ
+Multi_key asciicircum y	ŷ
+Multi_key y asciicircum	ŷ
+dead_diaeresis Y	Ÿ
+Multi_key quotedbl Y	Ÿ
+Multi_key Y quotedbl	Ÿ
+Multi_key diaeresis Y	Ÿ
+Multi_key Y diaeresis	Ÿ
+dead_acute Z	Ź
+Multi_key acute Z	Ź
+Multi_key apostrophe Z	Ź
+Multi_key Z apostrophe	Ź
+dead_acute z	ź
+Multi_key acute z	ź
+Multi_key apostrophe z	ź
+Multi_key z apostrophe	ź
+dead_abovedot Z	Ż
+Multi_key period Z	Ż
+Multi_key Z period	Ż
+dead_abovedot z	ż
+Multi_key period z	ż
+Multi_key z period	ż
+dead_caron Z	Ž
+Multi_key c Z	Ž
+Multi_key v Z	Ž
+Multi_key less Z	Ž
+Multi_key Z less	Ž
+dead_caron z	ž
+Multi_key c z	ž
+Multi_key v z	ž
+Multi_key less z	ž
+Multi_key z less	ž
+Multi_key f s	ſ
+Multi_key f S	ſ
+dead_stroke b	ƀ
+Multi_key slash b	ƀ
+Multi_key KP_Divide b	ƀ
+Multi_key E E	Ə
+dead_stroke I	Ɨ
+Multi_key slash I	Ɨ
+Multi_key KP_Divide I	Ɨ
+dead_horn O	Ơ
+Multi_key plus O	Ơ
+dead_horn o	ơ
+Multi_key plus o	ơ
+dead_horn U	Ư
+Multi_key plus U	Ư
+dead_horn u	ư
+Multi_key plus u	ư
+dead_stroke Z	Ƶ
+Multi_key slash Z	Ƶ
+Multi_key KP_Divide Z	Ƶ
+dead_stroke z	ƶ
+Multi_key slash z	ƶ
+Multi_key KP_Divide z	ƶ
+Multi_key Z H	Ʒ
+dead_caron A	Ǎ
+Multi_key c A	Ǎ
+Multi_key v A	Ǎ
+dead_caron a	ǎ
+Multi_key c a	ǎ
+Multi_key v a	ǎ
+dead_caron I	Ǐ
+Multi_key c I	Ǐ
+Multi_key v I	Ǐ
+dead_caron i	ǐ
+Multi_key c i	ǐ
+Multi_key v i	ǐ
+dead_caron O	Ǒ
+Multi_key c O	Ǒ
+Multi_key v O	Ǒ
+dead_caron o	ǒ
+Multi_key c o	ǒ
+Multi_key v o	ǒ
+dead_caron U	Ǔ
+Multi_key c U	Ǔ
+Multi_key v U	Ǔ
+dead_caron u	ǔ
+Multi_key c u	ǔ
+Multi_key v u	ǔ
+dead_macron Udiaeresis	Ǖ
+Multi_key macron Udiaeresis	Ǖ
+Multi_key underscore Udiaeresis	Ǖ
+dead_macron dead_diaeresis U	Ǖ
+dead_macron Multi_key quotedbl U	Ǖ
+Multi_key macron dead_diaeresis U	Ǖ
+Multi_key macron quotedbl U	Ǖ
+Multi_key underscore dead_diaeresis U	Ǖ
+Multi_key underscore quotedbl U	Ǖ
+dead_macron udiaeresis	ǖ
+Multi_key macron udiaeresis	ǖ
+Multi_key underscore udiaeresis	ǖ
+dead_macron dead_diaeresis u	ǖ
+dead_macron Multi_key quotedbl u	ǖ
+Multi_key macron dead_diaeresis u	ǖ
+Multi_key macron quotedbl u	ǖ
+Multi_key underscore dead_diaeresis u	ǖ
+Multi_key underscore quotedbl u	ǖ
+dead_acute Udiaeresis	Ǘ
+Multi_key acute Udiaeresis	Ǘ
+Multi_key apostrophe Udiaeresis	Ǘ
+dead_acute dead_diaeresis U	Ǘ
+dead_acute Multi_key quotedbl U	Ǘ
+Multi_key acute dead_diaeresis U	Ǘ
+Multi_key acute quotedbl U	Ǘ
+Multi_key apostrophe dead_diaeresis U	Ǘ
+Multi_key apostrophe quotedbl U	Ǘ
+dead_acute udiaeresis	ǘ
+Multi_key acute udiaeresis	ǘ
+Multi_key apostrophe udiaeresis	ǘ
+dead_acute dead_diaeresis u	ǘ
+dead_acute Multi_key quotedbl u	ǘ
+Multi_key acute dead_diaeresis u	ǘ
+Multi_key acute quotedbl u	ǘ
+Multi_key apostrophe dead_diaeresis u	ǘ
+Multi_key apostrophe quotedbl u	ǘ
+dead_caron Udiaeresis	Ǚ
+Multi_key c Udiaeresis	Ǚ
+dead_caron dead_diaeresis U	Ǚ
+dead_caron Multi_key quotedbl U	Ǚ
+Multi_key c dead_diaeresis U	Ǚ
+Multi_key c quotedbl U	Ǚ
+dead_caron udiaeresis	ǚ
+Multi_key c udiaeresis	ǚ
+dead_caron dead_diaeresis u	ǚ
+dead_caron Multi_key quotedbl u	ǚ
+Multi_key c dead_diaeresis u	ǚ
+Multi_key c quotedbl u	ǚ
+dead_grave Udiaeresis	Ǜ
+Multi_key grave Udiaeresis	Ǜ
+dead_grave dead_diaeresis U	Ǜ
+dead_grave Multi_key quotedbl U	Ǜ
+Multi_key grave dead_diaeresis U	Ǜ
+Multi_key grave quotedbl U	Ǜ
+dead_grave udiaeresis	ǜ
+Multi_key grave udiaeresis	ǜ
+dead_grave dead_diaeresis u	ǜ
+dead_grave Multi_key quotedbl u	ǜ
+Multi_key grave dead_diaeresis u	ǜ
+Multi_key grave quotedbl u	ǜ
+dead_macron Adiaeresis	Ǟ
+Multi_key macron Adiaeresis	Ǟ
+Multi_key underscore Adiaeresis	Ǟ
+dead_macron dead_diaeresis A	Ǟ
+dead_macron Multi_key quotedbl A	Ǟ
+Multi_key macron dead_diaeresis A	Ǟ
+Multi_key macron quotedbl A	Ǟ
+Multi_key underscore dead_diaeresis A	Ǟ
+Multi_key underscore quotedbl A	Ǟ
+dead_macron adiaeresis	ǟ
+Multi_key macron adiaeresis	ǟ
+Multi_key underscore adiaeresis	ǟ
+dead_macron dead_diaeresis a	ǟ
+dead_macron Multi_key quotedbl a	ǟ
+Multi_key macron dead_diaeresis a	ǟ
+Multi_key macron quotedbl a	ǟ
+Multi_key underscore dead_diaeresis a	ǟ
+Multi_key underscore quotedbl a	ǟ
+dead_macron U0226	Ǡ
+Multi_key macron U0226	Ǡ
+Multi_key underscore U0226	Ǡ
+dead_macron dead_abovedot A	Ǡ
+dead_macron Multi_key period A	Ǡ
+Multi_key macron dead_abovedot A	Ǡ
+Multi_key macron period A	Ǡ
+Multi_key underscore dead_abovedot A	Ǡ
+Multi_key underscore period A	Ǡ
+dead_macron U0227	ǡ
+Multi_key macron U0227	ǡ
+Multi_key underscore U0227	ǡ
+dead_macron dead_abovedot a	ǡ
+dead_macron Multi_key period a	ǡ
+Multi_key macron dead_abovedot a	ǡ
+Multi_key macron period a	ǡ
+Multi_key underscore dead_abovedot a	ǡ
+Multi_key underscore period a	ǡ
+dead_macron AE	Ǣ
+Multi_key macron AE	Ǣ
+Multi_key underscore AE	Ǣ
+dead_macron ae	ǣ
+Multi_key macron ae	ǣ
+Multi_key underscore ae	ǣ
+dead_stroke G	Ǥ
+Multi_key slash G	Ǥ
+Multi_key KP_Divide G	Ǥ
+dead_stroke g	ǥ
+Multi_key slash g	ǥ
+Multi_key KP_Divide g	ǥ
+dead_caron G	Ǧ
+Multi_key c G	Ǧ
+Multi_key v G	Ǧ
+dead_caron g	ǧ
+Multi_key c g	ǧ
+Multi_key v g	ǧ
+dead_caron K	Ǩ
+Multi_key c K	Ǩ
+Multi_key v K	Ǩ
+dead_caron k	ǩ
+Multi_key c k	ǩ
+Multi_key v k	ǩ
+dead_ogonek O	Ǫ
+Multi_key semicolon O	Ǫ
+Multi_key O semicolon	Ǫ
+Multi_key comma O	Ǫ
+Multi_key O comma	Ǫ
+dead_ogonek o	ǫ
+Multi_key semicolon o	ǫ
+Multi_key o semicolon	ǫ
+Multi_key comma o	ǫ
+Multi_key o comma	ǫ
+dead_macron dead_ogonek O	Ǭ
+dead_macron Multi_key semicolon O	Ǭ
+Multi_key macron dead_ogonek O	Ǭ
+Multi_key macron semicolon O	Ǭ
+Multi_key underscore dead_ogonek O	Ǭ
+Multi_key underscore semicolon O	Ǭ
+dead_macron dead_ogonek o	ǭ
+dead_macron Multi_key semicolon o	ǭ
+Multi_key macron dead_ogonek o	ǭ
+Multi_key macron semicolon o	ǭ
+Multi_key underscore dead_ogonek o	ǭ
+Multi_key underscore semicolon o	ǭ
+dead_caron EZH	Ǯ
+Multi_key c EZH	Ǯ
+Multi_key v EZH	Ǯ
+dead_caron Multi_key Z H	Ǯ
+Multi_key c space Z H	Ǯ
+Multi_key v space Z H	Ǯ
+dead_caron ezh	ǯ
+Multi_key c ezh	ǯ
+Multi_key v ezh	ǯ
+dead_caron Multi_key z h	ǯ
+Multi_key c space z h	ǯ
+Multi_key v space z h	ǯ
+dead_caron j	ǰ
+Multi_key c j	ǰ
+Multi_key v j	ǰ
+dead_acute G	Ǵ
+Multi_key acute G	Ǵ
+Multi_key apostrophe G	Ǵ
+dead_acute g	ǵ
+Multi_key acute g	ǵ
+Multi_key apostrophe g	ǵ
+dead_grave N	Ǹ
+Multi_key grave N	Ǹ
+dead_grave n	ǹ
+Multi_key grave n	ǹ
+dead_acute Aring	Ǻ
+Multi_key acute Aring	Ǻ
+Multi_key apostrophe Aring	Ǻ
+dead_acute dead_abovering A	Ǻ
+dead_acute Multi_key o A	Ǻ
+Multi_key acute dead_abovering A	Ǻ
+Multi_key apostrophe dead_abovering A	Ǻ
+Multi_key asterisk apostrophe A	Ǻ
+dead_acute aring	ǻ
+Multi_key acute aring	ǻ
+Multi_key apostrophe aring	ǻ
+dead_acute dead_abovering a	ǻ
+dead_acute Multi_key o a	ǻ
+Multi_key acute dead_abovering a	ǻ
+Multi_key apostrophe dead_abovering a	ǻ
+Multi_key asterisk apostrophe a	ǻ
+dead_acute AE	Ǽ
+Multi_key acute AE	Ǽ
+Multi_key apostrophe AE	Ǽ
+dead_acute ae	ǽ
+Multi_key acute ae	ǽ
+Multi_key apostrophe ae	ǽ
+dead_acute Ooblique	Ǿ
+Multi_key acute Ooblique	Ǿ
+Multi_key apostrophe Ooblique	Ǿ
+dead_acute dead_stroke O	Ǿ
+dead_acute Multi_key slash O	Ǿ
+Multi_key acute slash O	Ǿ
+Multi_key apostrophe slash O	Ǿ
+dead_acute Multi_key KP_Divide O	Ǿ
+Multi_key acute KP_Divide O	Ǿ
+Multi_key apostrophe KP_Divide O	Ǿ
+dead_stroke dead_acute O	Ǿ
+dead_acute oslash	ǿ
+Multi_key acute oslash	ǿ
+Multi_key apostrophe oslash	ǿ
+dead_acute dead_stroke o	ǿ
+dead_acute Multi_key slash o	ǿ
+Multi_key acute slash o	ǿ
+Multi_key apostrophe slash o	ǿ
+dead_acute Multi_key KP_Divide o	ǿ
+Multi_key acute KP_Divide o	ǿ
+Multi_key apostrophe KP_Divide o	ǿ
+dead_stroke dead_acute o	ǿ
+dead_doublegrave A	Ȁ
+dead_doublegrave a	ȁ
+dead_invertedbreve A	Ȃ
+dead_invertedbreve a	ȃ
+dead_doublegrave E	Ȅ
+dead_doublegrave e	ȅ
+dead_invertedbreve E	Ȇ
+dead_invertedbreve e	ȇ
+dead_doublegrave I	Ȉ
+dead_doublegrave i	ȉ
+dead_invertedbreve I	Ȋ
+dead_invertedbreve i	ȋ
+dead_doublegrave O	Ȍ
+dead_doublegrave o	ȍ
+dead_invertedbreve O	Ȏ
+dead_invertedbreve o	ȏ
+dead_doublegrave R	Ȑ
+dead_doublegrave r	ȑ
+dead_invertedbreve R	Ȓ
+dead_invertedbreve r	ȓ
+dead_doublegrave U	Ȕ
+dead_doublegrave u	ȕ
+dead_invertedbreve U	Ȗ
+dead_invertedbreve u	ȗ
+dead_belowcomma S	Ș
+Multi_key semicolon S	Ș
+Multi_key S semicolon	Ș
+dead_belowcomma s	ș
+Multi_key semicolon s	ș
+Multi_key s semicolon	ș
+dead_belowcomma T	Ț
+Multi_key semicolon T	Ț
+Multi_key T semicolon	Ț
+dead_belowcomma t	ț
+Multi_key semicolon t	ț
+Multi_key t semicolon	ț
+dead_caron H	Ȟ
+Multi_key c H	Ȟ
+Multi_key v H	Ȟ
+dead_caron h	ȟ
+Multi_key c h	ȟ
+Multi_key v h	ȟ
+dead_abovedot A	Ȧ
+Multi_key period A	Ȧ
+dead_abovedot a	ȧ
+Multi_key period a	ȧ
+dead_cedilla E	Ȩ
+Multi_key cedilla E	Ȩ
+dead_cedilla e	ȩ
+Multi_key cedilla e	ȩ
+dead_macron Odiaeresis	Ȫ
+Multi_key macron Odiaeresis	Ȫ
+Multi_key underscore Odiaeresis	Ȫ
+dead_macron dead_diaeresis O	Ȫ
+dead_macron Multi_key quotedbl O	Ȫ
+Multi_key macron dead_diaeresis O	Ȫ
+Multi_key macron quotedbl O	Ȫ
+Multi_key underscore dead_diaeresis O	Ȫ
+Multi_key underscore quotedbl O	Ȫ
+dead_macron odiaeresis	ȫ
+Multi_key macron odiaeresis	ȫ
+Multi_key underscore odiaeresis	ȫ
+dead_macron dead_diaeresis o	ȫ
+dead_macron Multi_key quotedbl o	ȫ
+Multi_key macron dead_diaeresis o	ȫ
+Multi_key macron quotedbl o	ȫ
+Multi_key underscore dead_diaeresis o	ȫ
+Multi_key underscore quotedbl o	ȫ
+dead_macron Otilde	Ȭ
+Multi_key macron Otilde	Ȭ
+Multi_key underscore Otilde	Ȭ
+dead_macron dead_tilde O	Ȭ
+dead_macron Multi_key asciitilde O	Ȭ
+Multi_key macron dead_tilde O	Ȭ
+Multi_key macron asciitilde O	Ȭ
+Multi_key underscore dead_tilde O	Ȭ
+Multi_key underscore asciitilde O	Ȭ
+dead_macron otilde	ȭ
+Multi_key macron otilde	ȭ
+Multi_key underscore otilde	ȭ
+dead_macron dead_tilde o	ȭ
+dead_macron Multi_key asciitilde o	ȭ
+Multi_key macron dead_tilde o	ȭ
+Multi_key macron asciitilde o	ȭ
+Multi_key underscore dead_tilde o	ȭ
+Multi_key underscore asciitilde o	ȭ
+dead_abovedot O	Ȯ
+Multi_key period O	Ȯ
+dead_abovedot o	ȯ
+Multi_key period o	ȯ
+dead_macron dead_abovedot O	Ȱ
+dead_macron Multi_key period O	Ȱ
+Multi_key macron dead_abovedot O	Ȱ
+Multi_key macron period O	Ȱ
+Multi_key underscore dead_abovedot O	Ȱ
+Multi_key underscore period O	Ȱ
+dead_macron dead_abovedot o	ȱ
+dead_macron Multi_key period o	ȱ
+Multi_key macron dead_abovedot o	ȱ
+Multi_key macron period o	ȱ
+Multi_key underscore dead_abovedot o	ȱ
+Multi_key underscore period o	ȱ
+dead_macron Y	Ȳ
+Multi_key macron Y	Ȳ
+Multi_key underscore Y	Ȳ
+dead_macron y	ȳ
+Multi_key macron y	ȳ
+Multi_key underscore y	ȳ
+dead_stroke B	Ƀ
+Multi_key slash B	Ƀ
+Multi_key KP_Divide B	Ƀ
+Multi_key minus period E	Ė̄
+Multi_key underscore period E	Ė̄
+Multi_key minus period e	ė̄
+Multi_key underscore period e	ė̄
+Multi_key e e	ə
+dead_stroke i	ɨ
+Multi_key slash i	ɨ
+Multi_key KP_Divide i	ɨ
+Multi_key z h	ʒ
+Multi_key slash U0294	ʡ
+Multi_key KP_Divide U0294	ʡ
+dead_circumflex Multi_key underscore h	ʰ
+Multi_key asciicircum underscore h	ʰ
+dead_circumflex Multi_key underscore U0266	ʱ
+Multi_key asciicircum underscore U0266	ʱ
+dead_circumflex Multi_key underscore j	ʲ
+Multi_key asciicircum underscore j	ʲ
+dead_circumflex Multi_key underscore r	ʳ
+Multi_key asciicircum underscore r	ʳ
+dead_circumflex Multi_key underscore U0279	ʴ
+Multi_key asciicircum underscore U0279	ʴ
+dead_circumflex Multi_key underscore U027B	ʵ
+Multi_key asciicircum underscore U027B	ʵ
+dead_circumflex Multi_key underscore U0281	ʶ
+Multi_key asciicircum underscore U0281	ʶ
+dead_circumflex Multi_key underscore w	ʷ
+Multi_key asciicircum underscore w	ʷ
+dead_circumflex Multi_key underscore y	ʸ
+Multi_key asciicircum underscore y	ʸ
+dead_circumflex Multi_key underscore U0263	ˠ
+Multi_key asciicircum underscore U0263	ˠ
+dead_circumflex Multi_key underscore l	ˡ
+Multi_key asciicircum underscore l	ˡ
+dead_circumflex Multi_key underscore s	ˢ
+Multi_key asciicircum underscore s	ˢ
+dead_circumflex Multi_key underscore x	ˣ
+Multi_key asciicircum underscore x	ˣ
+dead_circumflex Multi_key underscore U0295	ˤ
+Multi_key asciicircum underscore U0295	ˤ
+dead_diaeresis acute	̈́
+dead_diaeresis apostrophe	̈́
+Multi_key quotedbl dead_acute	̈́
+Multi_key quotedbl acute	̈́
+Multi_key quotedbl apostrophe	̈́
+dead_acute dead_diaeresis space	΅
+dead_diaeresis dead_acute space	΅
+Multi_key diaeresis dead_acute	΅
+Multi_key diaeresis acute	΅
+Multi_key diaeresis apostrophe	΅
+Multi_key apostrophe quotedbl space	΅
+dead_acute Greek_ALPHA	Ά
+Multi_key acute Greek_ALPHA	Ά
+Multi_key apostrophe Greek_ALPHA	Ά
+Multi_key Greek_ALPHA apostrophe	Ά
+dead_acute Greek_EPSILON	Έ
+Multi_key acute Greek_EPSILON	Έ
+Multi_key apostrophe Greek_EPSILON	Έ
+Multi_key Greek_EPSILON apostrophe	Έ
+dead_acute Greek_ETA	Ή
+Multi_key acute Greek_ETA	Ή
+Multi_key apostrophe Greek_ETA	Ή
+Multi_key Greek_ETA apostrophe	Ή
+dead_acute Greek_IOTA	Ί
+Multi_key acute Greek_IOTA	Ί
+Multi_key apostrophe Greek_IOTA	Ί
+Multi_key Greek_IOTA apostrophe	Ί
+dead_acute Greek_OMICRON	Ό
+Multi_key acute Greek_OMICRON	Ό
+Multi_key apostrophe Greek_OMICRON	Ό
+Multi_key Greek_OMICRON apostrophe	Ό
+dead_acute Greek_UPSILON	Ύ
+Multi_key acute Greek_UPSILON	Ύ
+Multi_key apostrophe Greek_UPSILON	Ύ
+Multi_key Greek_UPSILON apostrophe	Ύ
+dead_acute Greek_OMEGA	Ώ
+Multi_key acute Greek_OMEGA	Ώ
+Multi_key apostrophe Greek_OMEGA	Ώ
+Multi_key Greek_OMEGA apostrophe	Ώ
+dead_acute dead_diaeresis Greek_iota	ΐ
+dead_diaeresis dead_acute Greek_iota	ΐ
+dead_acute Multi_key quotedbl Greek_iota	ΐ
+Multi_key acute dead_diaeresis Greek_iota	ΐ
+Multi_key acute quotedbl Greek_iota	ΐ
+Multi_key apostrophe dead_diaeresis Greek_iota	ΐ
+Multi_key apostrophe quotedbl Greek_iota	ΐ
+dead_diaeresis Greek_IOTA	Ϊ
+Multi_key quotedbl Greek_IOTA	Ϊ
+Multi_key Greek_IOTA quotedbl	Ϊ
+dead_diaeresis Greek_UPSILON	Ϋ
+Multi_key quotedbl Greek_UPSILON	Ϋ
+Multi_key Greek_UPSILON quotedbl	Ϋ
+dead_acute Greek_alpha	ά
+Multi_key acute Greek_alpha	ά
+Multi_key apostrophe Greek_alpha	ά
+Multi_key Greek_alpha apostrophe	ά
+dead_acute Greek_epsilon	έ
+Multi_key acute Greek_epsilon	έ
+Multi_key apostrophe Greek_epsilon	έ
+Multi_key Greek_epsilon apostrophe	έ
+dead_acute Greek_eta	ή
+Multi_key acute Greek_eta	ή
+Multi_key apostrophe Greek_eta	ή
+Multi_key Greek_eta apostrophe	ή
+dead_acute Greek_iota	ί
+Multi_key acute Greek_iota	ί
+Multi_key apostrophe Greek_iota	ί
+dead_acute dead_diaeresis Greek_upsilon	ΰ
+dead_acute Multi_key quotedbl Greek_upsilon	ΰ
+Multi_key acute dead_diaeresis Greek_upsilon	ΰ
+Multi_key acute quotedbl Greek_upsilon	ΰ
+Multi_key apostrophe dead_diaeresis Greek_upsilon	ΰ
+Multi_key apostrophe quotedbl Greek_upsilon	ΰ
+dead_diaeresis dead_acute Greek_upsilon	ΰ
+dead_diaeresis Greek_iota	ϊ
+Multi_key quotedbl Greek_iota	ϊ
+Multi_key Greek_iota quotedbl	ϊ
+dead_diaeresis Greek_upsilon	ϋ
+Multi_key quotedbl Greek_upsilon	ϋ
+Multi_key Greek_upsilon quotedbl	ϋ
+dead_acute Greek_omicron	ό
+Multi_key acute Greek_omicron	ό
+Multi_key apostrophe Greek_omicron	ό
+Multi_key Greek_omicron apostrophe	ό
+dead_acute Greek_upsilon	ύ
+Multi_key acute Greek_upsilon	ύ
+Multi_key apostrophe Greek_upsilon	ύ
+Multi_key Greek_upsilon apostrophe	ύ
+dead_acute Greek_omega	ώ
+Multi_key acute Greek_omega	ώ
+Multi_key apostrophe Greek_omega	ώ
+Multi_key Greek_omega apostrophe	ώ
+Multi_key quotedbl U03D2	ϔ
+dead_grave Cyrillic_IE	Ѐ
+Multi_key grave Cyrillic_IE	Ѐ
+dead_diaeresis Cyrillic_IE	Ё
+Multi_key quotedbl Cyrillic_IE	Ё
+dead_acute Cyrillic_GHE	Ѓ
+Multi_key acute Cyrillic_GHE	Ѓ
+Multi_key apostrophe Cyrillic_GHE	Ѓ
+dead_diaeresis Ukrainian_I	Ї
+Multi_key quotedbl Ukrainian_I	Ї
+dead_acute Cyrillic_KA	Ќ
+Multi_key acute Cyrillic_KA	Ќ
+Multi_key apostrophe Cyrillic_KA	Ќ
+dead_grave Cyrillic_I	Ѝ
+Multi_key grave Cyrillic_I	Ѝ
+dead_breve Cyrillic_U	Ў
+Multi_key U Cyrillic_U	Ў
+Multi_key b Cyrillic_U	Ў
+dead_breve Cyrillic_I	Й
+Multi_key U Cyrillic_I	Й
+Multi_key b Cyrillic_I	Й
+dead_breve Cyrillic_i	й
+Multi_key U Cyrillic_i	й
+Multi_key b Cyrillic_i	й
+dead_grave Cyrillic_ie	ѐ
+Multi_key grave Cyrillic_ie	ѐ
+dead_diaeresis Cyrillic_ie	ё
+Multi_key quotedbl Cyrillic_ie	ё
+dead_acute Cyrillic_ghe	ѓ
+Multi_key acute Cyrillic_ghe	ѓ
+Multi_key apostrophe Cyrillic_ghe	ѓ
+dead_diaeresis Ukrainian_i	ї
+Multi_key quotedbl Ukrainian_i	ї
+dead_acute Cyrillic_ka	ќ
+Multi_key acute Cyrillic_ka	ќ
+Multi_key apostrophe Cyrillic_ka	ќ
+dead_grave Cyrillic_i	ѝ
+Multi_key grave Cyrillic_i	ѝ
+dead_breve Cyrillic_u	ў
+Multi_key U Cyrillic_u	ў
+Multi_key b Cyrillic_u	ў
+dead_doublegrave U0474	Ѷ
+dead_doublegrave U0475	ѷ
+Multi_key slash Cyrillic_GHE	Ғ
+Multi_key KP_Divide Cyrillic_GHE	Ғ
+Multi_key slash Cyrillic_ghe	ғ
+Multi_key KP_Divide Cyrillic_ghe	ғ
+Multi_key slash Cyrillic_KA	Ҟ
+Multi_key KP_Divide Cyrillic_KA	Ҟ
+Multi_key slash Cyrillic_ka	ҟ
+Multi_key KP_Divide Cyrillic_ka	ҟ
+Multi_key slash U04AE	Ұ
+Multi_key KP_Divide U04AE	Ұ
+Multi_key slash U04AF	ұ
+Multi_key KP_Divide U04AF	ұ
+dead_breve Cyrillic_ZHE	Ӂ
+Multi_key U Cyrillic_ZHE	Ӂ
+Multi_key b Cyrillic_ZHE	Ӂ
+dead_breve Cyrillic_zhe	ӂ
+Multi_key U Cyrillic_zhe	ӂ
+Multi_key b Cyrillic_zhe	ӂ
+dead_breve Cyrillic_A	Ӑ
+Multi_key U Cyrillic_A	Ӑ
+Multi_key b Cyrillic_A	Ӑ
+dead_breve Cyrillic_a	ӑ
+Multi_key U Cyrillic_a	ӑ
+Multi_key b Cyrillic_a	ӑ
+dead_diaeresis Cyrillic_A	Ӓ
+Multi_key quotedbl Cyrillic_A	Ӓ
+dead_diaeresis Cyrillic_a	ӓ
+Multi_key quotedbl Cyrillic_a	ӓ
+dead_breve Cyrillic_IE	Ӗ
+Multi_key U Cyrillic_IE	Ӗ
+Multi_key b Cyrillic_IE	Ӗ
+dead_breve Cyrillic_ie	ӗ
+Multi_key U Cyrillic_ie	ӗ
+Multi_key b Cyrillic_ie	ӗ
+dead_diaeresis U04D8	Ӛ
+Multi_key quotedbl U04D8	Ӛ
+dead_diaeresis U04D9	ӛ
+Multi_key quotedbl U04D9	ӛ
+dead_diaeresis Cyrillic_ZHE	Ӝ
+Multi_key quotedbl Cyrillic_ZHE	Ӝ
+dead_diaeresis Cyrillic_zhe	ӝ
+Multi_key quotedbl Cyrillic_zhe	ӝ
+dead_diaeresis Cyrillic_ZE	Ӟ
+Multi_key quotedbl Cyrillic_ZE	Ӟ
+dead_diaeresis Cyrillic_ze	ӟ
+Multi_key quotedbl Cyrillic_ze	ӟ
+dead_macron Cyrillic_I	Ӣ
+Multi_key macron Cyrillic_I	Ӣ
+Multi_key underscore Cyrillic_I	Ӣ
+dead_macron Cyrillic_i	ӣ
+Multi_key macron Cyrillic_i	ӣ
+Multi_key underscore Cyrillic_i	ӣ
+dead_diaeresis Cyrillic_I	Ӥ
+Multi_key quotedbl Cyrillic_I	Ӥ
+dead_diaeresis Cyrillic_i	ӥ
+Multi_key quotedbl Cyrillic_i	ӥ
+dead_diaeresis Cyrillic_O	Ӧ
+Multi_key quotedbl Cyrillic_O	Ӧ
+dead_diaeresis Cyrillic_o	ӧ
+Multi_key quotedbl Cyrillic_o	ӧ
+dead_diaeresis U04E8	Ӫ
+Multi_key quotedbl U04E8	Ӫ
+dead_diaeresis U04E9	ӫ
+Multi_key quotedbl U04E9	ӫ
+dead_diaeresis Cyrillic_E	Ӭ
+Multi_key quotedbl Cyrillic_E	Ӭ
+dead_diaeresis Cyrillic_e	ӭ
+Multi_key quotedbl Cyrillic_e	ӭ
+dead_macron Cyrillic_U	Ӯ
+Multi_key macron Cyrillic_U	Ӯ
+Multi_key underscore Cyrillic_U	Ӯ
+dead_macron Cyrillic_u	ӯ
+Multi_key macron Cyrillic_u	ӯ
+Multi_key underscore Cyrillic_u	ӯ
+dead_diaeresis Cyrillic_U	Ӱ
+Multi_key quotedbl Cyrillic_U	Ӱ
+dead_diaeresis Cyrillic_u	ӱ
+Multi_key quotedbl Cyrillic_u	ӱ
+dead_doubleacute Cyrillic_U	Ӳ
+Multi_key equal Cyrillic_U	Ӳ
+dead_doubleacute Cyrillic_u	ӳ
+Multi_key equal Cyrillic_u	ӳ
+dead_diaeresis Cyrillic_CHE	Ӵ
+Multi_key quotedbl Cyrillic_CHE	Ӵ
+dead_diaeresis Cyrillic_che	ӵ
+Multi_key quotedbl Cyrillic_che	ӵ
+dead_diaeresis Cyrillic_YERU	Ӹ
+Multi_key quotedbl Cyrillic_YERU	Ӹ
+dead_diaeresis Cyrillic_yeru	ӹ
+Multi_key quotedbl Cyrillic_yeru	ӹ
+dead_hamza space	ء
+dead_hamza dead_hamza	ء
+dead_hamza Arabic_alef	أ
+dead_hamza Arabic_waw	ؤ
+dead_hamza Arabic_yeh	ئ
+Multi_key U0653 Arabic_alef	آ
+Multi_key U0654 Arabic_alef	أ
+Multi_key U0654 Arabic_waw	ؤ
+Multi_key U0655 Arabic_alef	إ
+Multi_key U0654 Arabic_yeh	ئ
+Multi_key U0654 U06D5	ۀ
+Multi_key U0654 U06C1	ۂ
+Multi_key U0654 U06D2	ۓ
+Multi_key U093C U0928	ऩ
+Multi_key U093C U0930	ऱ
+Multi_key U093C U0933	ऴ
+Multi_key U093C U0915	क़
+Multi_key U093C U0916	ख़
+Multi_key U093C U0917	ग़
+Multi_key U093C U091C	ज़
+Multi_key U093C U0921	ड़
+Multi_key U093C U0922	ढ़
+Multi_key U093C U092B	फ़
+Multi_key U093C U092F	य़
+Multi_key U09C7 U09BE	ো
+Multi_key U09C7 U09D7	ৌ
+Multi_key U09BC U09A1	ড়
+Multi_key U09BC U09A2	ঢ়
+Multi_key U09BC U09AF	য়
+Multi_key U0A3C U0A32	ਲ਼
+Multi_key U0A3C U0A38	ਸ਼
+Multi_key U0A3C U0A16	ਖ਼
+Multi_key U0A3C U0A17	ਗ਼
+Multi_key U0A3C U0A1C	ਜ਼
+Multi_key U0A3C U0A2B	ਫ਼
+Multi_key U0B47 U0B56	ୈ
+Multi_key U0B47 U0B3E	ୋ
+Multi_key U0B47 U0B57	ୌ
+Multi_key U0B3C U0B21	ଡ଼
+Multi_key U0B3C U0B22	ଢ଼
+Multi_key U0BD7 U0B92	ஔ
+Multi_key U0BC6 U0BBE	ொ
+Multi_key U0BC7 U0BBE	ோ
+Multi_key U0BC6 U0BD7	ௌ
+Multi_key U0C46 U0C56	ై
+Multi_key U0CBF U0CD5	ೀ
+Multi_key U0CC6 U0CD5	ೇ
+Multi_key U0CC6 U0CD6	ೈ
+Multi_key U0CC6 U0CC2	ೊ
+Multi_key U0CCA U0CD5	ೋ
+Multi_key U0D46 U0D3E	ൊ
+Multi_key U0D47 U0D3E	ോ
+Multi_key U0D46 U0D57	ൌ
+Multi_key U0DD9 U0DCA	ේ
+Multi_key U0DD9 U0DCF	ො
+Multi_key U0DDC U0DCA	ෝ
+Multi_key U0DD9 U0DDF	ෞ
+Multi_key U0FB7 U0F42	གྷ
+Multi_key U0FB7 U0F4C	ཌྷ
+Multi_key U0FB7 U0F51	དྷ
+Multi_key U0FB7 U0F56	བྷ
+Multi_key U0FB7 U0F5B	ཛྷ
+Multi_key U0FB5 U0F40	ཀྵ
+Multi_key U0F71 U0F72	ཱི
+Multi_key U0F71 U0F74	ཱུ
+Multi_key U0FB2 U0F80	ྲྀ
+Multi_key U0FB3 U0F80	ླྀ
+Multi_key U0F71 U0F80	ཱྀ
+Multi_key U0F92 U0FB7	ྒྷ
+Multi_key U0F9C U0FB7	ྜྷ
+Multi_key U0FA1 U0FB7	ྡྷ
+Multi_key U0FA6 U0FB7	ྦྷ
+Multi_key U0FAB U0FB7	ྫྷ
+Multi_key U0F90 U0FB5	ྐྵ
+Multi_key U102E U1025	ဦ
+Multi_key U1100 U1100	ᄁ
+Multi_key U1103 U1103	ᄄ
+Multi_key U1107 U1107	ᄈ
+Multi_key U1109 U1109	ᄊ
+Multi_key U110C U110C	ᄍ
+Multi_key U1102 U1100	ᄓ
+Multi_key U1102 U1102	ᄔ
+Multi_key U1102 U1103	ᄕ
+Multi_key U1102 U1107	ᄖ
+Multi_key U1103 U1100	ᄗ
+Multi_key U1105 U1102	ᄘ
+Multi_key U1105 U1105	ᄙ
+Multi_key U1105 U1112	ᄚ
+Multi_key U1105 U110B	ᄛ
+Multi_key U1106 U1107	ᄜ
+Multi_key U1106 U110B	ᄝ
+Multi_key U1107 U1100	ᄞ
+Multi_key U1107 U1102	ᄟ
+Multi_key U1107 U1103	ᄠ
+Multi_key U1107 U1109	ᄡ
+Multi_key U1107 U110C	ᄧ
+Multi_key U1107 U110E	ᄨ
+Multi_key U1107 U1110	ᄩ
+Multi_key U1107 U1111	ᄪ
+Multi_key U1107 U110B	ᄫ
+Multi_key U1109 U1100	ᄭ
+Multi_key U1109 U1102	ᄮ
+Multi_key U1109 U1103	ᄯ
+Multi_key U1109 U1105	ᄰ
+Multi_key U1109 U1106	ᄱ
+Multi_key U1109 U1107	ᄲ
+Multi_key U1109 U110B	ᄵ
+Multi_key U1109 U110C	ᄶ
+Multi_key U1109 U110E	ᄷ
+Multi_key U1109 U110F	ᄸ
+Multi_key U1109 U1110	ᄹ
+Multi_key U1109 U1111	ᄺ
+Multi_key U1109 U1112	ᄻ
+Multi_key U113C U113C	ᄽ
+Multi_key U113E U113E	ᄿ
+Multi_key U110B U1100	ᅁ
+Multi_key U110B U1103	ᅂ
+Multi_key U110B U1106	ᅃ
+Multi_key U110B U1107	ᅄ
+Multi_key U110B U1109	ᅅ
+Multi_key U110B U1140	ᅆ
+Multi_key U110B U110B	ᅇ
+Multi_key U110B U110C	ᅈ
+Multi_key U110B U110E	ᅉ
+Multi_key U110B U1110	ᅊ
+Multi_key U110B U1111	ᅋ
+Multi_key U110C U110B	ᅍ
+Multi_key U114E U114E	ᅏ
+Multi_key U1150 U1150	ᅑ
+Multi_key U110E U110F	ᅒ
+Multi_key U110E U1112	ᅓ
+Multi_key U1111 U1107	ᅖ
+Multi_key U1111 U110B	ᅗ
+Multi_key U1112 U1112	ᅘ
+Multi_key U1161 U1175	ᅢ
+Multi_key U1163 U1175	ᅤ
+Multi_key U1165 U1175	ᅦ
+Multi_key U1167 U1175	ᅨ
+Multi_key U1169 U1161	ᅪ
+Multi_key U1169 U1175	ᅬ
+Multi_key U116E U1165	ᅯ
+Multi_key U116E U1175	ᅱ
+Multi_key U1173 U1175	ᅴ
+Multi_key U1161 U1169	ᅶ
+Multi_key U1161 U116E	ᅷ
+Multi_key U1163 U1169	ᅸ
+Multi_key U1163 U116D	ᅹ
+Multi_key U1165 U1169	ᅺ
+Multi_key U1165 U116E	ᅻ
+Multi_key U1165 U1173	ᅼ
+Multi_key U1167 U1169	ᅽ
+Multi_key U1167 U116E	ᅾ
+Multi_key U1169 U1165	ᅿ
+Multi_key U1169 U1166	ᆀ
+Multi_key U1169 U1168	ᆁ
+Multi_key U1169 U1169	ᆂ
+Multi_key U1169 U116E	ᆃ
+Multi_key U116D U1163	ᆄ
+Multi_key U116D U1164	ᆅ
+Multi_key U116D U1167	ᆆ
+Multi_key U116D U1169	ᆇ
+Multi_key U116D U1175	ᆈ
+Multi_key U116E U1161	ᆉ
+Multi_key U116E U1162	ᆊ
+Multi_key U116E U1168	ᆌ
+Multi_key U116E U116E	ᆍ
+Multi_key U1172 U1161	ᆎ
+Multi_key U1172 U1165	ᆏ
+Multi_key U1172 U1166	ᆐ
+Multi_key U1172 U1167	ᆑ
+Multi_key U1172 U1168	ᆒ
+Multi_key U1172 U116E	ᆓ
+Multi_key U1172 U1175	ᆔ
+Multi_key U1173 U116E	ᆕ
+Multi_key U1173 U1173	ᆖ
+Multi_key U1174 U116E	ᆗ
+Multi_key U1175 U1161	ᆘ
+Multi_key U1175 U1163	ᆙ
+Multi_key U1175 U1169	ᆚ
+Multi_key U1175 U116E	ᆛ
+Multi_key U1175 U1173	ᆜ
+Multi_key U1175 U119E	ᆝ
+Multi_key U119E U1165	ᆟ
+Multi_key U119E U116E	ᆠ
+Multi_key U119E U1175	ᆡ
+Multi_key U119E U119E	ᆢ
+Multi_key U11A8 U11A8	ᆩ
+Multi_key U11A8 U11BA	ᆪ
+Multi_key U11AB U11BD	ᆬ
+Multi_key U11AB U11C2	ᆭ
+Multi_key U11AF U11A8	ᆰ
+Multi_key U11AF U11B7	ᆱ
+Multi_key U11AF U11B8	ᆲ
+Multi_key U11AF U11BA	ᆳ
+Multi_key U11AF U11C0	ᆴ
+Multi_key U11AF U11C1	ᆵ
+Multi_key U11AF U11C2	ᆶ
+Multi_key U11B8 U11BA	ᆹ
+Multi_key U11BA U11BA	ᆻ
+Multi_key U11A8 U11AF	ᇃ
+Multi_key U11AB U11A8	ᇅ
+Multi_key U11AB U11AE	ᇆ
+Multi_key U11AB U11BA	ᇇ
+Multi_key U11AB U11EB	ᇈ
+Multi_key U11AB U11C0	ᇉ
+Multi_key U11AE U11A8	ᇊ
+Multi_key U11AE U11AF	ᇋ
+Multi_key U11AF U11AB	ᇍ
+Multi_key U11AF U11AE	ᇎ
+Multi_key U11AF U11AF	ᇐ
+Multi_key U11AF U11EB	ᇗ
+Multi_key U11AF U11BF	ᇘ
+Multi_key U11AF U11F9	ᇙ
+Multi_key U11B7 U11A8	ᇚ
+Multi_key U11B7 U11AF	ᇛ
+Multi_key U11B7 U11B8	ᇜ
+Multi_key U11B7 U11BA	ᇝ
+Multi_key U11B7 U11EB	ᇟ
+Multi_key U11B7 U11BE	ᇠ
+Multi_key U11B7 U11C2	ᇡ
+Multi_key U11B7 U11BC	ᇢ
+Multi_key U11B8 U11AF	ᇣ
+Multi_key U11B8 U11C1	ᇤ
+Multi_key U11B8 U11C2	ᇥ
+Multi_key U11B8 U11BC	ᇦ
+Multi_key U11BA U11A8	ᇧ
+Multi_key U11BA U11AE	ᇨ
+Multi_key U11BA U11AF	ᇩ
+Multi_key U11BA U11B8	ᇪ
+Multi_key U11BC U11A8	ᇬ
+Multi_key U11BC U11BC	ᇮ
+Multi_key U11BC U11BF	ᇯ
+Multi_key U11F0 U11BA	ᇱ
+Multi_key U11F0 U11EB	ᇲ
+Multi_key U11C1 U11B8	ᇳ
+Multi_key U11C1 U11BC	ᇴ
+Multi_key U11C2 U11AB	ᇵ
+Multi_key U11C2 U11AF	ᇶ
+Multi_key U11C2 U11B7	ᇷ
+Multi_key U11C2 U11B8	ᇸ
+Multi_key U1121 U1100	ᄢ
+Multi_key U1121 U1103	ᄣ
+Multi_key U1121 U1107	ᄤ
+Multi_key U1121 U1109	ᄥ
+Multi_key U1121 U110C	ᄦ
+Multi_key U1108 U110B	ᄬ
+Multi_key U1132 U1100	ᄳ
+Multi_key U110A U1109	ᄴ
+Multi_key U116A U1175	ᅫ
+Multi_key U116F U1175	ᅰ
+Multi_key U116F U1173	ᆋ
+Multi_key U11AA U11A8	ᇄ
+Multi_key U11B0 U11BA	ᇌ
+Multi_key U11CE U11C2	ᇏ
+Multi_key U11B1 U11A8	ᇑ
+Multi_key U11B1 U11BA	ᇒ
+Multi_key U11B2 U11BA	ᇓ
+Multi_key U11B2 U11C2	ᇔ
+Multi_key U11B2 U11BC	ᇕ
+Multi_key U11B3 U11BA	ᇖ
+Multi_key U11DD U11BA	ᇞ
+Multi_key U11EC U11A8	ᇭ
+Multi_key U1107 U112D	ᄢ
+Multi_key U1107 U112F	ᄣ
+Multi_key U1107 U1132	ᄤ
+Multi_key U1107 U110A	ᄥ
+Multi_key U1107 U1136	ᄦ
+Multi_key U1107 U112B	ᄬ
+Multi_key U1109 U111E	ᄳ
+Multi_key U1109 U110A	ᄴ
+Multi_key U1169 U1162	ᅫ
+Multi_key U116E U1166	ᅰ
+Multi_key U116E U117C	ᆋ
+Multi_key U11A8 U11E7	ᇄ
+Multi_key U11AF U11AA	ᇌ
+Multi_key U11AF U11DA	ᇑ
+Multi_key U11AF U11DD	ᇒ
+Multi_key U11AF U11B9	ᇓ
+Multi_key U11AF U11E5	ᇔ
+Multi_key U11AF U11E6	ᇕ
+Multi_key U11AF U11BB	ᇖ
+Multi_key U11B7 U11BB	ᇞ
+Multi_key U11BC U11A9	ᇭ
+dead_belowring A	Ḁ
+dead_belowring a	ḁ
+dead_abovedot B	Ḃ
+Multi_key period B	Ḃ
+Multi_key B period	Ḃ
+dead_abovedot b	ḃ
+Multi_key period b	ḃ
+Multi_key b period	ḃ
+dead_belowdot B	Ḅ
+Multi_key exclam B	Ḅ
+dead_belowdot b	ḅ
+Multi_key exclam b	ḅ
+dead_belowmacron B	Ḇ
+dead_belowmacron b	ḇ
+dead_acute Ccedilla	Ḉ
+Multi_key acute Ccedilla	Ḉ
+Multi_key apostrophe Ccedilla	Ḉ
+dead_acute dead_cedilla C	Ḉ
+dead_acute Multi_key comma C	Ḉ
+dead_acute Multi_key cedilla C	Ḉ
+Multi_key acute dead_cedilla C	Ḉ
+Multi_key acute comma C	Ḉ
+Multi_key acute cedilla C	Ḉ
+Multi_key apostrophe dead_cedilla C	Ḉ
+Multi_key apostrophe cedilla C	Ḉ
+dead_acute ccedilla	ḉ
+Multi_key acute ccedilla	ḉ
+Multi_key apostrophe ccedilla	ḉ
+dead_acute dead_cedilla c	ḉ
+dead_acute Multi_key comma c	ḉ
+dead_acute Multi_key cedilla c	ḉ
+Multi_key acute dead_cedilla c	ḉ
+Multi_key acute comma c	ḉ
+Multi_key acute cedilla c	ḉ
+Multi_key apostrophe dead_cedilla c	ḉ
+Multi_key apostrophe cedilla c	ḉ
+dead_abovedot D	Ḋ
+Multi_key period D	Ḋ
+Multi_key D period	Ḋ
+dead_abovedot d	ḋ
+Multi_key period d	ḋ
+Multi_key d period	ḋ
+dead_belowdot D	Ḍ
+Multi_key exclam D	Ḍ
+dead_belowdot d	ḍ
+Multi_key exclam d	ḍ
+dead_belowmacron D	Ḏ
+dead_belowmacron d	ḏ
+dead_cedilla D	Ḑ
+Multi_key comma D	Ḑ
+Multi_key D comma	Ḑ
+Multi_key cedilla D	Ḑ
+dead_cedilla d	ḑ
+Multi_key comma d	ḑ
+Multi_key d comma	ḑ
+Multi_key cedilla d	ḑ
+dead_belowcircumflex D	Ḓ
+dead_belowcircumflex d	ḓ
+dead_grave Emacron	Ḕ
+Multi_key grave Emacron	Ḕ
+dead_grave dead_macron E	Ḕ
+dead_grave Multi_key macron E	Ḕ
+dead_grave Multi_key underscore E	Ḕ
+Multi_key grave dead_macron E	Ḕ
+Multi_key grave macron E	Ḕ
+Multi_key grave underscore E	Ḕ
+dead_grave emacron	ḕ
+Multi_key grave emacron	ḕ
+dead_grave dead_macron e	ḕ
+dead_grave Multi_key macron e	ḕ
+dead_grave Multi_key underscore e	ḕ
+Multi_key grave dead_macron e	ḕ
+Multi_key grave macron e	ḕ
+Multi_key grave underscore e	ḕ
+dead_acute Emacron	Ḗ
+Multi_key acute Emacron	Ḗ
+Multi_key apostrophe Emacron	Ḗ
+dead_acute dead_macron E	Ḗ
+dead_acute Multi_key macron E	Ḗ
+dead_acute Multi_key underscore E	Ḗ
+Multi_key acute dead_macron E	Ḗ
+Multi_key acute macron E	Ḗ
+Multi_key acute underscore E	Ḗ
+Multi_key apostrophe dead_macron E	Ḗ
+Multi_key apostrophe macron E	Ḗ
+Multi_key apostrophe underscore E	Ḗ
+dead_acute emacron	ḗ
+Multi_key acute emacron	ḗ
+Multi_key apostrophe emacron	ḗ
+dead_acute dead_macron e	ḗ
+dead_acute Multi_key macron e	ḗ
+dead_acute Multi_key underscore e	ḗ
+Multi_key acute dead_macron e	ḗ
+Multi_key acute macron e	ḗ
+Multi_key acute underscore e	ḗ
+Multi_key apostrophe dead_macron e	ḗ
+Multi_key apostrophe macron e	ḗ
+Multi_key apostrophe underscore e	ḗ
+dead_belowcircumflex E	Ḙ
+dead_belowcircumflex e	ḙ
+dead_belowtilde E	Ḛ
+dead_belowtilde e	ḛ
+dead_breve dead_cedilla E	Ḝ
+dead_breve Multi_key comma E	Ḝ
+dead_breve Multi_key cedilla E	Ḝ
+Multi_key U dead_cedilla E	Ḝ
+Multi_key U space comma E	Ḝ
+Multi_key U cedilla E	Ḝ
+Multi_key b dead_cedilla E	Ḝ
+Multi_key b comma E	Ḝ
+Multi_key b cedilla E	Ḝ
+dead_breve dead_cedilla e	ḝ
+dead_breve Multi_key comma e	ḝ
+dead_breve Multi_key cedilla e	ḝ
+Multi_key U dead_cedilla e	ḝ
+Multi_key U space comma e	ḝ
+Multi_key U cedilla e	ḝ
+Multi_key b dead_cedilla e	ḝ
+Multi_key b comma e	ḝ
+Multi_key b cedilla e	ḝ
+dead_abovedot F	Ḟ
+Multi_key period F	Ḟ
+Multi_key F period	Ḟ
+dead_abovedot f	ḟ
+Multi_key period f	ḟ
+Multi_key f period	ḟ
+dead_macron G	Ḡ
+Multi_key macron G	Ḡ
+Multi_key underscore G	Ḡ
+dead_macron g	ḡ
+Multi_key macron g	ḡ
+Multi_key underscore g	ḡ
+dead_abovedot H	Ḣ
+Multi_key period H	Ḣ
+dead_abovedot h	ḣ
+Multi_key period h	ḣ
+dead_belowdot H	Ḥ
+Multi_key exclam H	Ḥ
+dead_belowdot h	ḥ
+Multi_key exclam h	ḥ
+dead_diaeresis H	Ḧ
+Multi_key quotedbl H	Ḧ
+dead_diaeresis h	ḧ
+Multi_key quotedbl h	ḧ
+dead_cedilla H	Ḩ
+Multi_key comma H	Ḩ
+Multi_key H comma	Ḩ
+Multi_key cedilla H	Ḩ
+dead_cedilla h	ḩ
+Multi_key comma h	ḩ
+Multi_key h comma	ḩ
+Multi_key cedilla h	ḩ
+dead_belowbreve H	Ḫ
+dead_belowbreve h	ḫ
+dead_belowtilde I	Ḭ
+dead_belowtilde i	ḭ
+dead_acute Idiaeresis	Ḯ
+Multi_key acute Idiaeresis	Ḯ
+Multi_key apostrophe Idiaeresis	Ḯ
+dead_acute dead_diaeresis I	Ḯ
+dead_acute Multi_key quotedbl I	Ḯ
+Multi_key acute dead_diaeresis I	Ḯ
+Multi_key acute quotedbl I	Ḯ
+Multi_key apostrophe dead_diaeresis I	Ḯ
+Multi_key apostrophe quotedbl I	Ḯ
+dead_acute idiaeresis	ḯ
+Multi_key acute idiaeresis	ḯ
+Multi_key apostrophe idiaeresis	ḯ
+dead_acute dead_diaeresis i	ḯ
+dead_acute Multi_key quotedbl i	ḯ
+Multi_key acute dead_diaeresis i	ḯ
+Multi_key acute quotedbl i	ḯ
+Multi_key apostrophe dead_diaeresis i	ḯ
+Multi_key apostrophe quotedbl i	ḯ
+dead_acute K	Ḱ
+Multi_key acute K	Ḱ
+Multi_key apostrophe K	Ḱ
+dead_acute k	ḱ
+Multi_key acute k	ḱ
+Multi_key apostrophe k	ḱ
+dead_belowdot K	Ḳ
+Multi_key exclam K	Ḳ
+dead_belowdot k	ḳ
+Multi_key exclam k	ḳ
+dead_belowmacron K	Ḵ
+dead_belowmacron k	ḵ
+dead_belowdot L	Ḷ
+Multi_key exclam L	Ḷ
+dead_belowdot l	ḷ
+Multi_key exclam l	ḷ
+dead_macron U1E36	Ḹ
+Multi_key macron U1E36	Ḹ
+Multi_key underscore U1E36	Ḹ
+dead_macron dead_belowdot L	Ḹ
+dead_macron Multi_key exclam L	Ḹ
+Multi_key macron dead_belowdot L	Ḹ
+Multi_key macron exclam L	Ḹ
+Multi_key underscore dead_belowdot L	Ḹ
+Multi_key underscore exclam L	Ḹ
+dead_macron U1E37	ḹ
+Multi_key macron U1E37	ḹ
+Multi_key underscore U1E37	ḹ
+dead_macron dead_belowdot l	ḹ
+dead_macron Multi_key exclam l	ḹ
+Multi_key macron dead_belowdot l	ḹ
+Multi_key macron exclam l	ḹ
+Multi_key underscore dead_belowdot l	ḹ
+Multi_key underscore exclam l	ḹ
+dead_belowmacron L	Ḻ
+dead_belowmacron l	ḻ
+dead_belowcircumflex L	Ḽ
+dead_belowcircumflex l	ḽ
+dead_acute M	Ḿ
+Multi_key acute M	Ḿ
+Multi_key apostrophe M	Ḿ
+dead_acute m	ḿ
+Multi_key acute m	ḿ
+Multi_key apostrophe m	ḿ
+dead_abovedot M	Ṁ
+Multi_key period M	Ṁ
+Multi_key M period	Ṁ
+dead_abovedot m	ṁ
+Multi_key period m	ṁ
+Multi_key m period	ṁ
+dead_belowdot M	Ṃ
+Multi_key exclam M	Ṃ
+dead_belowdot m	ṃ
+Multi_key exclam m	ṃ
+dead_abovedot N	Ṅ
+Multi_key period N	Ṅ
+dead_abovedot n	ṅ
+Multi_key period n	ṅ
+dead_belowdot N	Ṇ
+Multi_key exclam N	Ṇ
+dead_belowdot n	ṇ
+Multi_key exclam n	ṇ
+dead_belowmacron N	Ṉ
+dead_belowmacron n	ṉ
+dead_belowcircumflex N	Ṋ
+dead_belowcircumflex n	ṋ
+dead_acute Otilde	Ṍ
+Multi_key acute Otilde	Ṍ
+Multi_key apostrophe Otilde	Ṍ
+dead_acute dead_tilde O	Ṍ
+dead_acute Multi_key asciitilde O	Ṍ
+Multi_key acute dead_tilde O	Ṍ
+Multi_key acute asciitilde O	Ṍ
+Multi_key apostrophe dead_tilde O	Ṍ
+Multi_key apostrophe asciitilde O	Ṍ
+dead_acute otilde	ṍ
+Multi_key acute otilde	ṍ
+Multi_key apostrophe otilde	ṍ
+dead_acute dead_tilde o	ṍ
+dead_acute Multi_key asciitilde o	ṍ
+Multi_key acute dead_tilde o	ṍ
+Multi_key acute asciitilde o	ṍ
+Multi_key apostrophe dead_tilde o	ṍ
+Multi_key apostrophe asciitilde o	ṍ
+dead_diaeresis Otilde	Ṏ
+Multi_key quotedbl Otilde	Ṏ
+dead_diaeresis dead_tilde O	Ṏ
+dead_diaeresis Multi_key asciitilde O	Ṏ
+Multi_key quotedbl dead_tilde O	Ṏ
+Multi_key quotedbl asciitilde O	Ṏ
+dead_diaeresis otilde	ṏ
+Multi_key quotedbl otilde	ṏ
+dead_diaeresis dead_tilde o	ṏ
+dead_diaeresis Multi_key asciitilde o	ṏ
+Multi_key quotedbl dead_tilde o	ṏ
+Multi_key quotedbl asciitilde o	ṏ
+dead_grave Omacron	Ṑ
+Multi_key grave Omacron	Ṑ
+dead_grave dead_macron O	Ṑ
+dead_grave Multi_key macron O	Ṑ
+dead_grave Multi_key underscore O	Ṑ
+Multi_key grave dead_macron O	Ṑ
+Multi_key grave macron O	Ṑ
+Multi_key grave underscore O	Ṑ
+dead_grave omacron	ṑ
+Multi_key grave omacron	ṑ
+dead_grave dead_macron o	ṑ
+dead_grave Multi_key macron o	ṑ
+dead_grave Multi_key underscore o	ṑ
+Multi_key grave dead_macron o	ṑ
+Multi_key grave macron o	ṑ
+Multi_key grave underscore o	ṑ
+dead_acute Omacron	Ṓ
+Multi_key acute Omacron	Ṓ
+Multi_key apostrophe Omacron	Ṓ
+dead_acute dead_macron O	Ṓ
+dead_acute Multi_key macron O	Ṓ
+dead_acute Multi_key underscore O	Ṓ
+Multi_key acute dead_macron O	Ṓ
+Multi_key acute macron O	Ṓ
+Multi_key acute underscore O	Ṓ
+Multi_key apostrophe dead_macron O	Ṓ
+Multi_key apostrophe macron O	Ṓ
+Multi_key apostrophe underscore O	Ṓ
+dead_acute omacron	ṓ
+Multi_key acute omacron	ṓ
+Multi_key apostrophe omacron	ṓ
+dead_acute dead_macron o	ṓ
+dead_acute Multi_key macron o	ṓ
+dead_acute Multi_key underscore o	ṓ
+Multi_key acute dead_macron o	ṓ
+Multi_key acute macron o	ṓ
+Multi_key acute underscore o	ṓ
+Multi_key apostrophe dead_macron o	ṓ
+Multi_key apostrophe macron o	ṓ
+Multi_key apostrophe underscore o	ṓ
+dead_acute P	Ṕ
+Multi_key acute P	Ṕ
+Multi_key apostrophe P	Ṕ
+dead_acute p	ṕ
+Multi_key acute p	ṕ
+Multi_key apostrophe p	ṕ
+dead_abovedot P	Ṗ
+Multi_key period P	Ṗ
+Multi_key P period	Ṗ
+dead_abovedot p	ṗ
+Multi_key period p	ṗ
+Multi_key p period	ṗ
+dead_abovedot R	Ṙ
+Multi_key period R	Ṙ
+dead_abovedot r	ṙ
+Multi_key period r	ṙ
+dead_belowdot R	Ṛ
+Multi_key exclam R	Ṛ
+dead_belowdot r	ṛ
+Multi_key exclam r	ṛ
+dead_macron U1E5A	Ṝ
+Multi_key macron U1E5A	Ṝ
+Multi_key underscore U1E5A	Ṝ
+dead_macron dead_belowdot R	Ṝ
+dead_macron Multi_key exclam R	Ṝ
+Multi_key macron dead_belowdot R	Ṝ
+Multi_key macron exclam R	Ṝ
+Multi_key underscore dead_belowdot R	Ṝ
+Multi_key underscore exclam R	Ṝ
+dead_macron U1E5B	ṝ
+Multi_key macron U1E5B	ṝ
+Multi_key underscore U1E5B	ṝ
+dead_macron dead_belowdot r	ṝ
+dead_macron Multi_key exclam r	ṝ
+Multi_key macron dead_belowdot r	ṝ
+Multi_key macron exclam r	ṝ
+Multi_key underscore dead_belowdot r	ṝ
+Multi_key underscore exclam r	ṝ
+dead_belowmacron R	Ṟ
+dead_belowmacron r	ṟ
+dead_abovedot S	Ṡ
+Multi_key period S	Ṡ
+Multi_key S period	Ṡ
+dead_abovedot s	ṡ
+Multi_key period s	ṡ
+Multi_key s period	ṡ
+dead_belowdot S	Ṣ
+Multi_key exclam S	Ṣ
+dead_belowdot s	ṣ
+Multi_key exclam s	ṣ
+dead_abovedot Sacute	Ṥ
+Multi_key period Sacute	Ṥ
+dead_abovedot dead_acute S	Ṥ
+dead_abovedot Multi_key acute S	Ṥ
+dead_abovedot Multi_key apostrophe S	Ṥ
+Multi_key period dead_acute S	Ṥ
+Multi_key period acute S	Ṥ
+Multi_key period apostrophe S	Ṥ
+dead_abovedot sacute	ṥ
+Multi_key period sacute	ṥ
+dead_abovedot dead_acute s	ṥ
+dead_abovedot Multi_key acute s	ṥ
+dead_abovedot Multi_key apostrophe s	ṥ
+Multi_key period dead_acute s	ṥ
+Multi_key period acute s	ṥ
+Multi_key period apostrophe s	ṥ
+dead_abovedot Scaron	Ṧ
+Multi_key period Scaron	Ṧ
+dead_abovedot dead_caron S	Ṧ
+dead_abovedot Multi_key c S	Ṧ
+Multi_key period dead_caron S	Ṧ
+dead_abovedot scaron	ṧ
+Multi_key period scaron	ṧ
+dead_abovedot dead_caron s	ṧ
+dead_abovedot Multi_key c s	ṧ
+Multi_key period dead_caron s	ṧ
+dead_abovedot U1E62	Ṩ
+Multi_key period U1E62	Ṩ
+dead_abovedot dead_belowdot S	Ṩ
+dead_abovedot Multi_key exclam S	Ṩ
+Multi_key period dead_belowdot S	Ṩ
+Multi_key period exclam S	Ṩ
+dead_abovedot U1E63	ṩ
+Multi_key period U1E63	ṩ
+dead_abovedot dead_belowdot s	ṩ
+dead_abovedot Multi_key exclam s	ṩ
+Multi_key period dead_belowdot s	ṩ
+Multi_key period exclam s	ṩ
+dead_abovedot T	Ṫ
+Multi_key period T	Ṫ
+Multi_key T period	Ṫ
+dead_abovedot t	ṫ
+Multi_key period t	ṫ
+Multi_key t period	ṫ
+dead_belowdot T	Ṭ
+Multi_key exclam T	Ṭ
+dead_belowdot t	ṭ
+Multi_key exclam t	ṭ
+dead_belowmacron T	Ṯ
+dead_belowmacron t	ṯ
+dead_belowcircumflex T	Ṱ
+dead_belowcircumflex t	ṱ
+dead_belowdiaeresis U	Ṳ
+dead_belowdiaeresis u	ṳ
+dead_belowtilde U	Ṵ
+dead_belowtilde u	ṵ
+dead_belowcircumflex U	Ṷ
+dead_belowcircumflex u	ṷ
+dead_acute Utilde	Ṹ
+Multi_key acute Utilde	Ṹ
+Multi_key apostrophe Utilde	Ṹ
+dead_acute dead_tilde U	Ṹ
+dead_acute Multi_key asciitilde U	Ṹ
+Multi_key acute dead_tilde U	Ṹ
+Multi_key acute asciitilde U	Ṹ
+Multi_key apostrophe dead_tilde U	Ṹ
+Multi_key apostrophe asciitilde U	Ṹ
+dead_acute utilde	ṹ
+Multi_key acute utilde	ṹ
+Multi_key apostrophe utilde	ṹ
+dead_acute dead_tilde u	ṹ
+dead_acute Multi_key asciitilde u	ṹ
+Multi_key acute dead_tilde u	ṹ
+Multi_key acute asciitilde u	ṹ
+Multi_key apostrophe dead_tilde u	ṹ
+Multi_key apostrophe asciitilde u	ṹ
+dead_diaeresis Umacron	Ṻ
+Multi_key quotedbl Umacron	Ṻ
+dead_diaeresis dead_macron U	Ṻ
+dead_diaeresis Multi_key macron U	Ṻ
+dead_diaeresis Multi_key underscore U	Ṻ
+Multi_key quotedbl dead_macron U	Ṻ
+Multi_key quotedbl macron U	Ṻ
+Multi_key quotedbl underscore U	Ṻ
+dead_diaeresis umacron	ṻ
+Multi_key quotedbl umacron	ṻ
+dead_diaeresis dead_macron u	ṻ
+dead_diaeresis Multi_key macron u	ṻ
+dead_diaeresis Multi_key underscore u	ṻ
+Multi_key quotedbl dead_macron u	ṻ
+Multi_key quotedbl macron u	ṻ
+Multi_key quotedbl underscore u	ṻ
+dead_tilde V	Ṽ
+Multi_key asciitilde V	Ṽ
+dead_tilde v	ṽ
+Multi_key asciitilde v	ṽ
+dead_belowdot V	Ṿ
+Multi_key exclam V	Ṿ
+dead_belowdot v	ṿ
+Multi_key exclam v	ṿ
+dead_grave W	Ẁ
+Multi_key grave W	Ẁ
+dead_grave w	ẁ
+Multi_key grave w	ẁ
+dead_acute W	Ẃ
+Multi_key acute W	Ẃ
+Multi_key apostrophe W	Ẃ
+dead_acute w	ẃ
+Multi_key acute w	ẃ
+Multi_key apostrophe w	ẃ
+dead_diaeresis W	Ẅ
+Multi_key quotedbl W	Ẅ
+dead_diaeresis w	ẅ
+Multi_key quotedbl w	ẅ
+dead_abovedot W	Ẇ
+Multi_key period W	Ẇ
+dead_abovedot w	ẇ
+Multi_key period w	ẇ
+dead_belowdot W	Ẉ
+Multi_key exclam W	Ẉ
+dead_belowdot w	ẉ
+Multi_key exclam w	ẉ
+dead_abovedot X	Ẋ
+Multi_key period X	Ẋ
+dead_abovedot x	ẋ
+Multi_key period x	ẋ
+dead_diaeresis X	Ẍ
+Multi_key quotedbl X	Ẍ
+dead_diaeresis x	ẍ
+Multi_key quotedbl x	ẍ
+dead_abovedot Y	Ẏ
+Multi_key period Y	Ẏ
+dead_abovedot y	ẏ
+Multi_key period y	ẏ
+dead_circumflex Z	Ẑ
+Multi_key asciicircum Z	Ẑ
+dead_circumflex z	ẑ
+Multi_key asciicircum z	ẑ
+dead_belowdot Z	Ẓ
+Multi_key exclam Z	Ẓ
+dead_belowdot z	ẓ
+Multi_key exclam z	ẓ
+dead_belowmacron Z	Ẕ
+dead_belowmacron z	ẕ
+dead_belowmacron h	ẖ
+dead_diaeresis t	ẗ
+Multi_key quotedbl t	ẗ
+dead_abovering w	ẘ
+Multi_key o w	ẘ
+dead_abovering y	ẙ
+Multi_key o y	ẙ
+dead_abovedot U017F	ẛ
+Multi_key period U017F	ẛ
+dead_abovedot Multi_key f s	ẛ
+Multi_key dead_abovedot f s	ẛ
+dead_belowdot A	Ạ
+Multi_key exclam A	Ạ
+dead_belowdot a	ạ
+Multi_key exclam a	ạ
+dead_hook A	Ả
+Multi_key question A	Ả
+dead_hook a	ả
+Multi_key question a	ả
+dead_acute Acircumflex	Ấ
+Multi_key acute Acircumflex	Ấ
+Multi_key apostrophe Acircumflex	Ấ
+dead_acute dead_circumflex A	Ấ
+dead_acute Multi_key asciicircum A	Ấ
+Multi_key acute dead_circumflex A	Ấ
+Multi_key acute asciicircum A	Ấ
+Multi_key apostrophe dead_circumflex A	Ấ
+Multi_key apostrophe asciicircum A	Ấ
+dead_acute acircumflex	ấ
+Multi_key acute acircumflex	ấ
+Multi_key apostrophe acircumflex	ấ
+dead_acute dead_circumflex a	ấ
+dead_acute Multi_key asciicircum a	ấ
+Multi_key acute dead_circumflex a	ấ
+Multi_key acute asciicircum a	ấ
+Multi_key apostrophe dead_circumflex a	ấ
+Multi_key apostrophe asciicircum a	ấ
+dead_grave Acircumflex	Ầ
+Multi_key grave Acircumflex	Ầ
+dead_grave dead_circumflex A	Ầ
+dead_grave Multi_key asciicircum A	Ầ
+Multi_key grave dead_circumflex A	Ầ
+Multi_key grave asciicircum A	Ầ
+dead_grave acircumflex	ầ
+Multi_key grave acircumflex	ầ
+dead_grave dead_circumflex a	ầ
+dead_grave Multi_key asciicircum a	ầ
+Multi_key grave dead_circumflex a	ầ
+Multi_key grave asciicircum a	ầ
+dead_hook Acircumflex	Ẩ
+Multi_key question Acircumflex	Ẩ
+dead_hook dead_circumflex A	Ẩ
+dead_hook Multi_key asciicircum A	Ẩ
+Multi_key question dead_circumflex A	Ẩ
+Multi_key question asciicircum A	Ẩ
+dead_hook acircumflex	ẩ
+Multi_key question acircumflex	ẩ
+dead_hook dead_circumflex a	ẩ
+dead_hook Multi_key asciicircum a	ẩ
+Multi_key question dead_circumflex a	ẩ
+Multi_key question asciicircum a	ẩ
+dead_tilde Acircumflex	Ẫ
+Multi_key asciitilde Acircumflex	Ẫ
+dead_tilde dead_circumflex A	Ẫ
+dead_tilde Multi_key asciicircum A	Ẫ
+Multi_key asciitilde dead_circumflex A	Ẫ
+Multi_key asciitilde asciicircum A	Ẫ
+dead_tilde acircumflex	ẫ
+Multi_key asciitilde acircumflex	ẫ
+dead_tilde dead_circumflex a	ẫ
+dead_tilde Multi_key asciicircum a	ẫ
+Multi_key asciitilde dead_circumflex a	ẫ
+Multi_key asciitilde asciicircum a	ẫ
+dead_circumflex dead_belowdot A	Ậ
+dead_circumflex Multi_key exclam A	Ậ
+Multi_key asciicircum dead_belowdot A	Ậ
+Multi_key asciicircum exclam A	Ậ
+dead_belowdot Acircumflex	Ậ
+dead_circumflex dead_belowdot a	ậ
+dead_circumflex Multi_key exclam a	ậ
+Multi_key asciicircum dead_belowdot a	ậ
+Multi_key asciicircum exclam a	ậ
+dead_belowdot acircumflex	ậ
+dead_acute Abreve	Ắ
+Multi_key acute Abreve	Ắ
+Multi_key apostrophe Abreve	Ắ
+dead_acute dead_breve A	Ắ
+dead_acute Multi_key U A	Ắ
+dead_acute Multi_key b A	Ắ
+Multi_key acute dead_breve A	Ắ
+Multi_key acute b A	Ắ
+Multi_key apostrophe dead_breve A	Ắ
+Multi_key apostrophe b A	Ắ
+dead_acute abreve	ắ
+Multi_key acute abreve	ắ
+Multi_key apostrophe abreve	ắ
+dead_acute dead_breve a	ắ
+dead_acute Multi_key U a	ắ
+dead_acute Multi_key b a	ắ
+Multi_key acute dead_breve a	ắ
+Multi_key acute b a	ắ
+Multi_key apostrophe dead_breve a	ắ
+Multi_key apostrophe b a	ắ
+dead_grave Abreve	Ằ
+Multi_key grave Abreve	Ằ
+dead_grave dead_breve A	Ằ
+dead_grave Multi_key U A	Ằ
+dead_grave Multi_key b A	Ằ
+Multi_key grave dead_breve A	Ằ
+Multi_key grave b A	Ằ
+dead_grave abreve	ằ
+Multi_key grave abreve	ằ
+dead_grave dead_breve a	ằ
+dead_grave Multi_key U a	ằ
+dead_grave Multi_key b a	ằ
+Multi_key grave dead_breve a	ằ
+Multi_key grave b a	ằ
+dead_hook Abreve	Ẳ
+Multi_key question Abreve	Ẳ
+dead_hook dead_breve A	Ẳ
+dead_hook Multi_key U A	Ẳ
+dead_hook Multi_key b A	Ẳ
+Multi_key question dead_breve A	Ẳ
+Multi_key question b A	Ẳ
+dead_hook abreve	ẳ
+Multi_key question abreve	ẳ
+dead_hook dead_breve a	ẳ
+dead_hook Multi_key U a	ẳ
+dead_hook Multi_key b a	ẳ
+Multi_key question dead_breve a	ẳ
+Multi_key question b a	ẳ
+dead_tilde Abreve	Ẵ
+Multi_key asciitilde Abreve	Ẵ
+dead_tilde dead_breve A	Ẵ
+dead_tilde Multi_key U A	Ẵ
+dead_tilde Multi_key b A	Ẵ
+Multi_key asciitilde dead_breve A	Ẵ
+Multi_key asciitilde b A	Ẵ
+dead_tilde abreve	ẵ
+Multi_key asciitilde abreve	ẵ
+dead_tilde dead_breve a	ẵ
+dead_tilde Multi_key U a	ẵ
+dead_tilde Multi_key b a	ẵ
+Multi_key asciitilde dead_breve a	ẵ
+Multi_key asciitilde b a	ẵ
+dead_breve dead_belowdot A	Ặ
+dead_breve Multi_key exclam A	Ặ
+Multi_key U dead_belowdot A	Ặ
+Multi_key U exclam A	Ặ
+Multi_key b dead_belowdot A	Ặ
+Multi_key b exclam A	Ặ
+dead_belowdot Abreve	Ặ
+dead_breve dead_belowdot a	ặ
+dead_breve Multi_key exclam a	ặ
+Multi_key U dead_belowdot a	ặ
+Multi_key U exclam a	ặ
+Multi_key b dead_belowdot a	ặ
+Multi_key b exclam a	ặ
+dead_belowdot abreve	ặ
+dead_belowdot E	Ẹ
+Multi_key exclam E	Ẹ
+dead_belowdot e	ẹ
+Multi_key exclam e	ẹ
+dead_hook E	Ẻ
+Multi_key question E	Ẻ
+dead_hook e	ẻ
+Multi_key question e	ẻ
+dead_tilde E	Ẽ
+Multi_key asciitilde E	Ẽ
+dead_tilde e	ẽ
+Multi_key asciitilde e	ẽ
+dead_acute Ecircumflex	Ế
+Multi_key acute Ecircumflex	Ế
+Multi_key apostrophe Ecircumflex	Ế
+dead_acute dead_circumflex E	Ế
+dead_acute Multi_key asciicircum E	Ế
+Multi_key acute dead_circumflex E	Ế
+Multi_key acute asciicircum E	Ế
+Multi_key apostrophe dead_circumflex E	Ế
+Multi_key apostrophe asciicircum E	Ế
+dead_acute ecircumflex	ế
+Multi_key acute ecircumflex	ế
+Multi_key apostrophe ecircumflex	ế
+dead_acute dead_circumflex e	ế
+dead_acute Multi_key asciicircum e	ế
+Multi_key acute dead_circumflex e	ế
+Multi_key acute asciicircum e	ế
+Multi_key apostrophe dead_circumflex e	ế
+Multi_key apostrophe asciicircum e	ế
+dead_grave Ecircumflex	Ề
+Multi_key grave Ecircumflex	Ề
+dead_grave dead_circumflex E	Ề
+dead_grave Multi_key asciicircum E	Ề
+Multi_key grave dead_circumflex E	Ề
+Multi_key grave asciicircum E	Ề
+dead_grave ecircumflex	ề
+Multi_key grave ecircumflex	ề
+dead_grave dead_circumflex e	ề
+dead_grave Multi_key asciicircum e	ề
+Multi_key grave dead_circumflex e	ề
+Multi_key grave asciicircum e	ề
+dead_hook Ecircumflex	Ể
+Multi_key question Ecircumflex	Ể
+dead_hook dead_circumflex E	Ể
+dead_hook Multi_key asciicircum E	Ể
+Multi_key question dead_circumflex E	Ể
+Multi_key question asciicircum E	Ể
+dead_hook ecircumflex	ể
+Multi_key question ecircumflex	ể
+dead_hook dead_circumflex e	ể
+dead_hook Multi_key asciicircum e	ể
+Multi_key question dead_circumflex e	ể
+Multi_key question asciicircum e	ể
+dead_tilde Ecircumflex	Ễ
+Multi_key asciitilde Ecircumflex	Ễ
+dead_tilde dead_circumflex E	Ễ
+dead_tilde Multi_key asciicircum E	Ễ
+Multi_key asciitilde dead_circumflex E	Ễ
+Multi_key asciitilde asciicircum E	Ễ
+dead_tilde ecircumflex	ễ
+Multi_key asciitilde ecircumflex	ễ
+dead_tilde dead_circumflex e	ễ
+dead_tilde Multi_key asciicircum e	ễ
+Multi_key asciitilde dead_circumflex e	ễ
+Multi_key asciitilde asciicircum e	ễ
+dead_circumflex U1EB8	Ệ
+Multi_key asciicircum U1EB8	Ệ
+dead_circumflex dead_belowdot E	Ệ
+dead_circumflex Multi_key exclam E	Ệ
+Multi_key asciicircum dead_belowdot E	Ệ
+Multi_key asciicircum exclam E	Ệ
+dead_belowdot Ecircumflex	Ệ
+dead_circumflex U1EB9	ệ
+Multi_key asciicircum U1EB9	ệ
+dead_circumflex dead_belowdot e	ệ
+dead_circumflex Multi_key exclam e	ệ
+Multi_key asciicircum dead_belowdot e	ệ
+Multi_key asciicircum exclam e	ệ
+dead_belowdot ecircumflex	ệ
+dead_hook I	Ỉ
+Multi_key question I	Ỉ
+dead_hook i	ỉ
+Multi_key question i	ỉ
+dead_belowdot I	Ị
+Multi_key exclam I	Ị
+dead_belowdot i	ị
+Multi_key exclam i	ị
+dead_belowdot O	Ọ
+Multi_key exclam O	Ọ
+dead_belowdot o	ọ
+Multi_key exclam o	ọ
+dead_hook O	Ỏ
+Multi_key question O	Ỏ
+dead_hook o	ỏ
+Multi_key question o	ỏ
+dead_acute Ocircumflex	Ố
+Multi_key acute Ocircumflex	Ố
+Multi_key apostrophe Ocircumflex	Ố
+dead_acute dead_circumflex O	Ố
+dead_acute Multi_key asciicircum O	Ố
+Multi_key acute dead_circumflex O	Ố
+Multi_key acute asciicircum O	Ố
+Multi_key apostrophe dead_circumflex O	Ố
+Multi_key apostrophe asciicircum O	Ố
+dead_acute ocircumflex	ố
+Multi_key acute ocircumflex	ố
+Multi_key apostrophe ocircumflex	ố
+dead_acute dead_circumflex o	ố
+dead_acute Multi_key asciicircum o	ố
+Multi_key acute dead_circumflex o	ố
+Multi_key acute asciicircum o	ố
+Multi_key apostrophe dead_circumflex o	ố
+Multi_key apostrophe asciicircum o	ố
+dead_grave Ocircumflex	Ồ
+Multi_key grave Ocircumflex	Ồ
+dead_grave dead_circumflex O	Ồ
+dead_grave Multi_key asciicircum O	Ồ
+Multi_key grave dead_circumflex O	Ồ
+Multi_key grave asciicircum O	Ồ
+dead_grave ocircumflex	ồ
+Multi_key grave ocircumflex	ồ
+dead_grave dead_circumflex o	ồ
+dead_grave Multi_key asciicircum o	ồ
+Multi_key grave dead_circumflex o	ồ
+Multi_key grave asciicircum o	ồ
+dead_hook Ocircumflex	Ổ
+Multi_key question Ocircumflex	Ổ
+dead_hook dead_circumflex O	Ổ
+dead_hook Multi_key asciicircum O	Ổ
+Multi_key question dead_circumflex O	Ổ
+Multi_key question asciicircum O	Ổ
+dead_hook ocircumflex	ổ
+Multi_key question ocircumflex	ổ
+dead_hook dead_circumflex o	ổ
+dead_hook Multi_key asciicircum o	ổ
+Multi_key question dead_circumflex o	ổ
+Multi_key question asciicircum o	ổ
+dead_tilde Ocircumflex	Ỗ
+Multi_key asciitilde Ocircumflex	Ỗ
+dead_tilde dead_circumflex O	Ỗ
+dead_tilde Multi_key asciicircum O	Ỗ
+Multi_key asciitilde dead_circumflex O	Ỗ
+Multi_key asciitilde asciicircum O	Ỗ
+dead_tilde ocircumflex	ỗ
+Multi_key asciitilde ocircumflex	ỗ
+dead_tilde dead_circumflex o	ỗ
+dead_tilde Multi_key asciicircum o	ỗ
+Multi_key asciitilde dead_circumflex o	ỗ
+Multi_key asciitilde asciicircum o	ỗ
+dead_circumflex U1ECC	Ộ
+Multi_key asciicircum U1ECC	Ộ
+dead_circumflex dead_belowdot O	Ộ
+dead_circumflex Multi_key exclam O	Ộ
+Multi_key asciicircum dead_belowdot O	Ộ
+Multi_key asciicircum exclam O	Ộ
+dead_belowdot Ocircumflex	Ộ
+dead_circumflex U1ECD	ộ
+Multi_key asciicircum U1ECD	ộ
+dead_circumflex dead_belowdot o	ộ
+dead_circumflex Multi_key exclam o	ộ
+Multi_key asciicircum dead_belowdot o	ộ
+Multi_key asciicircum exclam o	ộ
+dead_belowdot ocircumflex	ộ
+dead_acute Ohorn	Ớ
+Multi_key acute Ohorn	Ớ
+Multi_key apostrophe Ohorn	Ớ
+dead_acute dead_horn O	Ớ
+dead_acute Multi_key plus O	Ớ
+Multi_key acute dead_horn O	Ớ
+Multi_key acute plus O	Ớ
+Multi_key apostrophe dead_horn O	Ớ
+Multi_key apostrophe plus O	Ớ
+dead_acute ohorn	ớ
+Multi_key acute ohorn	ớ
+Multi_key apostrophe ohorn	ớ
+dead_acute dead_horn o	ớ
+dead_acute Multi_key plus o	ớ
+Multi_key acute dead_horn o	ớ
+Multi_key acute plus o	ớ
+Multi_key apostrophe dead_horn o	ớ
+Multi_key apostrophe plus o	ớ
+dead_grave Ohorn	Ờ
+Multi_key grave Ohorn	Ờ
+dead_grave dead_horn O	Ờ
+dead_grave Multi_key plus O	Ờ
+Multi_key grave dead_horn O	Ờ
+Multi_key grave plus O	Ờ
+dead_grave ohorn	ờ
+Multi_key grave ohorn	ờ
+dead_grave dead_horn o	ờ
+dead_grave Multi_key plus o	ờ
+Multi_key grave dead_horn o	ờ
+Multi_key grave plus o	ờ
+dead_hook Ohorn	Ở
+Multi_key question Ohorn	Ở
+dead_hook dead_horn O	Ở
+dead_hook Multi_key plus O	Ở
+Multi_key question dead_horn O	Ở
+Multi_key question plus O	Ở
+dead_hook ohorn	ở
+Multi_key question ohorn	ở
+dead_hook dead_horn o	ở
+dead_hook Multi_key plus o	ở
+Multi_key question dead_horn o	ở
+Multi_key question plus o	ở
+dead_tilde Ohorn	Ỡ
+Multi_key asciitilde Ohorn	Ỡ
+dead_tilde dead_horn O	Ỡ
+dead_tilde Multi_key plus O	Ỡ
+Multi_key asciitilde dead_horn O	Ỡ
+Multi_key asciitilde plus O	Ỡ
+dead_tilde ohorn	ỡ
+Multi_key asciitilde ohorn	ỡ
+dead_tilde dead_horn o	ỡ
+dead_tilde Multi_key plus o	ỡ
+Multi_key asciitilde dead_horn o	ỡ
+Multi_key asciitilde plus o	ỡ
+dead_belowdot Ohorn	Ợ
+Multi_key exclam Ohorn	Ợ
+dead_belowdot dead_horn O	Ợ
+dead_belowdot Multi_key plus O	Ợ
+Multi_key exclam dead_horn O	Ợ
+Multi_key exclam plus O	Ợ
+dead_belowdot ohorn	ợ
+Multi_key exclam ohorn	ợ
+dead_belowdot dead_horn o	ợ
+dead_belowdot Multi_key plus o	ợ
+Multi_key exclam dead_horn o	ợ
+Multi_key exclam plus o	ợ
+dead_belowdot U	Ụ
+Multi_key exclam U	Ụ
+dead_belowdot u	ụ
+Multi_key exclam u	ụ
+dead_hook U	Ủ
+Multi_key question U	Ủ
+dead_hook u	ủ
+Multi_key question u	ủ
+dead_acute Uhorn	Ứ
+Multi_key acute Uhorn	Ứ
+Multi_key apostrophe Uhorn	Ứ
+dead_acute dead_horn U	Ứ
+dead_acute Multi_key plus U	Ứ
+Multi_key acute dead_horn U	Ứ
+Multi_key acute plus U	Ứ
+Multi_key apostrophe dead_horn U	Ứ
+Multi_key apostrophe plus U	Ứ
+dead_acute uhorn	ứ
+Multi_key acute uhorn	ứ
+Multi_key apostrophe uhorn	ứ
+dead_acute dead_horn u	ứ
+dead_acute Multi_key plus u	ứ
+Multi_key acute dead_horn u	ứ
+Multi_key acute plus u	ứ
+Multi_key apostrophe dead_horn u	ứ
+Multi_key apostrophe plus u	ứ
+dead_grave Uhorn	Ừ
+Multi_key grave Uhorn	Ừ
+dead_grave dead_horn U	Ừ
+dead_grave Multi_key plus U	Ừ
+Multi_key grave dead_horn U	Ừ
+Multi_key grave plus U	Ừ
+dead_grave uhorn	ừ
+Multi_key grave uhorn	ừ
+dead_grave dead_horn u	ừ
+dead_grave Multi_key plus u	ừ
+Multi_key grave dead_horn u	ừ
+Multi_key grave plus u	ừ
+dead_hook Uhorn	Ử
+Multi_key question Uhorn	Ử
+dead_hook dead_horn U	Ử
+dead_hook Multi_key plus U	Ử
+Multi_key question dead_horn U	Ử
+Multi_key question plus U	Ử
+dead_hook uhorn	ử
+Multi_key question uhorn	ử
+dead_hook dead_horn u	ử
+dead_hook Multi_key plus u	ử
+Multi_key question dead_horn u	ử
+Multi_key question plus u	ử
+dead_tilde Uhorn	Ữ
+Multi_key asciitilde Uhorn	Ữ
+dead_tilde dead_horn U	Ữ
+dead_tilde Multi_key plus U	Ữ
+Multi_key asciitilde dead_horn U	Ữ
+Multi_key asciitilde plus U	Ữ
+dead_tilde uhorn	ữ
+Multi_key asciitilde uhorn	ữ
+dead_tilde dead_horn u	ữ
+dead_tilde Multi_key plus u	ữ
+Multi_key asciitilde dead_horn u	ữ
+Multi_key asciitilde plus u	ữ
+dead_belowdot Uhorn	Ự
+Multi_key exclam Uhorn	Ự
+dead_belowdot dead_horn U	Ự
+dead_belowdot Multi_key plus U	Ự
+Multi_key exclam dead_horn U	Ự
+Multi_key exclam plus U	Ự
+dead_belowdot uhorn	ự
+Multi_key exclam uhorn	ự
+dead_belowdot dead_horn u	ự
+dead_belowdot Multi_key plus u	ự
+Multi_key exclam dead_horn u	ự
+Multi_key exclam plus u	ự
+dead_grave Y	Ỳ
+Multi_key grave Y	Ỳ
+dead_grave y	ỳ
+Multi_key grave y	ỳ
+dead_belowdot Y	Ỵ
+Multi_key exclam Y	Ỵ
+dead_belowdot y	ỵ
+Multi_key exclam y	ỵ
+dead_hook Y	Ỷ
+Multi_key question Y	Ỷ
+dead_hook y	ỷ
+Multi_key question y	ỷ
+dead_tilde Y	Ỹ
+Multi_key asciitilde Y	Ỹ
+dead_tilde y	ỹ
+Multi_key asciitilde y	ỹ
+dead_psili Greek_alpha	ἀ
+Multi_key parenright Greek_alpha	ἀ
+dead_dasia Greek_alpha	ἁ
+Multi_key parenleft Greek_alpha	ἁ
+dead_grave dead_psili Greek_alpha	ἂ
+dead_grave Multi_key parenright Greek_alpha	ἂ
+Multi_key grave dead_psili Greek_alpha	ἂ
+Multi_key grave parenright Greek_alpha	ἂ
+dead_grave dead_dasia Greek_alpha	ἃ
+dead_grave Multi_key parenleft Greek_alpha	ἃ
+Multi_key grave dead_dasia Greek_alpha	ἃ
+Multi_key grave parenleft Greek_alpha	ἃ
+dead_acute dead_psili Greek_alpha	ἄ
+dead_acute Multi_key parenright Greek_alpha	ἄ
+Multi_key acute dead_psili Greek_alpha	ἄ
+Multi_key acute parenright Greek_alpha	ἄ
+Multi_key apostrophe dead_psili Greek_alpha	ἄ
+Multi_key apostrophe parenright Greek_alpha	ἄ
+dead_acute dead_dasia Greek_alpha	ἅ
+dead_acute Multi_key parenleft Greek_alpha	ἅ
+Multi_key acute dead_dasia Greek_alpha	ἅ
+Multi_key acute parenleft Greek_alpha	ἅ
+Multi_key apostrophe dead_dasia Greek_alpha	ἅ
+Multi_key apostrophe parenleft Greek_alpha	ἅ
+dead_tilde dead_psili Greek_alpha	ἆ
+dead_tilde Multi_key parenright Greek_alpha	ἆ
+Multi_key asciitilde dead_psili Greek_alpha	ἆ
+Multi_key asciitilde parenright Greek_alpha	ἆ
+dead_tilde dead_dasia Greek_alpha	ἇ
+dead_tilde Multi_key parenleft Greek_alpha	ἇ
+Multi_key asciitilde dead_dasia Greek_alpha	ἇ
+Multi_key asciitilde parenleft Greek_alpha	ἇ
+dead_psili Greek_ALPHA	Ἀ
+Multi_key parenright Greek_ALPHA	Ἀ
+dead_dasia Greek_ALPHA	Ἁ
+Multi_key parenleft Greek_ALPHA	Ἁ
+dead_grave dead_psili Greek_ALPHA	Ἂ
+dead_grave Multi_key parenright Greek_ALPHA	Ἂ
+Multi_key grave dead_psili Greek_ALPHA	Ἂ
+Multi_key grave parenright Greek_ALPHA	Ἂ
+dead_grave dead_dasia Greek_ALPHA	Ἃ
+dead_grave Multi_key parenleft Greek_ALPHA	Ἃ
+Multi_key grave dead_dasia Greek_ALPHA	Ἃ
+Multi_key grave parenleft Greek_ALPHA	Ἃ
+dead_acute dead_psili Greek_ALPHA	Ἄ
+dead_acute Multi_key parenright Greek_ALPHA	Ἄ
+Multi_key acute dead_psili Greek_ALPHA	Ἄ
+Multi_key acute parenright Greek_ALPHA	Ἄ
+Multi_key apostrophe dead_psili Greek_ALPHA	Ἄ
+Multi_key apostrophe parenright Greek_ALPHA	Ἄ
+dead_acute dead_dasia Greek_ALPHA	Ἅ
+dead_acute Multi_key parenleft Greek_ALPHA	Ἅ
+Multi_key acute dead_dasia Greek_ALPHA	Ἅ
+Multi_key acute parenleft Greek_ALPHA	Ἅ
+Multi_key apostrophe dead_dasia Greek_ALPHA	Ἅ
+Multi_key apostrophe parenleft Greek_ALPHA	Ἅ
+dead_tilde dead_psili Greek_ALPHA	Ἆ
+dead_tilde Multi_key parenright Greek_ALPHA	Ἆ
+Multi_key asciitilde dead_psili Greek_ALPHA	Ἆ
+Multi_key asciitilde parenright Greek_ALPHA	Ἆ
+dead_tilde dead_dasia Greek_ALPHA	Ἇ
+dead_tilde Multi_key parenleft Greek_ALPHA	Ἇ
+Multi_key asciitilde dead_dasia Greek_ALPHA	Ἇ
+Multi_key asciitilde parenleft Greek_ALPHA	Ἇ
+dead_psili Greek_epsilon	ἐ
+Multi_key parenright Greek_epsilon	ἐ
+dead_dasia Greek_epsilon	ἑ
+Multi_key parenleft Greek_epsilon	ἑ
+dead_grave dead_psili Greek_epsilon	ἒ
+dead_grave Multi_key parenright Greek_epsilon	ἒ
+Multi_key grave dead_psili Greek_epsilon	ἒ
+Multi_key grave parenright Greek_epsilon	ἒ
+dead_grave dead_dasia Greek_epsilon	ἓ
+dead_grave Multi_key parenleft Greek_epsilon	ἓ
+Multi_key grave dead_dasia Greek_epsilon	ἓ
+Multi_key grave parenleft Greek_epsilon	ἓ
+dead_acute dead_psili Greek_epsilon	ἔ
+dead_acute Multi_key parenright Greek_epsilon	ἔ
+Multi_key acute dead_psili Greek_epsilon	ἔ
+Multi_key acute parenright Greek_epsilon	ἔ
+Multi_key apostrophe dead_psili Greek_epsilon	ἔ
+Multi_key apostrophe parenright Greek_epsilon	ἔ
+dead_acute dead_dasia Greek_epsilon	ἕ
+dead_acute Multi_key parenleft Greek_epsilon	ἕ
+Multi_key acute dead_dasia Greek_epsilon	ἕ
+Multi_key acute parenleft Greek_epsilon	ἕ
+Multi_key apostrophe dead_dasia Greek_epsilon	ἕ
+Multi_key apostrophe parenleft Greek_epsilon	ἕ
+dead_psili Greek_EPSILON	Ἐ
+Multi_key parenright Greek_EPSILON	Ἐ
+dead_dasia Greek_EPSILON	Ἑ
+Multi_key parenleft Greek_EPSILON	Ἑ
+dead_grave dead_psili Greek_EPSILON	Ἒ
+dead_grave Multi_key parenright Greek_EPSILON	Ἒ
+Multi_key grave dead_psili Greek_EPSILON	Ἒ
+Multi_key grave parenright Greek_EPSILON	Ἒ
+dead_grave dead_dasia Greek_EPSILON	Ἓ
+dead_grave Multi_key parenleft Greek_EPSILON	Ἓ
+Multi_key grave dead_dasia Greek_EPSILON	Ἓ
+Multi_key grave parenleft Greek_EPSILON	Ἓ
+dead_acute dead_psili Greek_EPSILON	Ἔ
+dead_acute Multi_key parenright Greek_EPSILON	Ἔ
+Multi_key acute dead_psili Greek_EPSILON	Ἔ
+Multi_key acute parenright Greek_EPSILON	Ἔ
+Multi_key apostrophe dead_psili Greek_EPSILON	Ἔ
+Multi_key apostrophe parenright Greek_EPSILON	Ἔ
+dead_acute dead_dasia Greek_EPSILON	Ἕ
+dead_acute Multi_key parenleft Greek_EPSILON	Ἕ
+Multi_key acute dead_dasia Greek_EPSILON	Ἕ
+Multi_key acute parenleft Greek_EPSILON	Ἕ
+Multi_key apostrophe dead_dasia Greek_EPSILON	Ἕ
+Multi_key apostrophe parenleft Greek_EPSILON	Ἕ
+dead_psili Greek_eta	ἠ
+Multi_key parenright Greek_eta	ἠ
+dead_dasia Greek_eta	ἡ
+Multi_key parenleft Greek_eta	ἡ
+dead_grave dead_psili Greek_eta	ἢ
+dead_grave Multi_key parenright Greek_eta	ἢ
+Multi_key grave dead_psili Greek_eta	ἢ
+Multi_key grave parenright Greek_eta	ἢ
+dead_grave dead_dasia Greek_eta	ἣ
+dead_grave Multi_key parenleft Greek_eta	ἣ
+Multi_key grave dead_dasia Greek_eta	ἣ
+Multi_key grave parenleft Greek_eta	ἣ
+dead_acute dead_psili Greek_eta	ἤ
+dead_acute Multi_key parenright Greek_eta	ἤ
+Multi_key acute dead_psili Greek_eta	ἤ
+Multi_key acute parenright Greek_eta	ἤ
+Multi_key apostrophe dead_psili Greek_eta	ἤ
+Multi_key apostrophe parenright Greek_eta	ἤ
+dead_acute dead_dasia Greek_eta	ἥ
+dead_acute Multi_key parenleft Greek_eta	ἥ
+Multi_key acute dead_dasia Greek_eta	ἥ
+Multi_key acute parenleft Greek_eta	ἥ
+Multi_key apostrophe dead_dasia Greek_eta	ἥ
+Multi_key apostrophe parenleft Greek_eta	ἥ
+dead_tilde dead_psili Greek_eta	ἦ
+dead_tilde Multi_key parenright Greek_eta	ἦ
+Multi_key asciitilde dead_psili Greek_eta	ἦ
+Multi_key asciitilde parenright Greek_eta	ἦ
+dead_tilde dead_dasia Greek_eta	ἧ
+dead_tilde Multi_key parenleft Greek_eta	ἧ
+Multi_key asciitilde dead_dasia Greek_eta	ἧ
+Multi_key asciitilde parenleft Greek_eta	ἧ
+dead_psili Greek_ETA	Ἠ
+Multi_key parenright Greek_ETA	Ἠ
+dead_dasia Greek_ETA	Ἡ
+Multi_key parenleft Greek_ETA	Ἡ
+dead_grave dead_psili Greek_ETA	Ἢ
+dead_grave Multi_key parenright Greek_ETA	Ἢ
+Multi_key grave dead_psili Greek_ETA	Ἢ
+Multi_key grave parenright Greek_ETA	Ἢ
+dead_grave dead_dasia Greek_ETA	Ἣ
+dead_grave Multi_key parenleft Greek_ETA	Ἣ
+Multi_key grave dead_dasia Greek_ETA	Ἣ
+Multi_key grave parenleft Greek_ETA	Ἣ
+dead_acute dead_psili Greek_ETA	Ἤ
+dead_acute Multi_key parenright Greek_ETA	Ἤ
+Multi_key acute dead_psili Greek_ETA	Ἤ
+Multi_key acute parenright Greek_ETA	Ἤ
+Multi_key apostrophe dead_psili Greek_ETA	Ἤ
+Multi_key apostrophe parenright Greek_ETA	Ἤ
+dead_acute dead_dasia Greek_ETA	Ἥ
+dead_acute Multi_key parenleft Greek_ETA	Ἥ
+Multi_key acute dead_dasia Greek_ETA	Ἥ
+Multi_key acute parenleft Greek_ETA	Ἥ
+Multi_key apostrophe dead_dasia Greek_ETA	Ἥ
+Multi_key apostrophe parenleft Greek_ETA	Ἥ
+dead_tilde dead_psili Greek_ETA	Ἦ
+dead_tilde Multi_key parenright Greek_ETA	Ἦ
+Multi_key asciitilde dead_psili Greek_ETA	Ἦ
+Multi_key asciitilde parenright Greek_ETA	Ἦ
+dead_tilde dead_dasia Greek_ETA	Ἧ
+dead_tilde Multi_key parenleft Greek_ETA	Ἧ
+Multi_key asciitilde dead_dasia Greek_ETA	Ἧ
+Multi_key asciitilde parenleft Greek_ETA	Ἧ
+dead_psili Greek_iota	ἰ
+Multi_key parenright Greek_iota	ἰ
+dead_dasia Greek_iota	ἱ
+Multi_key parenleft Greek_iota	ἱ
+dead_grave dead_psili Greek_iota	ἲ
+dead_grave Multi_key parenright Greek_iota	ἲ
+Multi_key grave dead_psili Greek_iota	ἲ
+Multi_key grave parenright Greek_iota	ἲ
+dead_grave dead_dasia Greek_iota	ἳ
+dead_grave Multi_key parenleft Greek_iota	ἳ
+Multi_key grave dead_dasia Greek_iota	ἳ
+Multi_key grave parenleft Greek_iota	ἳ
+dead_acute dead_psili Greek_iota	ἴ
+dead_acute Multi_key parenright Greek_iota	ἴ
+Multi_key acute dead_psili Greek_iota	ἴ
+Multi_key acute parenright Greek_iota	ἴ
+Multi_key apostrophe dead_psili Greek_iota	ἴ
+Multi_key apostrophe parenright Greek_iota	ἴ
+dead_acute dead_dasia Greek_iota	ἵ
+dead_acute Multi_key parenleft Greek_iota	ἵ
+Multi_key acute dead_dasia Greek_iota	ἵ
+Multi_key acute parenleft Greek_iota	ἵ
+Multi_key apostrophe dead_dasia Greek_iota	ἵ
+Multi_key apostrophe parenleft Greek_iota	ἵ
+dead_tilde dead_psili Greek_iota	ἶ
+dead_tilde Multi_key parenright Greek_iota	ἶ
+Multi_key asciitilde dead_psili Greek_iota	ἶ
+Multi_key asciitilde parenright Greek_iota	ἶ
+dead_tilde dead_dasia Greek_iota	ἷ
+dead_tilde Multi_key parenleft Greek_iota	ἷ
+Multi_key asciitilde dead_dasia Greek_iota	ἷ
+Multi_key asciitilde parenleft Greek_iota	ἷ
+dead_psili Greek_IOTA	Ἰ
+Multi_key parenright Greek_IOTA	Ἰ
+dead_dasia Greek_IOTA	Ἱ
+Multi_key parenleft Greek_IOTA	Ἱ
+dead_grave dead_psili Greek_IOTA	Ἲ
+dead_grave Multi_key parenright Greek_IOTA	Ἲ
+Multi_key grave dead_psili Greek_IOTA	Ἲ
+Multi_key grave parenright Greek_IOTA	Ἲ
+dead_grave dead_dasia Greek_IOTA	Ἳ
+dead_grave Multi_key parenleft Greek_IOTA	Ἳ
+Multi_key grave dead_dasia Greek_IOTA	Ἳ
+Multi_key grave parenleft Greek_IOTA	Ἳ
+dead_acute dead_psili Greek_IOTA	Ἴ
+dead_acute Multi_key parenright Greek_IOTA	Ἴ
+Multi_key acute dead_psili Greek_IOTA	Ἴ
+Multi_key acute parenright Greek_IOTA	Ἴ
+Multi_key apostrophe dead_psili Greek_IOTA	Ἴ
+Multi_key apostrophe parenright Greek_IOTA	Ἴ
+dead_acute dead_dasia Greek_IOTA	Ἵ
+dead_acute Multi_key parenleft Greek_IOTA	Ἵ
+Multi_key acute dead_dasia Greek_IOTA	Ἵ
+Multi_key acute parenleft Greek_IOTA	Ἵ
+Multi_key apostrophe dead_dasia Greek_IOTA	Ἵ
+Multi_key apostrophe parenleft Greek_IOTA	Ἵ
+dead_tilde dead_psili Greek_IOTA	Ἶ
+dead_tilde Multi_key parenright Greek_IOTA	Ἶ
+Multi_key asciitilde dead_psili Greek_IOTA	Ἶ
+Multi_key asciitilde parenright Greek_IOTA	Ἶ
+dead_tilde dead_dasia Greek_IOTA	Ἷ
+dead_tilde Multi_key parenleft Greek_IOTA	Ἷ
+Multi_key asciitilde dead_dasia Greek_IOTA	Ἷ
+Multi_key asciitilde parenleft Greek_IOTA	Ἷ
+dead_psili Greek_omicron	ὀ
+Multi_key parenright Greek_omicron	ὀ
+dead_dasia Greek_omicron	ὁ
+Multi_key parenleft Greek_omicron	ὁ
+dead_grave dead_psili Greek_omicron	ὂ
+dead_grave Multi_key parenright Greek_omicron	ὂ
+Multi_key grave dead_psili Greek_omicron	ὂ
+Multi_key grave parenright Greek_omicron	ὂ
+dead_grave dead_dasia Greek_omicron	ὃ
+dead_grave Multi_key parenleft Greek_omicron	ὃ
+Multi_key grave dead_dasia Greek_omicron	ὃ
+Multi_key grave parenleft Greek_omicron	ὃ
+dead_acute dead_psili Greek_omicron	ὄ
+dead_acute Multi_key parenright Greek_omicron	ὄ
+Multi_key acute dead_psili Greek_omicron	ὄ
+Multi_key acute parenright Greek_omicron	ὄ
+Multi_key apostrophe dead_psili Greek_omicron	ὄ
+Multi_key apostrophe parenright Greek_omicron	ὄ
+dead_acute dead_dasia Greek_omicron	ὅ
+dead_acute Multi_key parenleft Greek_omicron	ὅ
+Multi_key acute dead_dasia Greek_omicron	ὅ
+Multi_key acute parenleft Greek_omicron	ὅ
+Multi_key apostrophe dead_dasia Greek_omicron	ὅ
+Multi_key apostrophe parenleft Greek_omicron	ὅ
+dead_psili Greek_OMICRON	Ὀ
+Multi_key parenright Greek_OMICRON	Ὀ
+dead_dasia Greek_OMICRON	Ὁ
+Multi_key parenleft Greek_OMICRON	Ὁ
+dead_grave dead_psili Greek_OMICRON	Ὂ
+dead_grave Multi_key parenright Greek_OMICRON	Ὂ
+Multi_key grave dead_psili Greek_OMICRON	Ὂ
+Multi_key grave parenright Greek_OMICRON	Ὂ
+dead_grave dead_dasia Greek_OMICRON	Ὃ
+dead_grave Multi_key parenleft Greek_OMICRON	Ὃ
+Multi_key grave dead_dasia Greek_OMICRON	Ὃ
+Multi_key grave parenleft Greek_OMICRON	Ὃ
+dead_acute dead_psili Greek_OMICRON	Ὄ
+dead_acute Multi_key parenright Greek_OMICRON	Ὄ
+Multi_key acute dead_psili Greek_OMICRON	Ὄ
+Multi_key acute parenright Greek_OMICRON	Ὄ
+Multi_key apostrophe dead_psili Greek_OMICRON	Ὄ
+Multi_key apostrophe parenright Greek_OMICRON	Ὄ
+dead_acute dead_dasia Greek_OMICRON	Ὅ
+dead_acute Multi_key parenleft Greek_OMICRON	Ὅ
+Multi_key acute dead_dasia Greek_OMICRON	Ὅ
+Multi_key acute parenleft Greek_OMICRON	Ὅ
+Multi_key apostrophe dead_dasia Greek_OMICRON	Ὅ
+Multi_key apostrophe parenleft Greek_OMICRON	Ὅ
+dead_psili Greek_upsilon	ὐ
+Multi_key parenright Greek_upsilon	ὐ
+dead_dasia Greek_upsilon	ὑ
+Multi_key parenleft Greek_upsilon	ὑ
+dead_grave dead_psili Greek_upsilon	ὒ
+dead_grave Multi_key parenright Greek_upsilon	ὒ
+Multi_key grave dead_psili Greek_upsilon	ὒ
+Multi_key grave parenright Greek_upsilon	ὒ
+dead_grave dead_dasia Greek_upsilon	ὓ
+dead_grave Multi_key parenleft Greek_upsilon	ὓ
+Multi_key grave dead_dasia Greek_upsilon	ὓ
+Multi_key grave parenleft Greek_upsilon	ὓ
+dead_acute dead_psili Greek_upsilon	ὔ
+dead_acute Multi_key parenright Greek_upsilon	ὔ
+Multi_key acute dead_psili Greek_upsilon	ὔ
+Multi_key acute parenright Greek_upsilon	ὔ
+Multi_key apostrophe dead_psili Greek_upsilon	ὔ
+Multi_key apostrophe parenright Greek_upsilon	ὔ
+dead_acute dead_dasia Greek_upsilon	ὕ
+dead_acute Multi_key parenleft Greek_upsilon	ὕ
+Multi_key acute dead_dasia Greek_upsilon	ὕ
+Multi_key acute parenleft Greek_upsilon	ὕ
+Multi_key apostrophe dead_dasia Greek_upsilon	ὕ
+Multi_key apostrophe parenleft Greek_upsilon	ὕ
+dead_tilde dead_psili Greek_upsilon	ὖ
+dead_tilde Multi_key parenright Greek_upsilon	ὖ
+Multi_key asciitilde dead_psili Greek_upsilon	ὖ
+Multi_key asciitilde parenright Greek_upsilon	ὖ
+dead_tilde dead_dasia Greek_upsilon	ὗ
+dead_tilde Multi_key parenleft Greek_upsilon	ὗ
+Multi_key asciitilde dead_dasia Greek_upsilon	ὗ
+Multi_key asciitilde parenleft Greek_upsilon	ὗ
+dead_dasia Greek_UPSILON	Ὑ
+Multi_key parenleft Greek_UPSILON	Ὑ
+dead_grave dead_dasia Greek_UPSILON	Ὓ
+dead_grave Multi_key parenleft Greek_UPSILON	Ὓ
+Multi_key grave dead_dasia Greek_UPSILON	Ὓ
+Multi_key grave parenleft Greek_UPSILON	Ὓ
+dead_acute dead_dasia Greek_UPSILON	Ὕ
+dead_acute Multi_key parenleft Greek_UPSILON	Ὕ
+Multi_key acute dead_dasia Greek_UPSILON	Ὕ
+Multi_key acute parenleft Greek_UPSILON	Ὕ
+Multi_key apostrophe dead_dasia Greek_UPSILON	Ὕ
+Multi_key apostrophe parenleft Greek_UPSILON	Ὕ
+dead_tilde dead_dasia Greek_UPSILON	Ὗ
+dead_tilde Multi_key parenleft Greek_UPSILON	Ὗ
+Multi_key asciitilde dead_dasia Greek_UPSILON	Ὗ
+Multi_key asciitilde parenleft Greek_UPSILON	Ὗ
+dead_psili Greek_omega	ὠ
+Multi_key parenright Greek_omega	ὠ
+dead_dasia Greek_omega	ὡ
+Multi_key parenleft Greek_omega	ὡ
+dead_grave dead_psili Greek_omega	ὢ
+dead_grave Multi_key parenright Greek_omega	ὢ
+Multi_key grave dead_psili Greek_omega	ὢ
+Multi_key grave parenright Greek_omega	ὢ
+dead_grave dead_dasia Greek_omega	ὣ
+dead_grave Multi_key parenleft Greek_omega	ὣ
+Multi_key grave dead_dasia Greek_omega	ὣ
+Multi_key grave parenleft Greek_omega	ὣ
+dead_acute dead_psili Greek_omega	ὤ
+dead_acute Multi_key parenright Greek_omega	ὤ
+Multi_key acute dead_psili Greek_omega	ὤ
+Multi_key acute parenright Greek_omega	ὤ
+Multi_key apostrophe dead_psili Greek_omega	ὤ
+Multi_key apostrophe parenright Greek_omega	ὤ
+dead_acute dead_dasia Greek_omega	ὥ
+dead_acute Multi_key parenleft Greek_omega	ὥ
+Multi_key acute dead_dasia Greek_omega	ὥ
+Multi_key acute parenleft Greek_omega	ὥ
+Multi_key apostrophe dead_dasia Greek_omega	ὥ
+Multi_key apostrophe parenleft Greek_omega	ὥ
+dead_tilde dead_psili Greek_omega	ὦ
+dead_tilde Multi_key parenright Greek_omega	ὦ
+Multi_key asciitilde dead_psili Greek_omega	ὦ
+Multi_key asciitilde parenright Greek_omega	ὦ
+dead_tilde dead_dasia Greek_omega	ὧ
+dead_tilde Multi_key parenleft Greek_omega	ὧ
+Multi_key asciitilde dead_dasia Greek_omega	ὧ
+Multi_key asciitilde parenleft Greek_omega	ὧ
+dead_psili Greek_OMEGA	Ὠ
+Multi_key parenright Greek_OMEGA	Ὠ
+dead_dasia Greek_OMEGA	Ὡ
+Multi_key parenleft Greek_OMEGA	Ὡ
+dead_grave dead_psili Greek_OMEGA	Ὢ
+dead_grave Multi_key parenright Greek_OMEGA	Ὢ
+Multi_key grave dead_psili Greek_OMEGA	Ὢ
+Multi_key grave parenright Greek_OMEGA	Ὢ
+dead_grave dead_dasia Greek_OMEGA	Ὣ
+dead_grave Multi_key parenleft Greek_OMEGA	Ὣ
+Multi_key grave dead_dasia Greek_OMEGA	Ὣ
+Multi_key grave parenleft Greek_OMEGA	Ὣ
+dead_acute dead_psili Greek_OMEGA	Ὤ
+dead_acute Multi_key parenright Greek_OMEGA	Ὤ
+Multi_key acute dead_psili Greek_OMEGA	Ὤ
+Multi_key acute parenright Greek_OMEGA	Ὤ
+Multi_key apostrophe dead_psili Greek_OMEGA	Ὤ
+Multi_key apostrophe parenright Greek_OMEGA	Ὤ
+dead_acute dead_dasia Greek_OMEGA	Ὥ
+dead_acute Multi_key parenleft Greek_OMEGA	Ὥ
+Multi_key acute dead_dasia Greek_OMEGA	Ὥ
+Multi_key acute parenleft Greek_OMEGA	Ὥ
+Multi_key apostrophe dead_dasia Greek_OMEGA	Ὥ
+Multi_key apostrophe parenleft Greek_OMEGA	Ὥ
+dead_tilde dead_psili Greek_OMEGA	Ὦ
+dead_tilde Multi_key parenright Greek_OMEGA	Ὦ
+Multi_key asciitilde dead_psili Greek_OMEGA	Ὦ
+Multi_key asciitilde parenright Greek_OMEGA	Ὦ
+dead_tilde dead_dasia Greek_OMEGA	Ὧ
+dead_tilde Multi_key parenleft Greek_OMEGA	Ὧ
+Multi_key asciitilde dead_dasia Greek_OMEGA	Ὧ
+Multi_key asciitilde parenleft Greek_OMEGA	Ὧ
+dead_grave Greek_alpha	ὰ
+Multi_key grave Greek_alpha	ὰ
+dead_grave Greek_epsilon	ὲ
+Multi_key grave Greek_epsilon	ὲ
+dead_grave Greek_eta	ὴ
+Multi_key grave Greek_eta	ὴ
+dead_grave Greek_iota	ὶ
+Multi_key grave Greek_iota	ὶ
+dead_grave Greek_omicron	ὸ
+Multi_key grave Greek_omicron	ὸ
+dead_grave Greek_upsilon	ὺ
+Multi_key grave Greek_upsilon	ὺ
+dead_grave Greek_omega	ὼ
+Multi_key grave Greek_omega	ὼ
+dead_iota dead_psili Greek_alpha	ᾀ
+dead_iota Multi_key parenright Greek_alpha	ᾀ
+Multi_key Greek_iota dead_psili Greek_alpha	ᾀ
+Multi_key Greek_iota parenright Greek_alpha	ᾀ
+dead_iota dead_dasia Greek_alpha	ᾁ
+dead_iota Multi_key parenleft Greek_alpha	ᾁ
+Multi_key Greek_iota dead_dasia Greek_alpha	ᾁ
+Multi_key Greek_iota parenleft Greek_alpha	ᾁ
+dead_iota dead_grave dead_psili Greek_alpha	ᾂ
+dead_iota dead_grave Multi_key parenright Greek_alpha	ᾂ
+dead_iota Multi_key grave dead_psili Greek_alpha	ᾂ
+dead_iota Multi_key grave parenright Greek_alpha	ᾂ
+Multi_key Greek_iota dead_grave dead_psili Greek_alpha	ᾂ
+Multi_key Greek_iota dead_grave parenright Greek_alpha	ᾂ
+Multi_key Greek_iota grave dead_psili Greek_alpha	ᾂ
+Multi_key Greek_iota grave parenright Greek_alpha	ᾂ
+dead_iota dead_grave dead_dasia Greek_alpha	ᾃ
+dead_iota dead_grave Multi_key parenleft Greek_alpha	ᾃ
+dead_iota Multi_key grave dead_dasia Greek_alpha	ᾃ
+dead_iota Multi_key grave parenleft Greek_alpha	ᾃ
+Multi_key Greek_iota dead_grave dead_dasia Greek_alpha	ᾃ
+Multi_key Greek_iota dead_grave parenleft Greek_alpha	ᾃ
+Multi_key Greek_iota grave dead_dasia Greek_alpha	ᾃ
+Multi_key Greek_iota grave parenleft Greek_alpha	ᾃ
+dead_iota dead_acute dead_psili Greek_alpha	ᾄ
+dead_iota dead_acute Multi_key parenright Greek_alpha	ᾄ
+dead_iota Multi_key apostrophe dead_psili Greek_alpha	ᾄ
+dead_iota Multi_key apostrophe parenright Greek_alpha	ᾄ
+Multi_key Greek_iota dead_acute dead_psili Greek_alpha	ᾄ
+Multi_key Greek_iota dead_acute parenright Greek_alpha	ᾄ
+Multi_key Greek_iota acute dead_psili Greek_alpha	ᾄ
+Multi_key Greek_iota acute parenright Greek_alpha	ᾄ
+Multi_key Greek_iota apostrophe dead_psili Greek_alpha	ᾄ
+Multi_key Greek_iota apostrophe parenright Greek_alpha	ᾄ
+dead_iota dead_acute dead_dasia Greek_alpha	ᾅ
+dead_iota dead_acute Multi_key parenleft Greek_alpha	ᾅ
+dead_iota Multi_key apostrophe dead_dasia Greek_alpha	ᾅ
+dead_iota Multi_key apostrophe parenleft Greek_alpha	ᾅ
+Multi_key Greek_iota dead_acute dead_dasia Greek_alpha	ᾅ
+Multi_key Greek_iota dead_acute parenleft Greek_alpha	ᾅ
+Multi_key Greek_iota acute dead_dasia Greek_alpha	ᾅ
+Multi_key Greek_iota acute parenleft Greek_alpha	ᾅ
+Multi_key Greek_iota apostrophe dead_dasia Greek_alpha	ᾅ
+Multi_key Greek_iota apostrophe parenleft Greek_alpha	ᾅ
+dead_iota dead_tilde dead_psili Greek_alpha	ᾆ
+dead_iota dead_tilde Multi_key parenright Greek_alpha	ᾆ
+dead_iota Multi_key asciitilde dead_psili Greek_alpha	ᾆ
+dead_iota Multi_key asciitilde parenright Greek_alpha	ᾆ
+Multi_key Greek_iota dead_tilde dead_psili Greek_alpha	ᾆ
+Multi_key Greek_iota dead_tilde parenright Greek_alpha	ᾆ
+Multi_key Greek_iota asciitilde dead_psili Greek_alpha	ᾆ
+Multi_key Greek_iota asciitilde parenright Greek_alpha	ᾆ
+dead_iota dead_tilde dead_dasia Greek_alpha	ᾇ
+dead_iota dead_tilde Multi_key parenleft Greek_alpha	ᾇ
+dead_iota Multi_key asciitilde dead_dasia Greek_alpha	ᾇ
+dead_iota Multi_key asciitilde parenleft Greek_alpha	ᾇ
+Multi_key Greek_iota dead_tilde dead_dasia Greek_alpha	ᾇ
+Multi_key Greek_iota dead_tilde parenleft Greek_alpha	ᾇ
+Multi_key Greek_iota asciitilde dead_dasia Greek_alpha	ᾇ
+Multi_key Greek_iota asciitilde parenleft Greek_alpha	ᾇ
+dead_iota dead_psili Greek_ALPHA	ᾈ
+dead_iota Multi_key parenright Greek_ALPHA	ᾈ
+Multi_key Greek_iota dead_psili Greek_ALPHA	ᾈ
+Multi_key Greek_iota parenright Greek_ALPHA	ᾈ
+dead_iota dead_dasia Greek_ALPHA	ᾉ
+dead_iota Multi_key parenleft Greek_ALPHA	ᾉ
+Multi_key Greek_iota dead_dasia Greek_ALPHA	ᾉ
+Multi_key Greek_iota parenleft Greek_ALPHA	ᾉ
+dead_iota dead_grave dead_psili Greek_ALPHA	ᾊ
+dead_iota dead_grave Multi_key parenright Greek_ALPHA	ᾊ
+dead_iota Multi_key grave dead_psili Greek_ALPHA	ᾊ
+dead_iota Multi_key grave parenright Greek_ALPHA	ᾊ
+Multi_key Greek_iota dead_grave dead_psili Greek_ALPHA	ᾊ
+Multi_key Greek_iota dead_grave parenright Greek_ALPHA	ᾊ
+Multi_key Greek_iota grave dead_psili Greek_ALPHA	ᾊ
+Multi_key Greek_iota grave parenright Greek_ALPHA	ᾊ
+dead_iota dead_grave dead_dasia Greek_ALPHA	ᾋ
+dead_iota dead_grave Multi_key parenleft Greek_ALPHA	ᾋ
+dead_iota Multi_key grave dead_dasia Greek_ALPHA	ᾋ
+dead_iota Multi_key grave parenleft Greek_ALPHA	ᾋ
+Multi_key Greek_iota dead_grave dead_dasia Greek_ALPHA	ᾋ
+Multi_key Greek_iota dead_grave parenleft Greek_ALPHA	ᾋ
+Multi_key Greek_iota grave dead_dasia Greek_ALPHA	ᾋ
+Multi_key Greek_iota grave parenleft Greek_ALPHA	ᾋ
+dead_iota dead_acute dead_psili Greek_ALPHA	ᾌ
+dead_iota dead_acute Multi_key parenright Greek_ALPHA	ᾌ
+dead_iota Multi_key apostrophe dead_psili Greek_ALPHA	ᾌ
+dead_iota Multi_key apostrophe parenright Greek_ALPHA	ᾌ
+Multi_key Greek_iota dead_acute dead_psili Greek_ALPHA	ᾌ
+Multi_key Greek_iota dead_acute parenright Greek_ALPHA	ᾌ
+Multi_key Greek_iota acute dead_psili Greek_ALPHA	ᾌ
+Multi_key Greek_iota acute parenright Greek_ALPHA	ᾌ
+Multi_key Greek_iota apostrophe dead_psili Greek_ALPHA	ᾌ
+Multi_key Greek_iota apostrophe parenright Greek_ALPHA	ᾌ
+dead_iota dead_acute dead_dasia Greek_ALPHA	ᾍ
+dead_iota dead_acute Multi_key parenleft Greek_ALPHA	ᾍ
+dead_iota Multi_key apostrophe dead_dasia Greek_ALPHA	ᾍ
+dead_iota Multi_key apostrophe parenleft Greek_ALPHA	ᾍ
+Multi_key Greek_iota dead_acute dead_dasia Greek_ALPHA	ᾍ
+Multi_key Greek_iota dead_acute parenleft Greek_ALPHA	ᾍ
+Multi_key Greek_iota acute dead_dasia Greek_ALPHA	ᾍ
+Multi_key Greek_iota acute parenleft Greek_ALPHA	ᾍ
+Multi_key Greek_iota apostrophe dead_dasia Greek_ALPHA	ᾍ
+Multi_key Greek_iota apostrophe parenleft Greek_ALPHA	ᾍ
+dead_iota dead_tilde dead_psili Greek_ALPHA	ᾎ
+dead_iota dead_tilde Multi_key parenright Greek_ALPHA	ᾎ
+dead_iota Multi_key asciitilde dead_psili Greek_ALPHA	ᾎ
+dead_iota Multi_key asciitilde parenright Greek_ALPHA	ᾎ
+Multi_key Greek_iota dead_tilde dead_psili Greek_ALPHA	ᾎ
+Multi_key Greek_iota dead_tilde parenright Greek_ALPHA	ᾎ
+Multi_key Greek_iota asciitilde dead_psili Greek_ALPHA	ᾎ
+Multi_key Greek_iota asciitilde parenright Greek_ALPHA	ᾎ
+dead_iota dead_tilde dead_dasia Greek_ALPHA	ᾏ
+dead_iota dead_tilde Multi_key parenleft Greek_ALPHA	ᾏ
+dead_iota Multi_key asciitilde dead_dasia Greek_ALPHA	ᾏ
+dead_iota Multi_key asciitilde parenleft Greek_ALPHA	ᾏ
+Multi_key Greek_iota dead_tilde dead_dasia Greek_ALPHA	ᾏ
+Multi_key Greek_iota dead_tilde parenleft Greek_ALPHA	ᾏ
+Multi_key Greek_iota asciitilde dead_dasia Greek_ALPHA	ᾏ
+Multi_key Greek_iota asciitilde parenleft Greek_ALPHA	ᾏ
+dead_iota dead_psili Greek_eta	ᾐ
+dead_iota Multi_key parenright Greek_eta	ᾐ
+Multi_key Greek_iota dead_psili Greek_eta	ᾐ
+Multi_key Greek_iota parenright Greek_eta	ᾐ
+dead_iota dead_dasia Greek_eta	ᾑ
+dead_iota Multi_key parenleft Greek_eta	ᾑ
+Multi_key Greek_iota dead_dasia Greek_eta	ᾑ
+Multi_key Greek_iota parenleft Greek_eta	ᾑ
+dead_iota dead_grave dead_psili Greek_eta	ᾒ
+dead_iota dead_grave Multi_key parenright Greek_eta	ᾒ
+dead_iota Multi_key grave dead_psili Greek_eta	ᾒ
+dead_iota Multi_key grave parenright Greek_eta	ᾒ
+Multi_key Greek_iota dead_grave dead_psili Greek_eta	ᾒ
+Multi_key Greek_iota dead_grave parenright Greek_eta	ᾒ
+Multi_key Greek_iota grave dead_psili Greek_eta	ᾒ
+Multi_key Greek_iota grave parenright Greek_eta	ᾒ
+dead_iota dead_grave dead_dasia Greek_eta	ᾓ
+dead_iota dead_grave Multi_key parenleft Greek_eta	ᾓ
+dead_iota Multi_key grave dead_dasia Greek_eta	ᾓ
+dead_iota Multi_key grave parenleft Greek_eta	ᾓ
+Multi_key Greek_iota dead_grave dead_dasia Greek_eta	ᾓ
+Multi_key Greek_iota dead_grave parenleft Greek_eta	ᾓ
+Multi_key Greek_iota grave dead_dasia Greek_eta	ᾓ
+Multi_key Greek_iota grave parenleft Greek_eta	ᾓ
+dead_iota dead_acute dead_psili Greek_eta	ᾔ
+dead_iota dead_acute Multi_key parenright Greek_eta	ᾔ
+dead_iota Multi_key apostrophe dead_psili Greek_eta	ᾔ
+dead_iota Multi_key apostrophe parenright Greek_eta	ᾔ
+Multi_key Greek_iota dead_acute dead_psili Greek_eta	ᾔ
+Multi_key Greek_iota dead_acute parenright Greek_eta	ᾔ
+Multi_key Greek_iota acute dead_psili Greek_eta	ᾔ
+Multi_key Greek_iota acute parenright Greek_eta	ᾔ
+Multi_key Greek_iota apostrophe dead_psili Greek_eta	ᾔ
+Multi_key Greek_iota apostrophe parenright Greek_eta	ᾔ
+dead_iota dead_acute dead_dasia Greek_eta	ᾕ
+dead_iota dead_acute Multi_key parenleft Greek_eta	ᾕ
+dead_iota Multi_key apostrophe dead_dasia Greek_eta	ᾕ
+dead_iota Multi_key apostrophe parenleft Greek_eta	ᾕ
+Multi_key Greek_iota dead_acute dead_dasia Greek_eta	ᾕ
+Multi_key Greek_iota dead_acute parenleft Greek_eta	ᾕ
+Multi_key Greek_iota acute dead_dasia Greek_eta	ᾕ
+Multi_key Greek_iota acute parenleft Greek_eta	ᾕ
+Multi_key Greek_iota apostrophe dead_dasia Greek_eta	ᾕ
+Multi_key Greek_iota apostrophe parenleft Greek_eta	ᾕ
+dead_iota dead_tilde dead_psili Greek_eta	ᾖ
+dead_iota dead_tilde Multi_key parenright Greek_eta	ᾖ
+dead_iota Multi_key asciitilde dead_psili Greek_eta	ᾖ
+dead_iota Multi_key asciitilde parenright Greek_eta	ᾖ
+Multi_key Greek_iota dead_tilde dead_psili Greek_eta	ᾖ
+Multi_key Greek_iota dead_tilde parenright Greek_eta	ᾖ
+Multi_key Greek_iota asciitilde dead_psili Greek_eta	ᾖ
+Multi_key Greek_iota asciitilde parenright Greek_eta	ᾖ
+dead_iota dead_tilde dead_dasia Greek_eta	ᾗ
+dead_iota dead_tilde Multi_key parenleft Greek_eta	ᾗ
+dead_iota Multi_key asciitilde dead_dasia Greek_eta	ᾗ
+dead_iota Multi_key asciitilde parenleft Greek_eta	ᾗ
+Multi_key Greek_iota dead_tilde dead_dasia Greek_eta	ᾗ
+Multi_key Greek_iota dead_tilde parenleft Greek_eta	ᾗ
+Multi_key Greek_iota asciitilde dead_dasia Greek_eta	ᾗ
+Multi_key Greek_iota asciitilde parenleft Greek_eta	ᾗ
+dead_iota dead_psili Greek_ETA	ᾘ
+dead_iota Multi_key parenright Greek_ETA	ᾘ
+Multi_key Greek_iota dead_psili Greek_ETA	ᾘ
+Multi_key Greek_iota parenright Greek_ETA	ᾘ
+dead_iota dead_dasia Greek_ETA	ᾙ
+dead_iota Multi_key parenleft Greek_ETA	ᾙ
+Multi_key Greek_iota dead_dasia Greek_ETA	ᾙ
+Multi_key Greek_iota parenleft Greek_ETA	ᾙ
+dead_iota dead_grave dead_psili Greek_ETA	ᾚ
+dead_iota dead_grave Multi_key parenright Greek_ETA	ᾚ
+dead_iota Multi_key grave dead_psili Greek_ETA	ᾚ
+dead_iota Multi_key grave parenright Greek_ETA	ᾚ
+Multi_key Greek_iota dead_grave dead_psili Greek_ETA	ᾚ
+Multi_key Greek_iota dead_grave parenright Greek_ETA	ᾚ
+Multi_key Greek_iota grave dead_psili Greek_ETA	ᾚ
+Multi_key Greek_iota grave parenright Greek_ETA	ᾚ
+dead_iota dead_grave dead_dasia Greek_ETA	ᾛ
+dead_iota dead_grave Multi_key parenleft Greek_ETA	ᾛ
+dead_iota Multi_key grave dead_dasia Greek_ETA	ᾛ
+dead_iota Multi_key grave parenleft Greek_ETA	ᾛ
+Multi_key Greek_iota dead_grave dead_dasia Greek_ETA	ᾛ
+Multi_key Greek_iota dead_grave parenleft Greek_ETA	ᾛ
+Multi_key Greek_iota grave dead_dasia Greek_ETA	ᾛ
+Multi_key Greek_iota grave parenleft Greek_ETA	ᾛ
+dead_iota dead_acute dead_psili Greek_ETA	ᾜ
+dead_iota dead_acute Multi_key parenright Greek_ETA	ᾜ
+dead_iota Multi_key apostrophe dead_psili Greek_ETA	ᾜ
+dead_iota Multi_key apostrophe parenright Greek_ETA	ᾜ
+Multi_key Greek_iota dead_acute dead_psili Greek_ETA	ᾜ
+Multi_key Greek_iota dead_acute parenright Greek_ETA	ᾜ
+Multi_key Greek_iota acute dead_psili Greek_ETA	ᾜ
+Multi_key Greek_iota acute parenright Greek_ETA	ᾜ
+Multi_key Greek_iota apostrophe dead_psili Greek_ETA	ᾜ
+Multi_key Greek_iota apostrophe parenright Greek_ETA	ᾜ
+dead_iota dead_acute dead_dasia Greek_ETA	ᾝ
+dead_iota dead_acute Multi_key parenleft Greek_ETA	ᾝ
+dead_iota Multi_key apostrophe dead_dasia Greek_ETA	ᾝ
+dead_iota Multi_key apostrophe parenleft Greek_ETA	ᾝ
+Multi_key Greek_iota dead_acute dead_dasia Greek_ETA	ᾝ
+Multi_key Greek_iota dead_acute parenleft Greek_ETA	ᾝ
+Multi_key Greek_iota acute dead_dasia Greek_ETA	ᾝ
+Multi_key Greek_iota acute parenleft Greek_ETA	ᾝ
+Multi_key Greek_iota apostrophe dead_dasia Greek_ETA	ᾝ
+Multi_key Greek_iota apostrophe parenleft Greek_ETA	ᾝ
+dead_iota dead_tilde dead_psili Greek_ETA	ᾞ
+dead_iota dead_tilde Multi_key parenright Greek_ETA	ᾞ
+dead_iota Multi_key asciitilde dead_psili Greek_ETA	ᾞ
+dead_iota Multi_key asciitilde parenright Greek_ETA	ᾞ
+Multi_key Greek_iota dead_tilde dead_psili Greek_ETA	ᾞ
+Multi_key Greek_iota dead_tilde parenright Greek_ETA	ᾞ
+Multi_key Greek_iota asciitilde dead_psili Greek_ETA	ᾞ
+Multi_key Greek_iota asciitilde parenright Greek_ETA	ᾞ
+dead_iota dead_tilde dead_dasia Greek_ETA	ᾟ
+dead_iota dead_tilde Multi_key parenleft Greek_ETA	ᾟ
+dead_iota Multi_key asciitilde dead_dasia Greek_ETA	ᾟ
+dead_iota Multi_key asciitilde parenleft Greek_ETA	ᾟ
+Multi_key Greek_iota dead_tilde dead_dasia Greek_ETA	ᾟ
+Multi_key Greek_iota dead_tilde parenleft Greek_ETA	ᾟ
+Multi_key Greek_iota asciitilde dead_dasia Greek_ETA	ᾟ
+Multi_key Greek_iota asciitilde parenleft Greek_ETA	ᾟ
+dead_iota dead_psili Greek_omega	ᾠ
+dead_iota Multi_key parenright Greek_omega	ᾠ
+Multi_key Greek_iota dead_psili Greek_omega	ᾠ
+Multi_key Greek_iota parenright Greek_omega	ᾠ
+dead_iota dead_dasia Greek_omega	ᾡ
+dead_iota Multi_key parenleft Greek_omega	ᾡ
+Multi_key Greek_iota dead_dasia Greek_omega	ᾡ
+Multi_key Greek_iota parenleft Greek_omega	ᾡ
+dead_iota dead_grave dead_psili Greek_omega	ᾢ
+dead_iota dead_grave Multi_key parenright Greek_omega	ᾢ
+dead_iota Multi_key grave dead_psili Greek_omega	ᾢ
+dead_iota Multi_key grave parenright Greek_omega	ᾢ
+Multi_key Greek_iota dead_grave dead_psili Greek_omega	ᾢ
+Multi_key Greek_iota dead_grave parenright Greek_omega	ᾢ
+Multi_key Greek_iota grave dead_psili Greek_omega	ᾢ
+Multi_key Greek_iota grave parenright Greek_omega	ᾢ
+dead_iota dead_grave dead_dasia Greek_omega	ᾣ
+dead_iota dead_grave Multi_key parenleft Greek_omega	ᾣ
+dead_iota Multi_key grave dead_dasia Greek_omega	ᾣ
+dead_iota Multi_key grave parenleft Greek_omega	ᾣ
+Multi_key Greek_iota dead_grave dead_dasia Greek_omega	ᾣ
+Multi_key Greek_iota dead_grave parenleft Greek_omega	ᾣ
+Multi_key Greek_iota grave dead_dasia Greek_omega	ᾣ
+Multi_key Greek_iota grave parenleft Greek_omega	ᾣ
+dead_iota dead_acute dead_psili Greek_omega	ᾤ
+dead_iota dead_acute Multi_key parenright Greek_omega	ᾤ
+dead_iota Multi_key apostrophe dead_psili Greek_omega	ᾤ
+dead_iota Multi_key apostrophe parenright Greek_omega	ᾤ
+Multi_key Greek_iota dead_acute dead_psili Greek_omega	ᾤ
+Multi_key Greek_iota dead_acute parenright Greek_omega	ᾤ
+Multi_key Greek_iota acute dead_psili Greek_omega	ᾤ
+Multi_key Greek_iota acute parenright Greek_omega	ᾤ
+Multi_key Greek_iota apostrophe dead_psili Greek_omega	ᾤ
+Multi_key Greek_iota apostrophe parenright Greek_omega	ᾤ
+dead_iota dead_acute dead_dasia Greek_omega	ᾥ
+dead_iota dead_acute Multi_key parenleft Greek_omega	ᾥ
+dead_iota Multi_key apostrophe dead_dasia Greek_omega	ᾥ
+dead_iota Multi_key apostrophe parenleft Greek_omega	ᾥ
+Multi_key Greek_iota dead_acute dead_dasia Greek_omega	ᾥ
+Multi_key Greek_iota dead_acute parenleft Greek_omega	ᾥ
+Multi_key Greek_iota acute dead_dasia Greek_omega	ᾥ
+Multi_key Greek_iota acute parenleft Greek_omega	ᾥ
+Multi_key Greek_iota apostrophe dead_dasia Greek_omega	ᾥ
+Multi_key Greek_iota apostrophe parenleft Greek_omega	ᾥ
+dead_iota dead_tilde dead_psili Greek_omega	ᾦ
+dead_iota dead_tilde Multi_key parenright Greek_omega	ᾦ
+dead_iota Multi_key asciitilde dead_psili Greek_omega	ᾦ
+dead_iota Multi_key asciitilde parenright Greek_omega	ᾦ
+Multi_key Greek_iota dead_tilde dead_psili Greek_omega	ᾦ
+Multi_key Greek_iota dead_tilde parenright Greek_omega	ᾦ
+Multi_key Greek_iota asciitilde dead_psili Greek_omega	ᾦ
+Multi_key Greek_iota asciitilde parenright Greek_omega	ᾦ
+dead_iota dead_tilde dead_dasia Greek_omega	ᾧ
+dead_iota dead_tilde Multi_key parenleft Greek_omega	ᾧ
+dead_iota Multi_key asciitilde dead_dasia Greek_omega	ᾧ
+dead_iota Multi_key asciitilde parenleft Greek_omega	ᾧ
+Multi_key Greek_iota dead_tilde dead_dasia Greek_omega	ᾧ
+Multi_key Greek_iota dead_tilde parenleft Greek_omega	ᾧ
+Multi_key Greek_iota asciitilde dead_dasia Greek_omega	ᾧ
+Multi_key Greek_iota asciitilde parenleft Greek_omega	ᾧ
+dead_iota dead_psili Greek_OMEGA	ᾨ
+dead_iota Multi_key parenright Greek_OMEGA	ᾨ
+Multi_key Greek_iota dead_psili Greek_OMEGA	ᾨ
+Multi_key Greek_iota parenright Greek_OMEGA	ᾨ
+dead_iota dead_dasia Greek_OMEGA	ᾩ
+dead_iota Multi_key parenleft Greek_OMEGA	ᾩ
+Multi_key Greek_iota dead_dasia Greek_OMEGA	ᾩ
+Multi_key Greek_iota parenleft Greek_OMEGA	ᾩ
+dead_iota dead_grave dead_psili Greek_OMEGA	ᾪ
+dead_iota dead_grave Multi_key parenright Greek_OMEGA	ᾪ
+dead_iota Multi_key grave dead_psili Greek_OMEGA	ᾪ
+dead_iota Multi_key grave parenright Greek_OMEGA	ᾪ
+Multi_key Greek_iota dead_grave dead_psili Greek_OMEGA	ᾪ
+Multi_key Greek_iota dead_grave parenright Greek_OMEGA	ᾪ
+Multi_key Greek_iota grave dead_psili Greek_OMEGA	ᾪ
+Multi_key Greek_iota grave parenright Greek_OMEGA	ᾪ
+dead_iota dead_grave dead_dasia Greek_OMEGA	ᾫ
+dead_iota dead_grave Multi_key parenleft Greek_OMEGA	ᾫ
+dead_iota Multi_key grave dead_dasia Greek_OMEGA	ᾫ
+dead_iota Multi_key grave parenleft Greek_OMEGA	ᾫ
+Multi_key Greek_iota dead_grave dead_dasia Greek_OMEGA	ᾫ
+Multi_key Greek_iota dead_grave parenleft Greek_OMEGA	ᾫ
+Multi_key Greek_iota grave dead_dasia Greek_OMEGA	ᾫ
+Multi_key Greek_iota grave parenleft Greek_OMEGA	ᾫ
+dead_iota dead_acute dead_psili Greek_OMEGA	ᾬ
+dead_iota dead_acute Multi_key parenright Greek_OMEGA	ᾬ
+dead_iota Multi_key apostrophe dead_psili Greek_OMEGA	ᾬ
+dead_iota Multi_key apostrophe parenright Greek_OMEGA	ᾬ
+Multi_key Greek_iota dead_acute dead_psili Greek_OMEGA	ᾬ
+Multi_key Greek_iota dead_acute parenright Greek_OMEGA	ᾬ
+Multi_key Greek_iota acute dead_psili Greek_OMEGA	ᾬ
+Multi_key Greek_iota acute parenright Greek_OMEGA	ᾬ
+Multi_key Greek_iota apostrophe dead_psili Greek_OMEGA	ᾬ
+Multi_key Greek_iota apostrophe parenright Greek_OMEGA	ᾬ
+dead_iota dead_acute dead_dasia Greek_OMEGA	ᾭ
+dead_iota dead_acute Multi_key parenleft Greek_OMEGA	ᾭ
+dead_iota Multi_key apostrophe dead_dasia Greek_OMEGA	ᾭ
+dead_iota Multi_key apostrophe parenleft Greek_OMEGA	ᾭ
+Multi_key Greek_iota dead_acute dead_dasia Greek_OMEGA	ᾭ
+Multi_key Greek_iota dead_acute parenleft Greek_OMEGA	ᾭ
+Multi_key Greek_iota acute dead_dasia Greek_OMEGA	ᾭ
+Multi_key Greek_iota acute parenleft Greek_OMEGA	ᾭ
+Multi_key Greek_iota apostrophe dead_dasia Greek_OMEGA	ᾭ
+Multi_key Greek_iota apostrophe parenleft Greek_OMEGA	ᾭ
+dead_iota dead_tilde dead_psili Greek_OMEGA	ᾮ
+dead_iota dead_tilde Multi_key parenright Greek_OMEGA	ᾮ
+dead_iota Multi_key asciitilde dead_psili Greek_OMEGA	ᾮ
+dead_iota Multi_key asciitilde parenright Greek_OMEGA	ᾮ
+Multi_key Greek_iota dead_tilde dead_psili Greek_OMEGA	ᾮ
+Multi_key Greek_iota dead_tilde parenright Greek_OMEGA	ᾮ
+Multi_key Greek_iota asciitilde dead_psili Greek_OMEGA	ᾮ
+Multi_key Greek_iota asciitilde parenright Greek_OMEGA	ᾮ
+dead_iota dead_tilde dead_dasia Greek_OMEGA	ᾯ
+dead_iota dead_tilde Multi_key parenleft Greek_OMEGA	ᾯ
+dead_iota Multi_key asciitilde dead_dasia Greek_OMEGA	ᾯ
+dead_iota Multi_key asciitilde parenleft Greek_OMEGA	ᾯ
+Multi_key Greek_iota dead_tilde dead_dasia Greek_OMEGA	ᾯ
+Multi_key Greek_iota dead_tilde parenleft Greek_OMEGA	ᾯ
+Multi_key Greek_iota asciitilde dead_dasia Greek_OMEGA	ᾯ
+Multi_key Greek_iota asciitilde parenleft Greek_OMEGA	ᾯ
+dead_breve Greek_alpha	ᾰ
+Multi_key U Greek_alpha	ᾰ
+Multi_key b Greek_alpha	ᾰ
+dead_macron Greek_alpha	ᾱ
+Multi_key macron Greek_alpha	ᾱ
+Multi_key underscore Greek_alpha	ᾱ
+dead_iota dead_grave Greek_alpha	ᾲ
+dead_iota Multi_key grave Greek_alpha	ᾲ
+Multi_key Greek_iota dead_grave Greek_alpha	ᾲ
+Multi_key Greek_iota grave Greek_alpha	ᾲ
+dead_iota Greek_alpha	ᾳ
+Multi_key Greek_iota Greek_alpha	ᾳ
+dead_iota dead_acute Greek_alpha	ᾴ
+dead_iota Multi_key apostrophe Greek_alpha	ᾴ
+Multi_key Greek_iota dead_acute Greek_alpha	ᾴ
+Multi_key Greek_iota acute Greek_alpha	ᾴ
+Multi_key Greek_iota apostrophe Greek_alpha	ᾴ
+dead_tilde Greek_alpha	ᾶ
+Multi_key asciitilde Greek_alpha	ᾶ
+dead_iota dead_tilde Greek_alpha	ᾷ
+dead_iota Multi_key asciitilde Greek_alpha	ᾷ
+Multi_key Greek_iota dead_tilde Greek_alpha	ᾷ
+Multi_key Greek_iota asciitilde Greek_alpha	ᾷ
+dead_breve Greek_ALPHA	Ᾰ
+Multi_key U Greek_ALPHA	Ᾰ
+Multi_key b Greek_ALPHA	Ᾰ
+dead_macron Greek_ALPHA	Ᾱ
+Multi_key macron Greek_ALPHA	Ᾱ
+Multi_key underscore Greek_ALPHA	Ᾱ
+dead_grave Greek_ALPHA	Ὰ
+Multi_key grave Greek_ALPHA	Ὰ
+dead_iota Greek_ALPHA	ᾼ
+Multi_key Greek_iota Greek_ALPHA	ᾼ
+Multi_key diaeresis dead_tilde	῁
+Multi_key diaeresis asciitilde	῁
+dead_iota dead_grave Greek_eta	ῂ
+dead_iota Multi_key grave Greek_eta	ῂ
+Multi_key Greek_iota dead_grave Greek_eta	ῂ
+Multi_key Greek_iota grave Greek_eta	ῂ
+dead_iota Greek_eta	ῃ
+Multi_key Greek_iota Greek_eta	ῃ
+dead_iota dead_acute Greek_eta	ῄ
+dead_iota Multi_key apostrophe Greek_eta	ῄ
+Multi_key Greek_iota dead_acute Greek_eta	ῄ
+Multi_key Greek_iota acute Greek_eta	ῄ
+Multi_key Greek_iota apostrophe Greek_eta	ῄ
+dead_tilde Greek_eta	ῆ
+Multi_key asciitilde Greek_eta	ῆ
+dead_iota dead_tilde Greek_eta	ῇ
+dead_iota Multi_key asciitilde Greek_eta	ῇ
+Multi_key Greek_iota dead_tilde Greek_eta	ῇ
+Multi_key Greek_iota asciitilde Greek_eta	ῇ
+dead_grave Greek_EPSILON	Ὲ
+Multi_key grave Greek_EPSILON	Ὲ
+dead_grave Greek_ETA	Ὴ
+Multi_key grave Greek_ETA	Ὴ
+dead_iota Greek_ETA	ῌ
+Multi_key Greek_iota Greek_ETA	ῌ
+dead_breve Greek_iota	ῐ
+Multi_key U Greek_iota	ῐ
+Multi_key b Greek_iota	ῐ
+dead_macron Greek_iota	ῑ
+Multi_key macron Greek_iota	ῑ
+Multi_key underscore Greek_iota	ῑ
+dead_grave dead_diaeresis Greek_iota	ῒ
+dead_grave Multi_key quotedbl Greek_iota	ῒ
+Multi_key grave dead_diaeresis Greek_iota	ῒ
+Multi_key grave quotedbl Greek_iota	ῒ
+dead_tilde Greek_iota	ῖ
+Multi_key asciitilde Greek_iota	ῖ
+dead_tilde dead_diaeresis Greek_iota	ῗ
+dead_tilde Multi_key quotedbl Greek_iota	ῗ
+Multi_key asciitilde dead_diaeresis Greek_iota	ῗ
+Multi_key asciitilde quotedbl Greek_iota	ῗ
+dead_breve Greek_IOTA	Ῐ
+Multi_key U Greek_IOTA	Ῐ
+Multi_key b Greek_IOTA	Ῐ
+dead_macron Greek_IOTA	Ῑ
+Multi_key macron Greek_IOTA	Ῑ
+Multi_key underscore Greek_IOTA	Ῑ
+dead_grave Greek_IOTA	Ὶ
+Multi_key grave Greek_IOTA	Ὶ
+dead_breve Greek_upsilon	ῠ
+Multi_key U Greek_upsilon	ῠ
+Multi_key b Greek_upsilon	ῠ
+dead_macron Greek_upsilon	ῡ
+Multi_key macron Greek_upsilon	ῡ
+Multi_key underscore Greek_upsilon	ῡ
+dead_grave dead_diaeresis Greek_upsilon	ῢ
+dead_grave Multi_key quotedbl Greek_upsilon	ῢ
+Multi_key grave dead_diaeresis Greek_upsilon	ῢ
+Multi_key grave quotedbl Greek_upsilon	ῢ
+dead_psili Greek_rho	ῤ
+Multi_key parenright Greek_rho	ῤ
+dead_dasia Greek_rho	ῥ
+Multi_key parenleft Greek_rho	ῥ
+dead_tilde Greek_upsilon	ῦ
+Multi_key asciitilde Greek_upsilon	ῦ
+dead_tilde dead_diaeresis Greek_upsilon	ῧ
+dead_tilde Multi_key quotedbl Greek_upsilon	ῧ
+Multi_key asciitilde dead_diaeresis Greek_upsilon	ῧ
+Multi_key asciitilde quotedbl Greek_upsilon	ῧ
+dead_breve Greek_UPSILON	Ῠ
+Multi_key U Greek_UPSILON	Ῠ
+Multi_key b Greek_UPSILON	Ῠ
+dead_macron Greek_UPSILON	Ῡ
+Multi_key macron Greek_UPSILON	Ῡ
+Multi_key underscore Greek_UPSILON	Ῡ
+dead_grave Greek_UPSILON	Ὺ
+Multi_key grave Greek_UPSILON	Ὺ
+dead_dasia Greek_RHO	Ῥ
+Multi_key parenleft Greek_RHO	Ῥ
+Multi_key diaeresis dead_grave	῭
+Multi_key diaeresis grave	῭
+dead_iota dead_grave Greek_omega	ῲ
+dead_iota Multi_key grave Greek_omega	ῲ
+Multi_key Greek_iota dead_grave Greek_omega	ῲ
+Multi_key Greek_iota grave Greek_omega	ῲ
+dead_iota Greek_omega	ῳ
+Multi_key Greek_iota Greek_omega	ῳ
+dead_iota dead_acute Greek_omega	ῴ
+dead_iota Multi_key apostrophe Greek_omega	ῴ
+Multi_key Greek_iota dead_acute Greek_omega	ῴ
+Multi_key Greek_iota acute Greek_omega	ῴ
+Multi_key Greek_iota apostrophe Greek_omega	ῴ
+dead_tilde Greek_omega	ῶ
+Multi_key asciitilde Greek_omega	ῶ
+dead_iota dead_tilde Greek_omega	ῷ
+dead_iota Multi_key asciitilde Greek_omega	ῷ
+Multi_key Greek_iota dead_tilde Greek_omega	ῷ
+Multi_key Greek_iota asciitilde Greek_omega	ῷ
+dead_grave Greek_OMICRON	Ὸ
+Multi_key grave Greek_OMICRON	Ὸ
+dead_grave Greek_OMEGA	Ὼ
+Multi_key grave Greek_OMEGA	Ὼ
+dead_iota Greek_OMEGA	ῼ
+Multi_key Greek_iota Greek_OMEGA	ῼ
+dead_circumflex 0	⁰
+Multi_key asciicircum 0	⁰
+dead_circumflex KP_0	⁰
+Multi_key asciicircum KP_0	⁰
+dead_circumflex Multi_key underscore i	ⁱ
+Multi_key asciicircum underscore i	ⁱ
+dead_circumflex 4	⁴
+Multi_key asciicircum 4	⁴
+dead_circumflex KP_4	⁴
+Multi_key asciicircum KP_4	⁴
+dead_circumflex 5	⁵
+Multi_key asciicircum 5	⁵
+dead_circumflex KP_5	⁵
+Multi_key asciicircum KP_5	⁵
+dead_circumflex 6	⁶
+Multi_key asciicircum 6	⁶
+dead_circumflex KP_6	⁶
+Multi_key asciicircum KP_6	⁶
+dead_circumflex 7	⁷
+Multi_key asciicircum 7	⁷
+dead_circumflex KP_7	⁷
+Multi_key asciicircum KP_7	⁷
+dead_circumflex 8	⁸
+Multi_key asciicircum 8	⁸
+dead_circumflex KP_8	⁸
+Multi_key asciicircum KP_8	⁸
+dead_circumflex 9	⁹
+Multi_key asciicircum 9	⁹
+dead_circumflex KP_9	⁹
+Multi_key asciicircum KP_9	⁹
+dead_circumflex plus	⁺
+Multi_key asciicircum plus	⁺
+dead_circumflex KP_Add	⁺
+Multi_key asciicircum KP_Add	⁺
+dead_circumflex minus	⁻
+Multi_key asciicircum minus	⁻
+dead_circumflex U2212	⁻
+Multi_key asciicircum U2212	⁻
+dead_circumflex equal	⁼
+Multi_key asciicircum equal	⁼
+dead_circumflex KP_Equal	⁼
+Multi_key asciicircum KP_Equal	⁼
+dead_circumflex parenleft	⁽
+Multi_key asciicircum parenleft	⁽
+dead_circumflex parenright	⁾
+Multi_key asciicircum parenright	⁾
+dead_circumflex Multi_key underscore n	ⁿ
+Multi_key asciicircum underscore n	ⁿ
+dead_caron 0	₀
+Multi_key underscore 0	₀
+Multi_key underscore KP_0	₀
+dead_caron 1	₁
+Multi_key underscore 1	₁
+Multi_key underscore KP_1	₁
+dead_caron 2	₂
+Multi_key underscore 2	₂
+Multi_key underscore KP_2	₂
+dead_caron 3	₃
+Multi_key underscore 3	₃
+Multi_key underscore KP_3	₃
+dead_caron 4	₄
+Multi_key underscore 4	₄
+Multi_key underscore KP_4	₄
+dead_caron 5	₅
+Multi_key underscore 5	₅
+Multi_key underscore KP_5	₅
+dead_caron 6	₆
+Multi_key underscore 6	₆
+Multi_key underscore KP_6	₆
+dead_caron 7	₇
+Multi_key underscore 7	₇
+Multi_key underscore KP_7	₇
+dead_caron 8	₈
+Multi_key underscore 8	₈
+Multi_key underscore KP_8	₈
+dead_caron 9	₉
+Multi_key underscore 9	₉
+Multi_key underscore KP_9	₉
+dead_caron plus	₊
+Multi_key underscore plus	₊
+Multi_key underscore KP_Add	₊
+dead_caron minus	₋
+Multi_key underscore minus	₋
+Multi_key underscore U2212	₋
+dead_caron equal	₌
+Multi_key underscore equal	₌
+Multi_key underscore KP_Equal	₌
+dead_caron parenleft	₍
+Multi_key underscore parenleft	₍
+dead_caron parenright	₎
+Multi_key underscore parenright	₎
+Multi_key C C	ℂ
+Multi_key N N	ℕ
+Multi_key Q Q	ℚ
+Multi_key R R	ℝ
+Multi_key Z Z	ℤ
+dead_circumflex Multi_key S M	℠
+Multi_key S M	℠
+dead_circumflex Multi_key s m	℠
+Multi_key s m	℠
+dead_circumflex Multi_key T M	™
+Multi_key T M	™
+dead_circumflex Multi_key t m	™
+Multi_key t m	™
+Multi_key 1 7	⅐
+Multi_key 1 9	⅑
+Multi_key 1 1 0	⅒
+Multi_key 1 3	⅓
+Multi_key 2 3	⅔
+Multi_key 1 5	⅕
+Multi_key 2 5	⅖
+Multi_key 3 5	⅗
+Multi_key 4 5	⅘
+Multi_key 1 6	⅙
+Multi_key 5 6	⅚
+Multi_key 1 8	⅛
+Multi_key 3 8	⅜
+Multi_key 5 8	⅝
+Multi_key 7 8	⅞
+Multi_key 0 3	↉
+Multi_key slash leftarrow	↚
+Multi_key KP_Divide leftarrow	↚
+Multi_key slash rightarrow	↛
+Multi_key KP_Divide rightarrow	↛
+Multi_key slash U2194	↮
+Multi_key KP_Divide U2194	↮
+Multi_key less minus	←
+Multi_key bar dead_circumflex	↑
+Multi_key dead_circumflex bar	↑
+Multi_key bar asciicircum	↑
+Multi_key asciicircum bar	↑
+Multi_key minus greater	→
+Multi_key bar v	↓
+Multi_key v bar	↓
+Multi_key equal less	⇐
+Multi_key equal asciicircum	⇑
+Multi_key equal greater	⇒
+Multi_key equal v	⇓
+Multi_key U2203 slash	∄
+Multi_key braceleft braceright	∅
+Multi_key U2208 slash	∉
+Multi_key U220B slash	∌
+Multi_key minus underscore	−
+Multi_key U2223 slash	∤
+Multi_key U2225 slash	∦
+Multi_key U223C slash	≁
+Multi_key U2243 slash	≄
+Multi_key approximate slash	≇
+Multi_key U2248 slash	≉
+Multi_key slash equal	≠
+Multi_key equal slash	≠
+Multi_key KP_Equal slash	≠
+Multi_key identical slash	≢
+Multi_key less equal	≤
+Multi_key greater equal	≥
+Multi_key U224D slash	≭
+Multi_key less slash	≮
+Multi_key greater slash	≯
+Multi_key lessthanequal slash	≰
+Multi_key greaterthanequal slash	≱
+Multi_key U2272 slash	≴
+Multi_key U2273 slash	≵
+Multi_key U2276 slash	≸
+Multi_key U2277 slash	≹
+Multi_key U227A slash	⊀
+Multi_key U227B slash	⊁
+Multi_key includedin slash	⊄
+Multi_key includes slash	⊅
+Multi_key U2286 slash	⊈
+Multi_key U2287 slash	⊉
+Multi_key righttack slash	⊬
+Multi_key U22A8 slash	⊭
+Multi_key U22A9 slash	⊮
+Multi_key U22AB slash	⊯
+Multi_key U227C slash	⋠
+Multi_key U227D slash	⋡
+Multi_key U2291 slash	⋢
+Multi_key U2292 slash	⋣
+Multi_key U22B2 slash	⋪
+Multi_key U22B3 slash	⋫
+Multi_key U22B4 slash	⋬
+Multi_key U22B5 slash	⋭
+Multi_key d i	⌀
+Multi_key parenleft 1 parenright	①
+Multi_key parenleft KP_1 parenright	①
+Multi_key parenleft 2 parenright	②
+Multi_key parenleft KP_2 parenright	②
+Multi_key parenleft 3 parenright	③
+Multi_key parenleft KP_3 parenright	③
+Multi_key parenleft 4 parenright	④
+Multi_key parenleft KP_4 parenright	④
+Multi_key parenleft 5 parenright	⑤
+Multi_key parenleft KP_5 parenright	⑤
+Multi_key parenleft 6 parenright	⑥
+Multi_key parenleft KP_6 parenright	⑥
+Multi_key parenleft 7 parenright	⑦
+Multi_key parenleft KP_7 parenright	⑦
+Multi_key parenleft 8 parenright	⑧
+Multi_key parenleft KP_8 parenright	⑧
+Multi_key parenleft 9 parenright	⑨
+Multi_key parenleft KP_9 parenright	⑨
+Multi_key parenleft 1 0 parenright	⑩
+Multi_key parenleft KP_1 KP_0 parenright	⑩
+Multi_key parenleft 1 1 parenright	⑪
+Multi_key parenleft KP_1 KP_1 parenright	⑪
+Multi_key parenleft 1 2 parenright	⑫
+Multi_key parenleft KP_1 KP_2 parenright	⑫
+Multi_key parenleft 1 3 parenright	⑬
+Multi_key parenleft KP_1 KP_3 parenright	⑬
+Multi_key parenleft 1 4 parenright	⑭
+Multi_key parenleft KP_1 KP_4 parenright	⑭
+Multi_key parenleft 1 5 parenright	⑮
+Multi_key parenleft KP_1 KP_5 parenright	⑮
+Multi_key parenleft 1 6 parenright	⑯
+Multi_key parenleft KP_1 KP_6 parenright	⑯
+Multi_key parenleft 1 7 parenright	⑰
+Multi_key parenleft KP_1 KP_7 parenright	⑰
+Multi_key parenleft 1 8 parenright	⑱
+Multi_key parenleft KP_1 KP_8 parenright	⑱
+Multi_key parenleft 1 9 parenright	⑲
+Multi_key parenleft KP_1 KP_9 parenright	⑲
+Multi_key parenleft 2 0 parenright	⑳
+Multi_key parenleft KP_2 KP_0 parenright	⑳
+Multi_key parenleft A parenright	Ⓐ
+Multi_key parenleft B parenright	Ⓑ
+Multi_key parenleft C parenright	Ⓒ
+Multi_key parenleft D parenright	Ⓓ
+Multi_key parenleft E parenright	Ⓔ
+Multi_key parenleft F parenright	Ⓕ
+Multi_key parenleft G parenright	Ⓖ
+Multi_key parenleft H parenright	Ⓗ
+Multi_key parenleft I parenright	Ⓘ
+Multi_key parenleft J parenright	Ⓙ
+Multi_key parenleft K parenright	Ⓚ
+Multi_key parenleft L parenright	Ⓛ
+Multi_key parenleft M parenright	Ⓜ
+Multi_key parenleft N parenright	Ⓝ
+Multi_key parenleft O parenright	Ⓞ
+Multi_key parenleft P parenright	Ⓟ
+Multi_key parenleft Q parenright	Ⓠ
+Multi_key parenleft R parenright	Ⓡ
+Multi_key parenleft S parenright	Ⓢ
+Multi_key parenleft T parenright	Ⓣ
+Multi_key parenleft U parenright	Ⓤ
+Multi_key parenleft V parenright	Ⓥ
+Multi_key parenleft W parenright	Ⓦ
+Multi_key parenleft X parenright	Ⓧ
+Multi_key parenleft Y parenright	Ⓨ
+Multi_key parenleft Z parenright	Ⓩ
+Multi_key parenleft a parenright	ⓐ
+Multi_key parenleft b parenright	ⓑ
+Multi_key parenleft c parenright	ⓒ
+Multi_key parenleft d parenright	ⓓ
+Multi_key parenleft e parenright	ⓔ
+Multi_key parenleft f parenright	ⓕ
+Multi_key parenleft g parenright	ⓖ
+Multi_key parenleft h parenright	ⓗ
+Multi_key parenleft i parenright	ⓘ
+Multi_key parenleft j parenright	ⓙ
+Multi_key parenleft k parenright	ⓚ
+Multi_key parenleft l parenright	ⓛ
+Multi_key parenleft m parenright	ⓜ
+Multi_key parenleft n parenright	ⓝ
+Multi_key parenleft o parenright	ⓞ
+Multi_key parenleft p parenright	ⓟ
+Multi_key parenleft q parenright	ⓠ
+Multi_key parenleft r parenright	ⓡ
+Multi_key parenleft s parenright	ⓢ
+Multi_key parenleft t parenright	ⓣ
+Multi_key parenleft u parenright	ⓤ
+Multi_key parenleft v parenright	ⓥ
+Multi_key parenleft w parenright	ⓦ
+Multi_key parenleft x parenright	ⓧ
+Multi_key parenleft y parenright	ⓨ
+Multi_key parenleft z parenright	ⓩ
+Multi_key parenleft 0 parenright	⓪
+Multi_key parenleft KP_0 parenright	⓪
+dead_belowdot plus	⨥
+dead_belowtilde plus	⨦
+dead_belowdot minus	⨪
+dead_belowdot equal	⩦
+dead_diaeresis dead_belowdiaeresis equal	⩷
+dead_belowdiaeresis dead_diaeresis equal	⩷
+Multi_key U2ADD slash	⫝̸
+dead_belowring bar	⫰
+dead_voiced_sound U304B	が
+dead_voiced_sound U304D	ぎ
+dead_voiced_sound U304F	ぐ
+dead_voiced_sound U3051	げ
+dead_voiced_sound U3053	ご
+dead_voiced_sound U3055	ざ
+dead_voiced_sound U3057	じ
+dead_voiced_sound U3059	ず
+dead_voiced_sound U305B	ぜ
+dead_voiced_sound U305D	ぞ
+dead_voiced_sound U305F	だ
+dead_voiced_sound U3061	ぢ
+dead_voiced_sound U3064	づ
+dead_voiced_sound U3066	で
+dead_voiced_sound U3068	ど
+dead_voiced_sound U306F	ば
+dead_semivoiced_sound U306F	ぱ
+dead_voiced_sound U3072	び
+dead_semivoiced_sound U3072	ぴ
+dead_voiced_sound U3075	ぶ
+dead_semivoiced_sound U3075	ぷ
+dead_voiced_sound U3078	べ
+dead_semivoiced_sound U3078	ぺ
+dead_voiced_sound U307B	ぼ
+dead_semivoiced_sound U307B	ぽ
+dead_voiced_sound U3046	ゔ
+dead_voiced_sound U309D	ゞ
+dead_voiced_sound kana_KA	ガ
+dead_voiced_sound kana_KI	ギ
+dead_voiced_sound kana_KU	グ
+dead_voiced_sound kana_KE	ゲ
+dead_voiced_sound kana_KO	ゴ
+dead_voiced_sound kana_SA	ザ
+dead_voiced_sound kana_SHI	ジ
+dead_voiced_sound kana_SU	ズ
+dead_voiced_sound kana_SE	ゼ
+dead_voiced_sound kana_SO	ゾ
+dead_voiced_sound kana_TA	ダ
+dead_voiced_sound kana_CHI	ヂ
+dead_voiced_sound kana_TSU	ヅ
+dead_voiced_sound kana_TE	デ
+dead_voiced_sound kana_TO	ド
+dead_voiced_sound kana_HA	バ
+dead_semivoiced_sound kana_HA	パ
+dead_voiced_sound kana_HI	ビ
+dead_semivoiced_sound kana_HI	ピ
+dead_voiced_sound kana_FU	ブ
+dead_semivoiced_sound kana_FU	プ
+dead_voiced_sound kana_HE	ベ
+dead_semivoiced_sound kana_HE	ペ
+dead_voiced_sound kana_HO	ボ
+dead_semivoiced_sound kana_HO	ポ
+dead_voiced_sound kana_U	ヴ
+dead_voiced_sound kana_WA	ヷ
+dead_voiced_sound U30F0	ヸ
+dead_voiced_sound U30F1	ヹ
+dead_voiced_sound kana_WO	ヺ
+dead_voiced_sound U30FD	ヾ
+dead_circumflex U4E00	㆒
+Multi_key asciicircum U4E00	㆒
+dead_circumflex U4E8C	㆓
+Multi_key asciicircum U4E8C	㆓
+dead_circumflex U4E09	㆔
+Multi_key asciicircum U4E09	㆔
+dead_circumflex U56DB	㆕
+Multi_key asciicircum U56DB	㆕
+dead_circumflex U4E0A	㆖
+Multi_key asciicircum U4E0A	㆖
+dead_circumflex U4E2D	㆗
+Multi_key asciicircum U4E2D	㆗
+dead_circumflex U4E0B	㆘
+Multi_key asciicircum U4E0B	㆘
+dead_circumflex U7532	㆙
+Multi_key asciicircum U7532	㆙
+dead_circumflex U4E59	㆚
+Multi_key asciicircum U4E59	㆚
+dead_circumflex U4E19	㆛
+Multi_key asciicircum U4E19	㆛
+dead_circumflex U4E01	㆜
+Multi_key asciicircum U4E01	㆜
+dead_circumflex U5929	㆝
+Multi_key asciicircum U5929	㆝
+dead_circumflex U5730	㆞
+Multi_key asciicircum U5730	㆞
+dead_circumflex U4EBA	㆟
+Multi_key asciicircum U4EBA	㆟
+Multi_key parenleft 2 1 parenright	㉑
+Multi_key parenleft KP_2 KP_1 parenright	㉑
+Multi_key parenleft 2 2 parenright	㉒
+Multi_key parenleft KP_2 KP_2 parenright	㉒
+Multi_key parenleft 2 3 parenright	㉓
+Multi_key parenleft KP_2 KP_3 parenright	㉓
+Multi_key parenleft 2 4 parenright	㉔
+Multi_key parenleft KP_2 KP_4 parenright	㉔
+Multi_key parenleft 2 5 parenright	㉕
+Multi_key parenleft KP_2 KP_5 parenright	㉕
+Multi_key parenleft 2 6 parenright	㉖
+Multi_key parenleft KP_2 KP_6 parenright	㉖
+Multi_key parenleft 2 7 parenright	㉗
+Multi_key parenleft KP_2 KP_7 parenright	㉗
+Multi_key parenleft 2 8 parenright	㉘
+Multi_key parenleft KP_2 KP_8 parenright	㉘
+Multi_key parenleft 2 9 parenright	㉙
+Multi_key parenleft KP_2 KP_9 parenright	㉙
+Multi_key parenleft 3 0 parenright	㉚
+Multi_key parenleft KP_3 KP_0 parenright	㉚
+Multi_key parenleft 3 1 parenright	㉛
+Multi_key parenleft KP_3 KP_1 parenright	㉛
+Multi_key parenleft 3 2 parenright	㉜
+Multi_key parenleft KP_3 KP_2 parenright	㉜
+Multi_key parenleft 3 3 parenright	㉝
+Multi_key parenleft KP_3 KP_3 parenright	㉝
+Multi_key parenleft 3 4 parenright	㉞
+Multi_key parenleft KP_3 KP_4 parenright	㉞
+Multi_key parenleft 3 5 parenright	㉟
+Multi_key parenleft KP_3 KP_5 parenright	㉟
+Multi_key parenleft U1100 parenright	㉠
+Multi_key parenleft U1102 parenright	㉡
+Multi_key parenleft U1103 parenright	㉢
+Multi_key parenleft U1105 parenright	㉣
+Multi_key parenleft U1106 parenright	㉤
+Multi_key parenleft U1107 parenright	㉥
+Multi_key parenleft U1109 parenright	㉦
+Multi_key parenleft U110B parenright	㉧
+Multi_key parenleft U110C parenright	㉨
+Multi_key parenleft U110E parenright	㉩
+Multi_key parenleft U110F parenright	㉪
+Multi_key parenleft U1110 parenright	㉫
+Multi_key parenleft U1111 parenright	㉬
+Multi_key parenleft U1112 parenright	㉭
+Multi_key parenleft U1100 U1161 parenright	㉮
+Multi_key parenleft U1102 U1161 parenright	㉯
+Multi_key parenleft U1103 U1161 parenright	㉰
+Multi_key parenleft U1105 U1161 parenright	㉱
+Multi_key parenleft U1106 U1161 parenright	㉲
+Multi_key parenleft U1107 U1161 parenright	㉳
+Multi_key parenleft U1109 U1161 parenright	㉴
+Multi_key parenleft U110B U1161 parenright	㉵
+Multi_key parenleft U110C U1161 parenright	㉶
+Multi_key parenleft U110E U1161 parenright	㉷
+Multi_key parenleft U110F U1161 parenright	㉸
+Multi_key parenleft U1110 U1161 parenright	㉹
+Multi_key parenleft U1111 U1161 parenright	㉺
+Multi_key parenleft U1112 U1161 parenright	㉻
+Multi_key parenleft U4E00 parenright	㊀
+Multi_key parenleft U4E8C parenright	㊁
+Multi_key parenleft U4E09 parenright	㊂
+Multi_key parenleft U56DB parenright	㊃
+Multi_key parenleft U4E94 parenright	㊄
+Multi_key parenleft U516D parenright	㊅
+Multi_key parenleft U4E03 parenright	㊆
+Multi_key parenleft U516B parenright	㊇
+Multi_key parenleft U4E5D parenright	㊈
+Multi_key parenleft U5341 parenright	㊉
+Multi_key parenleft U6708 parenright	㊊
+Multi_key parenleft U706B parenright	㊋
+Multi_key parenleft U6C34 parenright	㊌
+Multi_key parenleft U6728 parenright	㊍
+Multi_key parenleft U91D1 parenright	㊎
+Multi_key parenleft U571F parenright	㊏
+Multi_key parenleft U65E5 parenright	㊐
+Multi_key parenleft U682A parenright	㊑
+Multi_key parenleft U6709 parenright	㊒
+Multi_key parenleft U793E parenright	㊓
+Multi_key parenleft U540D parenright	㊔
+Multi_key parenleft U7279 parenright	㊕
+Multi_key parenleft U8CA1 parenright	㊖
+Multi_key parenleft U795D parenright	㊗
+Multi_key parenleft U52B4 parenright	㊘
+Multi_key parenleft U79D8 parenright	㊙
+Multi_key parenleft U7537 parenright	㊚
+Multi_key parenleft U5973 parenright	㊛
+Multi_key parenleft U9069 parenright	㊜
+Multi_key parenleft U512A parenright	㊝
+Multi_key parenleft U5370 parenright	㊞
+Multi_key parenleft U6CE8 parenright	㊟
+Multi_key parenleft U9805 parenright	㊠
+Multi_key parenleft U4F11 parenright	㊡
+Multi_key parenleft U5199 parenright	㊢
+Multi_key parenleft U6B63 parenright	㊣
+Multi_key parenleft U4E0A parenright	㊤
+Multi_key parenleft U4E2D parenright	㊥
+Multi_key parenleft U4E0B parenright	㊦
+Multi_key parenleft U5DE6 parenright	㊧
+Multi_key parenleft U53F3 parenright	㊨
+Multi_key parenleft U533B parenright	㊩
+Multi_key parenleft U5B97 parenright	㊪
+Multi_key parenleft U5B66 parenright	㊫
+Multi_key parenleft U76E3 parenright	㊬
+Multi_key parenleft U4F01 parenright	㊭
+Multi_key parenleft U8CC7 parenright	㊮
+Multi_key parenleft U5354 parenright	㊯
+Multi_key parenleft U591C parenright	㊰
+Multi_key parenleft 3 6 parenright	㊱
+Multi_key parenleft KP_3 KP_6 parenright	㊱
+Multi_key parenleft 3 7 parenright	㊲
+Multi_key parenleft KP_3 KP_7 parenright	㊲
+Multi_key parenleft 3 8 parenright	㊳
+Multi_key parenleft KP_3 KP_8 parenright	㊳
+Multi_key parenleft 3 9 parenright	㊴
+Multi_key parenleft KP_3 KP_9 parenright	㊴
+Multi_key parenleft 4 0 parenright	㊵
+Multi_key parenleft KP_4 KP_0 parenright	㊵
+Multi_key parenleft 4 1 parenright	㊶
+Multi_key parenleft KP_4 KP_1 parenright	㊶
+Multi_key parenleft 4 2 parenright	㊷
+Multi_key parenleft KP_4 KP_2 parenright	㊷
+Multi_key parenleft 4 3 parenright	㊸
+Multi_key parenleft KP_4 KP_3 parenright	㊸
+Multi_key parenleft 4 4 parenright	㊹
+Multi_key parenleft KP_4 KP_4 parenright	㊹
+Multi_key parenleft 4 5 parenright	㊺
+Multi_key parenleft KP_4 KP_5 parenright	㊺
+Multi_key parenleft 4 6 parenright	㊻
+Multi_key parenleft KP_4 KP_6 parenright	㊻
+Multi_key parenleft 4 7 parenright	㊼
+Multi_key parenleft KP_4 KP_7 parenright	㊼
+Multi_key parenleft 4 8 parenright	㊽
+Multi_key parenleft KP_4 KP_8 parenright	㊽
+Multi_key parenleft 4 9 parenright	㊾
+Multi_key parenleft KP_4 KP_9 parenright	㊾
+Multi_key parenleft 5 0 parenright	㊿
+Multi_key parenleft KP_5 KP_0 parenright	㊿
+Multi_key parenleft kana_A parenright	㋐
+Multi_key parenleft kana_I parenright	㋑
+Multi_key parenleft kana_U parenright	㋒
+Multi_key parenleft kana_E parenright	㋓
+Multi_key parenleft kana_O parenright	㋔
+Multi_key parenleft kana_KA parenright	㋕
+Multi_key parenleft kana_KI parenright	㋖
+Multi_key parenleft kana_KU parenright	㋗
+Multi_key parenleft kana_KE parenright	㋘
+Multi_key parenleft kana_KO parenright	㋙
+Multi_key parenleft kana_SA parenright	㋚
+Multi_key parenleft kana_SHI parenright	㋛
+Multi_key parenleft kana_SU parenright	㋜
+Multi_key parenleft kana_SE parenright	㋝
+Multi_key parenleft kana_SO parenright	㋞
+Multi_key parenleft kana_TA parenright	㋟
+Multi_key parenleft kana_CHI parenright	㋠
+Multi_key parenleft kana_TSU parenright	㋡
+Multi_key parenleft kana_TE parenright	㋢
+Multi_key parenleft kana_TO parenright	㋣
+Multi_key parenleft kana_NA parenright	㋤
+Multi_key parenleft kana_NI parenright	㋥
+Multi_key parenleft kana_NU parenright	㋦
+Multi_key parenleft kana_NE parenright	㋧
+Multi_key parenleft kana_NO parenright	㋨
+Multi_key parenleft kana_HA parenright	㋩
+Multi_key parenleft kana_HI parenright	㋪
+Multi_key parenleft kana_FU parenright	㋫
+Multi_key parenleft kana_HE parenright	㋬
+Multi_key parenleft kana_HO parenright	㋭
+Multi_key parenleft kana_MA parenright	㋮
+Multi_key parenleft kana_MI parenright	㋯
+Multi_key parenleft kana_MU parenright	㋰
+Multi_key parenleft kana_ME parenright	㋱
+Multi_key parenleft kana_MO parenright	㋲
+Multi_key parenleft kana_YA parenright	㋳
+Multi_key parenleft kana_YU parenright	㋴
+Multi_key parenleft kana_YO parenright	㋵
+Multi_key parenleft kana_RA parenright	㋶
+Multi_key parenleft kana_RI parenright	㋷
+Multi_key parenleft kana_RU parenright	㋸
+Multi_key parenleft kana_RE parenright	㋹
+Multi_key parenleft kana_RO parenright	㋺
+Multi_key parenleft kana_WA parenright	㋻
+Multi_key parenleft U30F0 parenright	㋼
+Multi_key parenleft U30F1 parenright	㋽
+Multi_key parenleft kana_WO parenright	㋾
+Multi_key U05B4 hebrew_yod	יִ
+Multi_key U05B7 U05F2	ײַ
+Multi_key U05C1 hebrew_shin	שׁ
+Multi_key U05C2 hebrew_shin	שׂ
+Multi_key U05C1 UFB49	שּׁ
+Multi_key U05C1 U05BC hebrew_shin	שּׁ
+Multi_key U05C2 UFB49	שּׂ
+Multi_key U05C2 U05BC hebrew_shin	שּׂ
+Multi_key U05B7 hebrew_aleph	אַ
+Multi_key U05B8 hebrew_aleph	אָ
+Multi_key U05BC hebrew_aleph	אּ
+Multi_key U05BC hebrew_bet	בּ
+Multi_key U05BC hebrew_gimel	גּ
+Multi_key U05BC hebrew_dalet	דּ
+Multi_key U05BC hebrew_he	הּ
+Multi_key U05BC hebrew_waw	וּ
+Multi_key U05BC hebrew_zain	זּ
+Multi_key U05BC hebrew_tet	טּ
+Multi_key U05BC hebrew_yod	יּ
+Multi_key U05BC hebrew_finalkaph	ךּ
+Multi_key U05BC hebrew_kaph	כּ
+Multi_key U05BC hebrew_lamed	לּ
+Multi_key U05BC hebrew_mem	מּ
+Multi_key U05BC hebrew_nun	נּ
+Multi_key U05BC hebrew_samech	סּ
+Multi_key U05BC hebrew_finalpe	ףּ
+Multi_key U05BC hebrew_pe	פּ
+Multi_key U05BC hebrew_zade	צּ
+Multi_key U05BC hebrew_qoph	קּ
+Multi_key U05BC hebrew_resh	רּ
+Multi_key U05BC hebrew_shin	שּ
+Multi_key U05BC hebrew_taw	תּ
+Multi_key U05B9 hebrew_waw	וֹ
+Multi_key U05BF hebrew_bet	בֿ
+Multi_key U05BF hebrew_kaph	כֿ
+Multi_key U05BF hebrew_pe	פֿ
+Multi_key U1D157 U1D165	𝅗𝅥
+Multi_key U1D158 U1D165	𝅘𝅥
+Multi_key U1D15F U1D16E	𝅘𝅥𝅮
+Multi_key U1D15F U1D16F	𝅘𝅥𝅯
+Multi_key U1D15F U1D170	𝅘𝅥𝅰
+Multi_key U1D15F U1D171	𝅘𝅥𝅱
+Multi_key U1D15F U1D172	𝅘𝅥𝅲
+Multi_key U1D1B9 U1D165	𝆹𝅥
+Multi_key U1D1BA U1D165	𝆺𝅥
+Multi_key U1D1BB U1D16E	𝆹𝅥𝅮
+Multi_key U1D1BC U1D16E	𝆺𝅥𝅮
+Multi_key U1D1BB U1D16F	𝆹𝅥𝅯
+Multi_key U1D1BC U1D16F	𝆺𝅥𝅯
+dead_abovedot j	ȷ
+dead_abovedot L	Ŀ
+dead_abovedot l	ŀ
+dead_abovedot nobreakspace	̇
+dead_abovering Aacute	Ǻ
+dead_abovering aacute	ǻ
+dead_abovering nobreakspace	̊
+dead_acute V	Ǘ
+dead_acute v	ǘ
+dead_acute nobreakspace	́
+dead_belowdot dead_belowdot	̣
+dead_belowdot nobreakspace	̣
+dead_belowdot space	̣
+dead_breve Aacute	Ắ
+dead_breve aacute	ắ
+dead_breve Agrave	Ằ
+dead_breve agrave	ằ
+dead_breve Atilde	Ẵ
+dead_breve atilde	ẵ
+dead_breve nobreakspace	̆
+dead_caron U01F2	ǅ
+dead_caron V	Ǚ
+dead_caron v	ǚ
+dead_caron nobreakspace	̌
+dead_cedilla Cacute	Ḉ
+dead_cedilla cacute	ḉ
+dead_cedilla U0114	Ḝ
+dead_cedilla U0115	ḝ
+dead_cedilla nobreakspace	̧
+dead_circumflex Aacute	Ấ
+dead_circumflex aacute	ấ
+dead_circumflex Agrave	Ầ
+dead_circumflex agrave	ầ
+dead_circumflex Atilde	Ẫ
+dead_circumflex atilde	ẫ
+dead_circumflex Eacute	Ế
+dead_circumflex eacute	ế
+dead_circumflex Egrave	Ề
+dead_circumflex egrave	ề
+dead_circumflex Etilde	Ễ
+dead_circumflex etilde	ễ
+dead_circumflex Oacute	Ố
+dead_circumflex oacute	ố
+dead_circumflex Ograve	Ồ
+dead_circumflex ograve	ồ
+dead_circumflex Otilde	Ỗ
+dead_circumflex otilde	ỗ
+dead_circumflex nobreakspace	̂
+dead_belowcomma dead_belowcomma	,
+dead_belowcomma nobreakspace	̦
+dead_belowcomma space	,
+dead_currency A	₳
+dead_currency a	؋
+dead_currency B	₱
+dead_currency b	฿
+dead_currency C	₡
+dead_currency c	¢
+dead_currency Ccedilla	₵
+dead_currency ccedilla	₵
+dead_currency dead_cedilla C	₵
+dead_currency dead_cedilla c	₵
+dead_currency D	₯
+dead_currency d	₫
+dead_currency E	₠
+dead_currency e	€
+dead_currency F	₣
+dead_currency f	ƒ
+dead_currency G	₲
+dead_currency g	₲
+dead_currency H	₴
+dead_currency h	₴
+dead_currency I	៛
+dead_currency i	﷼
+dead_currency K	₭
+dead_currency k	₭
+dead_currency L	₤
+dead_currency l	£
+dead_currency M	ℳ
+dead_currency m	₥
+dead_currency N	₦
+dead_currency n	₦
+dead_currency O	૱
+dead_currency o	௹
+dead_currency P	₧
+dead_currency p	₰
+dead_currency r	₢
+dead_currency R	₨
+dead_currency S	$
+dead_currency s	₪
+dead_currency T	₮
+dead_currency t	৳
+dead_currency THORN	৲
+dead_currency thorn	৲
+dead_currency U	圓
+dead_currency u	元
+dead_currency W	₩
+dead_currency w	₩
+dead_currency Y	円
+dead_currency y	¥
+dead_currency dead_currency	¤
+dead_currency nobreakspace	¤
+dead_currency space	¤
+dead_diaeresis Iacute	Ḯ
+dead_diaeresis iacute	ḯ
+dead_diaeresis Uacute	Ǘ
+dead_diaeresis uacute	ǘ
+dead_diaeresis Ugrave	Ǜ
+dead_diaeresis ugrave	ǜ
+dead_diaeresis nobreakspace	̈
+dead_doubleacute nobreakspace	̋
+dead_grave V	Ǜ
+dead_grave v	ǜ
+dead_grave nobreakspace	̀
+dead_greek A	Α
+dead_greek a	α
+dead_greek B	Β
+dead_greek b	β
+dead_greek D	Δ
+dead_greek d	δ
+dead_greek E	Ε
+dead_greek e	ε
+dead_greek F	Φ
+dead_greek f	φ
+dead_greek G	Γ
+dead_greek g	γ
+dead_greek H	Η
+dead_greek h	η
+dead_greek I	Ι
+dead_greek i	ι
+dead_greek J	Θ
+dead_greek j	θ
+dead_greek K	Κ
+dead_greek k	κ
+dead_greek L	Λ
+dead_greek l	λ
+dead_greek M	Μ
+dead_greek m	μ
+dead_greek N	Ν
+dead_greek n	ν
+dead_greek O	Ο
+dead_greek o	ο
+dead_greek P	Π
+dead_greek p	π
+dead_greek Q	Χ
+dead_greek q	χ
+dead_greek R	Ρ
+dead_greek r	ρ
+dead_greek S	Σ
+dead_greek s	σ
+dead_greek T	Τ
+dead_greek t	τ
+dead_greek U	Υ
+dead_greek u	υ
+dead_greek W	Ω
+dead_greek w	ω
+dead_greek X	Ξ
+dead_greek x	ξ
+dead_greek Y	Ψ
+dead_greek y	ψ
+dead_greek Z	Ζ
+dead_greek z	ζ
+dead_greek dead_greek	µ
+dead_greek nobreakspace	µ
+dead_greek space	µ
+dead_hook B	Ɓ
+dead_hook b	ɓ
+dead_hook C	Ƈ
+dead_hook c	ƈ
+dead_hook D	Ɗ
+dead_hook d	ɗ
+dead_hook F	Ƒ
+dead_hook f	ƒ
+dead_hook G	Ɠ
+dead_hook g	ɠ
+dead_hook h	ɦ
+dead_hook K	Ƙ
+dead_hook k	ƙ
+dead_hook M	Ɱ
+dead_hook m	ɱ
+dead_hook N	Ɲ
+dead_hook n	ɲ
+dead_hook P	Ƥ
+dead_hook p	ƥ
+dead_hook q	ʠ
+dead_hook r	ɼ
+dead_hook s	ʂ
+dead_hook schwa	ɚ
+dead_hook T	Ƭ
+dead_hook t	ƭ
+dead_hook V	Ʋ
+dead_hook v	ʋ
+dead_hook W	Ⱳ
+dead_hook w	ⱳ
+dead_hook Z	Ȥ
+dead_hook z	ȥ
+dead_hook dead_hook	̉
+dead_hook nobreakspace	̉
+dead_hook space	̉
+dead_horn Oacute	Ớ
+dead_horn oacute	ớ
+dead_horn Ograve	Ờ
+dead_horn ograve	ờ
+dead_horn Uacute	Ứ
+dead_horn uacute	ứ
+dead_horn Ugrave	Ừ
+dead_horn ugrave	ừ
+dead_horn dead_horn	̛
+dead_horn nobreakspace	̛
+dead_horn space	̛
+dead_macron Eacute	Ḗ
+dead_macron eacute	ḗ
+dead_macron Egrave	Ḕ
+dead_macron egrave	ḕ
+dead_macron Oacute	Ṓ
+dead_macron oacute	ṓ
+dead_macron Ograve	Ṑ
+dead_macron ograve	ṑ
+dead_macron V	Ǖ
+dead_macron v	ǖ
+dead_macron nobreakspace	̄
+dead_ogonek nobreakspace	̨
+dead_stroke 2	ƻ
+dead_stroke equal	≠
+dead_stroke A	Ⱥ
+dead_stroke a	ⱥ
+dead_stroke C	Ȼ
+dead_stroke c	ȼ
+dead_stroke E	Ɇ
+dead_stroke e	ɇ
+dead_stroke greater	≯
+dead_stroke greaterthanequal	≱
+dead_stroke J	Ɉ
+dead_stroke j	ɉ
+dead_stroke U0269	ᵼ
+dead_stroke U0237	ɟ
+dead_stroke less	≮
+dead_stroke lessthanequal	≰
+dead_stroke Oacute	Ǿ
+dead_stroke oacute	ǿ
+dead_stroke P	Ᵽ
+dead_stroke p	ᵽ
+dead_stroke R	Ɍ
+dead_stroke r	ɍ
+dead_stroke U	Ʉ
+dead_stroke u	ʉ
+dead_stroke Y	Ɏ
+dead_stroke y	ɏ
+dead_stroke dead_stroke	/
+dead_stroke nobreakspace	̸
+dead_stroke space	/
+dead_tilde Oacute	Ṍ
+dead_tilde oacute	ṍ
+dead_tilde Odiaeresis	Ṏ
+dead_tilde odiaeresis	ṏ
+dead_tilde Uacute	Ṹ
+dead_tilde uacute	ṹ
+dead_tilde equal	≃
+dead_tilde less	≲
+dead_tilde greater	≳
+dead_tilde nobreakspace	̃
+dead_abovedot dead_stroke j	ɟ
+dead_stroke dead_abovedot j	ɟ
+dead_circumflex dead_acute A	Ấ
+dead_circumflex dead_acute a	ấ
+dead_circumflex dead_acute E	Ế
+dead_circumflex dead_acute e	ế
+dead_circumflex dead_acute O	Ố
+dead_circumflex dead_acute o	ố
+dead_horn dead_belowdot O	Ợ
+dead_horn dead_belowdot o	ợ
+dead_horn dead_belowdot U	Ự
+dead_horn dead_belowdot u	ự
+dead_circumflex dead_grave A	Ầ
+dead_circumflex dead_grave a	ầ
+dead_circumflex dead_grave E	Ề
+dead_circumflex dead_grave e	ề
+dead_circumflex dead_grave O	Ồ
+dead_circumflex dead_grave o	ồ
+dead_circumflex dead_hook A	Ẩ
+dead_circumflex dead_hook a	ẩ
+dead_circumflex dead_hook E	Ể
+dead_circumflex dead_hook e	ể
+dead_circumflex dead_hook O	Ổ
+dead_circumflex dead_hook o	ổ
+dead_greek dead_hook U	ϒ
+dead_hook dead_greek U	ϒ
+dead_greek dead_macron A	Ᾱ
+dead_macron dead_greek A	Ᾱ
+dead_greek dead_macron a	ᾱ
+dead_macron dead_greek a	ᾱ
+dead_greek dead_macron I	Ῑ
+dead_macron dead_greek I	Ῑ
+dead_greek dead_macron i	ῑ
+dead_macron dead_greek i	ῑ
+dead_greek dead_macron U	Ῡ
+dead_macron dead_greek U	Ῡ
+dead_greek dead_macron u	ῡ
+dead_macron dead_greek u	ῡ
+dead_greek dead_stroke r	ϼ
+dead_stroke dead_greek r	ϼ
+dead_doublegrave Cyrillic_a	а̏
+Multi_key grave grave Cyrillic_a	а̏
+dead_invertedbreve Cyrillic_a	а̑
+dead_grave Cyrillic_a	а̀
+Multi_key grave Cyrillic_a	а̀
+dead_acute Cyrillic_a	а́
+Multi_key acute Cyrillic_a	а́
+Multi_key apostrophe Cyrillic_a	а́
+dead_macron Cyrillic_a	а̄
+Multi_key macron Cyrillic_a	а̄
+Multi_key underscore Cyrillic_a	а̄
+dead_circumflex Cyrillic_a	а̂
+Multi_key asciicircum Cyrillic_a	а̂
+dead_doublegrave Cyrillic_A	А̏
+Multi_key grave grave Cyrillic_A	А̏
+dead_invertedbreve Cyrillic_A	А̑
+dead_grave Cyrillic_A	А̀
+Multi_key grave Cyrillic_A	А̀
+dead_acute Cyrillic_A	А́
+Multi_key acute Cyrillic_A	А́
+Multi_key apostrophe Cyrillic_A	А́
+dead_macron Cyrillic_A	А̄
+Multi_key macron Cyrillic_A	А̄
+Multi_key underscore Cyrillic_A	А̄
+dead_circumflex Cyrillic_A	А̂
+Multi_key asciicircum Cyrillic_A	А̂
+dead_doublegrave Cyrillic_ie	е̏
+Multi_key grave grave Cyrillic_ie	е̏
+dead_invertedbreve Cyrillic_ie	е̑
+dead_acute Cyrillic_ie	е́
+Multi_key acute Cyrillic_ie	е́
+Multi_key apostrophe Cyrillic_ie	е́
+dead_macron Cyrillic_ie	е̄
+Multi_key macron Cyrillic_ie	е̄
+Multi_key underscore Cyrillic_ie	е̄
+dead_circumflex Cyrillic_ie	е̂
+Multi_key asciicircum Cyrillic_ie	е̂
+dead_doublegrave Cyrillic_IE	Е̏
+Multi_key grave grave Cyrillic_IE	Е̏
+dead_invertedbreve Cyrillic_IE	Е̑
+dead_acute Cyrillic_IE	Е́
+Multi_key acute Cyrillic_IE	Е́
+Multi_key apostrophe Cyrillic_IE	Е́
+dead_macron Cyrillic_IE	Е̄
+Multi_key macron Cyrillic_IE	Е̄
+Multi_key underscore Cyrillic_IE	Е̄
+dead_circumflex Cyrillic_IE	Е̂
+Multi_key asciicircum Cyrillic_IE	Е̂
+dead_doublegrave Cyrillic_i	и̏
+Multi_key grave grave Cyrillic_i	и̏
+dead_invertedbreve Cyrillic_i	и̑
+dead_acute Cyrillic_i	и́
+Multi_key acute Cyrillic_i	и́
+Multi_key apostrophe Cyrillic_i	и́
+dead_circumflex Cyrillic_i	и̂
+Multi_key asciicircum Cyrillic_i	и̂
+dead_doublegrave Cyrillic_I	И̏
+Multi_key grave grave Cyrillic_I	И̏
+dead_invertedbreve Cyrillic_I	И̑
+dead_acute Cyrillic_I	И́
+Multi_key acute Cyrillic_I	И́
+Multi_key apostrophe Cyrillic_I	И́
+dead_circumflex Cyrillic_I	И̂
+Multi_key asciicircum Cyrillic_I	И̂
+dead_doublegrave Cyrillic_o	о̏
+Multi_key grave grave Cyrillic_o	о̏
+dead_invertedbreve Cyrillic_o	о̑
+dead_grave Cyrillic_o	о̀
+Multi_key grave Cyrillic_o	о̀
+dead_acute Cyrillic_o	о́
+Multi_key acute Cyrillic_o	о́
+Multi_key apostrophe Cyrillic_o	о́
+dead_macron Cyrillic_o	о̄
+Multi_key macron Cyrillic_o	о̄
+Multi_key underscore Cyrillic_o	о̄
+dead_circumflex Cyrillic_o	о̂
+Multi_key asciicircum Cyrillic_o	о̂
+dead_doublegrave Cyrillic_O	О̏
+Multi_key grave grave Cyrillic_O	О̏
+dead_invertedbreve Cyrillic_O	О̑
+dead_grave Cyrillic_O	О̀
+Multi_key grave Cyrillic_O	О̀
+dead_acute Cyrillic_O	О́
+Multi_key acute Cyrillic_O	О́
+Multi_key apostrophe Cyrillic_O	О́
+dead_macron Cyrillic_O	О̄
+Multi_key macron Cyrillic_O	О̄
+Multi_key underscore Cyrillic_O	О̄
+dead_circumflex Cyrillic_O	О̂
+Multi_key asciicircum Cyrillic_O	О̂
+dead_doublegrave Cyrillic_u	у̏
+Multi_key grave grave Cyrillic_u	у̏
+dead_invertedbreve Cyrillic_u	у̑
+dead_grave Cyrillic_u	у̀
+Multi_key grave Cyrillic_u	у̀
+dead_acute Cyrillic_u	у́
+Multi_key acute Cyrillic_u	у́
+Multi_key apostrophe Cyrillic_u	у́
+dead_circumflex Cyrillic_u	у̂
+Multi_key asciicircum Cyrillic_u	у̂
+dead_doublegrave Cyrillic_U	У̏
+Multi_key grave grave Cyrillic_U	У̏
+dead_invertedbreve Cyrillic_U	У̑
+dead_grave Cyrillic_U	У̀
+Multi_key grave Cyrillic_U	У̀
+dead_acute Cyrillic_U	У́
+Multi_key acute Cyrillic_U	У́
+Multi_key apostrophe Cyrillic_U	У́
+dead_circumflex Cyrillic_U	У̂
+Multi_key asciicircum Cyrillic_U	У̂
+dead_doublegrave Cyrillic_er	р̏
+Multi_key grave grave Cyrillic_er	р̏
+dead_invertedbreve Cyrillic_er	р̑
+dead_grave Cyrillic_er	р̀
+Multi_key grave Cyrillic_er	р̀
+dead_acute Cyrillic_er	р́
+Multi_key acute Cyrillic_er	р́
+Multi_key apostrophe Cyrillic_er	р́
+dead_macron Cyrillic_er	р̄
+Multi_key macron Cyrillic_er	р̄
+Multi_key underscore Cyrillic_er	р̄
+dead_circumflex Cyrillic_er	р̂
+Multi_key asciicircum Cyrillic_er	р̂
+dead_doublegrave Cyrillic_ER	Р̏
+Multi_key grave grave Cyrillic_ER	Р̏
+dead_invertedbreve Cyrillic_ER	Р̑
+dead_grave Cyrillic_ER	Р̀
+Multi_key grave Cyrillic_ER	Р̀
+dead_acute Cyrillic_ER	Р́
+Multi_key acute Cyrillic_ER	Р́
+Multi_key apostrophe Cyrillic_ER	Р́
+dead_macron Cyrillic_ER	Р̄
+Multi_key macron Cyrillic_ER	Р̄
+Multi_key underscore Cyrillic_ER	Р̄
+dead_circumflex Cyrillic_ER	Р̂
+Multi_key asciicircum Cyrillic_ER	Р̂
+dead_acute Cyrillic_yeru	ы́
+Multi_key acute Cyrillic_yeru	ы́
+Multi_key apostrophe Cyrillic_yeru	ы́
+dead_acute Cyrillic_YERU	Ы́
+Multi_key acute Cyrillic_YERU	Ы́
+Multi_key apostrophe Cyrillic_YERU	Ы́
+dead_acute Cyrillic_e	э́
+Multi_key acute Cyrillic_e	э́
+Multi_key apostrophe Cyrillic_e	э́
+dead_acute Cyrillic_E	Э́
+Multi_key acute Cyrillic_E	Э́
+Multi_key apostrophe Cyrillic_E	Э́
+dead_acute Cyrillic_yu	ю́
+Multi_key acute Cyrillic_yu	ю́
+Multi_key apostrophe Cyrillic_yu	ю́
+dead_acute Cyrillic_YU	Ю́
+Multi_key acute Cyrillic_YU	Ю́
+Multi_key apostrophe Cyrillic_YU	Ю́
+dead_acute Cyrillic_ya	я́
+Multi_key acute Cyrillic_ya	я́
+Multi_key apostrophe Cyrillic_ya	я́
+dead_acute Cyrillic_YA	Я́
+Multi_key acute Cyrillic_YA	Я́
+Multi_key apostrophe Cyrillic_YA	Я́
+Multi_key v slash	√
+Multi_key slash v	√
+Multi_key 8 8	∞
+Multi_key colon period	∴
+Multi_key period colon	∵
+Multi_key asciitilde asciitilde	≈
+Multi_key dead_tilde dead_tilde	≈
+Multi_key equal underscore	≡
+Multi_key underscore U2260	≢
+Multi_key U2260 underscore	≢
+Multi_key less underscore	≤
+Multi_key underscore less	≤
+Multi_key greater underscore	≥
+Multi_key underscore greater	≥
+Multi_key underscore U2282	⊆
+Multi_key U2282 underscore	⊆
+Multi_key underscore U2283	⊇
+Multi_key U2283 underscore	⊇
+Multi_key U25cb minus	⊖
+Multi_key minus U25cb	⊖
+Multi_key U25cb period	⊙
+Multi_key period U25cb	⊙
+Multi_key less greater	⋄
+Multi_key greater less	⋄
+Multi_key U2227 U2228	⋄
+Multi_key U2228 U2227	⋄
+Multi_key U22a5 U22a4	⌶
+Multi_key U22a4 U22a5	⌶
+Multi_key bracketleft bracketright	⌷
+Multi_key bracketright bracketleft	⌷
+Multi_key U2395 equal	⌸
+Multi_key equal U2395	⌸
+Multi_key U2395 division	⌹
+Multi_key division U2395	⌹
+Multi_key U2395 U22c4	⌺
+Multi_key U22c4 U2395	⌺
+Multi_key U2395 U2218	⌻
+Multi_key U2218 U2395	⌻
+Multi_key U2395 U25cb	⌼
+Multi_key U25cb U2395	⌼
+Multi_key U25cb bar	⌽
+Multi_key bar U25cb	⌽
+Multi_key U25cb U2218	⌾
+Multi_key U2218 U25cb	⌾
+Multi_key slash minus	⌿
+Multi_key minus slash	⌿
+Multi_key backslash minus	⍀
+Multi_key minus backslash	⍀
+Multi_key slash U2395	⍁
+Multi_key U2395 slash	⍁
+Multi_key backslash U2395	⍂
+Multi_key U2395 backslash	⍂
+Multi_key less U2395	⍃
+Multi_key U2395 less	⍃
+Multi_key greater U2395	⍄
+Multi_key U2395 greater	⍄
+Multi_key U2190 bar	⍅
+Multi_key bar U2190	⍅
+Multi_key U2192 bar	⍆
+Multi_key bar U2192	⍆
+Multi_key U2190 U2395	⍇
+Multi_key U2395 U2190	⍇
+Multi_key U2192 U2395	⍈
+Multi_key U2395 U2192	⍈
+Multi_key U25cb backslash	⍉
+Multi_key backslash U25cb	⍉
+Multi_key underscore U22a5	⍊
+Multi_key U22a5 underscore	⍊
+Multi_key U2206 bar	⍋
+Multi_key bar U2206	⍋
+Multi_key U2228 U2395	⍌
+Multi_key U2395 U2228	⍌
+Multi_key U2206 U2395	⍍
+Multi_key U2395 U2206	⍍
+Multi_key U2218 U22a5	⍎
+Multi_key U22a5 U2218	⍎
+Multi_key U2191 minus	⍏
+Multi_key minus U2191	⍏
+Multi_key U2191 U2395	⍐
+Multi_key U2395 U2191	⍐
+Multi_key macron U22a4	⍑
+Multi_key U22a4 macron	⍑
+Multi_key U2207 bar	⍒
+Multi_key bar U2207	⍒
+Multi_key U2227 U2395	⍓
+Multi_key U2395 U2227	⍓
+Multi_key U2207 U2395	⍔
+Multi_key U2395 U2207	⍔
+Multi_key U2218 U22a4	⍕
+Multi_key U22a4 U2218	⍕
+Multi_key U2193 minus	⍖
+Multi_key minus U2193	⍖
+Multi_key U2193 U2395	⍗
+Multi_key U2395 U2193	⍗
+Multi_key underscore apostrophe	⍘
+Multi_key U2206 underscore	⍙
+Multi_key underscore U2206	⍙
+Multi_key U22c4 underscore	⍚
+Multi_key underscore U22c4	⍚
+Multi_key U2218 underscore	⍛
+Multi_key underscore U2218	⍛
+Multi_key U25cb underscore	⍜
+Multi_key underscore U25cb	⍜
+Multi_key U2218 U2229	⍝
+Multi_key U2229 U2218	⍝
+Multi_key U2395 apostrophe	⍞
+Multi_key apostrophe U2395	⍞
+Multi_key U25cb asterisk	⍟
+Multi_key asterisk U25cb	⍟
+Multi_key colon U2395	⍠
+Multi_key U2395 colon	⍠
+Multi_key diaeresis U22a4	⍡
+Multi_key U22a4 diaeresis	⍡
+Multi_key diaeresis U2207	⍢
+Multi_key U2207 diaeresis	⍢
+Multi_key asterisk diaeresis	⍣
+Multi_key diaeresis asterisk	⍣
+Multi_key U2218 diaeresis	⍤
+Multi_key diaeresis U2218	⍤
+Multi_key U25cb diaeresis	⍥
+Multi_key diaeresis U25cb	⍥
+Multi_key U222a bar	⍦
+Multi_key bar U222a	⍦
+Multi_key U2282 bar	⍧
+Multi_key bar U2282	⍧
+Multi_key asciitilde diaeresis	⍨
+Multi_key diaeresis greater	⍩
+Multi_key greater diaeresis	⍩
+Multi_key U2207 asciitilde	⍫
+Multi_key asciitilde U2207	⍫
+Multi_key 0 asciitilde	⍬
+Multi_key asciitilde 0	⍬
+Multi_key bar asciitilde	⍭
+Multi_key asciitilde bar	⍭
+Multi_key semicolon underscore	⍮
+Multi_key U2260 U2395	⍯
+Multi_key U2395 U2260	⍯
+Multi_key question U2395	⍰
+Multi_key U2395 question	⍰
+Multi_key U2228 asciitilde	⍱
+Multi_key asciitilde U2228	⍱
+Multi_key U2227 asciitilde	⍲
+Multi_key asciitilde U2227	⍲
+Multi_key U237a underscore	⍶
+Multi_key underscore U237a	⍶
+Multi_key U220a underscore	⍷
+Multi_key underscore U220a	⍷
+Multi_key U2373 underscore	⍸
+Multi_key underscore U2373	⍸
+Multi_key U2375 underscore	⍹
+Multi_key underscore U2375	⍹
+dead_acute U025B	ɛ́
+dead_grave U025B	ɛ̀
+dead_circumflex U025B	ɛ̂
+dead_caron U025B	ɛ̌
+dead_macron U025B	ɛ̄
+dead_tilde U025B	ɛ̃
+dead_acute dead_tilde U025B	ɛ̃́
+dead_grave dead_tilde U025B	ɛ̃̀
+dead_acute U0190	Ɛ́
+dead_grave U0190	Ɛ̀
+dead_circumflex U0190	Ɛ̂
+dead_caron U0190	Ɛ̌
+dead_macron U0190	Ɛ̄
+dead_tilde U0190	Ɛ̃
+dead_acute dead_tilde U0190	Ɛ̃́
+dead_grave dead_tilde U0190	Ɛ̃̀
+dead_acute U0269	ɩ́
+dead_grave U0269	ɩ̀
+dead_circumflex U0269	ɩ̂
+dead_caron U0269	ɩ̌
+dead_macron U0269	ɩ̄
+dead_acute U0196	Ɩ́
+dead_grave U0196	Ɩ̀
+dead_circumflex U0196	Ɩ̂
+dead_caron U0196	Ɩ̌
+dead_macron U0196	Ɩ̄
+dead_acute U0254	ɔ́
+dead_grave U0254	ɔ̀
+dead_circumflex U0254	ɔ̂
+dead_caron U0254	ɔ̌
+dead_macron U0254	ɔ̄
+dead_tilde U0254	ɔ̃
+dead_acute dead_tilde U0254	ɔ̃́
+dead_grave dead_tilde U0254	ɔ̃̀
+dead_acute U0186	Ɔ́
+dead_grave U0186	Ɔ̀
+dead_circumflex U0186	Ɔ̂
+dead_caron U0186	Ɔ̌
+dead_macron U0186	Ɔ̄
+dead_tilde U0186	Ɔ̃
+dead_acute dead_tilde U0186	Ɔ̃́
+dead_grave dead_tilde U0186	Ɔ̃̀
+dead_acute U01DD	ǝ́
+dead_grave U01DD	ǝ̀
+dead_circumflex U01DD	ǝ̂
+dead_caron U01DD	ǝ̌
+dead_macron U01DD	ǝ̄
+dead_tilde U01DD	ǝ̃
+dead_acute dead_tilde U01DD	ǝ̃́
+dead_grave dead_tilde U01DD	ǝ̃̀
+dead_acute U018E	Ǝ́
+dead_grave U018E	Ǝ̀
+dead_circumflex U018E	Ǝ̂
+dead_caron U018E	Ǝ̌
+dead_macron U018E	Ǝ̄
+dead_tilde U018E	Ǝ̃
+dead_acute dead_tilde U018E	Ǝ̃́
+dead_grave dead_tilde U018E	Ǝ̃̀
+dead_acute U028B	ʋ́
+dead_grave U028B	ʋ̀
+dead_circumflex U028B	ʋ̂
+dead_caron U028B	ʋ̌
+dead_macron U028B	ʋ̄
+dead_acute U01B2	Ʋ́
+dead_grave U01B2	Ʋ̀
+dead_circumflex U01B2	Ʋ̂
+dead_caron U01B2	Ʋ̌
+dead_macron U01B2	Ʋ̄
+dead_acute U028A	ʊ́
+dead_grave U028A	ʊ̀
+dead_circumflex U028A	ʊ̂
+dead_caron U028A	ʊ̌
+dead_macron U028A	ʊ̄
+dead_acute U01B1	Ʊ́
+dead_grave U01B1	Ʊ̀
+dead_circumflex U01B1	Ʊ̂
+dead_caron U01B1	Ʊ̌
+dead_macron U01B1	Ʊ̄
+dead_acute dead_tilde a	ã́
+dead_grave dead_tilde a	ã̀
+dead_acute dead_tilde A	Ã́
+dead_grave dead_tilde A	Ã̀
+dead_acute dead_tilde e	ẽ́
+dead_grave dead_tilde e	ẽ̀
+dead_acute dead_tilde E	Ẽ́
+dead_grave dead_tilde E	Ẽ̀
+dead_acute dead_tilde i	ĩ́
+dead_grave dead_tilde i	ĩ̀
+dead_acute dead_tilde I	Ĩ́
+dead_grave dead_tilde I	Ĩ̀
+dead_grave dead_tilde o	õ̀
+dead_grave dead_tilde O	Õ̀
+dead_grave dead_tilde u	ũ̀
+dead_grave dead_tilde U	Ũ̀
+dead_grave m	m̀
+dead_grave M	M̀
+dead_acute eng	ŋ́
+dead_grave eng	ŋ̀
+dead_acute ENG	Ŋ́
+dead_grave ENG	Ŋ̀
