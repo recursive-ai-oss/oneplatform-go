@@ -69,7 +69,12 @@ func TestSingleInstanceRejectsBadID(t *testing.T) {
 }
 
 func TestLocalInstance(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	dir, err := shortTemp("shellrt-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
 	one, err := shell.AcquireLocal(ctx5(t), "org.example.Notes", nil)
 	if err != nil || !one.Primary() {
 		t.Fatalf("first: %v", err)
@@ -308,5 +313,137 @@ func TestAutostart(t *testing.T) {
 	}
 	if err := shell.EnableAutostart(shell.Autostart{ID: "../x", Exec: "x"}); !errors.Is(err, shell.ErrInvalidID) {
 		t.Fatalf("path in id: %v", err)
+	}
+}
+
+func TestParentIdentifiers(t *testing.T) {
+	if got := shell.ParentX11(0x1a2b); got != "x11:1a2b" {
+		t.Fatalf("ParentX11 = %q", got)
+	}
+	if got := shell.ParentWayland("abc"); got != "wayland:abc" {
+		t.Fatalf("ParentWayland = %q", got)
+	}
+}
+
+// A GlobalShortcuts portal stand-in: CreateSession and BindShortcuts answer
+// through Request.Response, and the test plays the user pressing the key.
+func TestShortcutSession(t *testing.T) {
+	addr := startBus(t)
+	srv := dial(t, addr)
+	reply := func(m *dbus.Message, opts map[string]dbus.Variant, results map[string]dbus.Variant) []any {
+		tok, _ := opts["handle_token"].Value.(string)
+		path := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + replaceDots(m.Sender[1:]) + "/" + tok)
+		go srv.EmitSignal(context.Background(), path, "org.freedesktop.portal.Request", "Response", uint32(0), results)
+		return []any{path}
+	}
+	bound := make(chan []string, 1)
+	srv.Export("/org/freedesktop/portal/desktop", dbus.Interface{
+		Name: "org.freedesktop.portal.GlobalShortcuts",
+		Methods: []dbus.Method{
+			{Name: "CreateSession", In: []dbus.Arg{{Signature: "a{sv}"}}, Out: []dbus.Arg{{Signature: "o"}}, Handler: func(m *dbus.Message) ([]any, error) {
+				var opts map[string]dbus.Variant
+				m.Store(&opts)
+				return reply(m, opts, map[string]dbus.Variant{"session_handle": {Sig: "s", Value: "/org/freedesktop/portal/desktop/session/test/s1"}}), nil
+			}},
+			{Name: "BindShortcuts", In: []dbus.Arg{{Signature: "o"}, {Signature: "a(sa{sv})"}, {Signature: "s"}, {Signature: "a{sv}"}}, Out: []dbus.Arg{{Signature: "o"}},
+				Handler: func(m *dbus.Message) ([]any, error) {
+					var session dbus.ObjectPath
+					var list []struct {
+						ID    string
+						Props map[string]dbus.Variant
+					}
+					var parent string
+					var opts map[string]dbus.Variant
+					if err := m.Store(&session, &list, &parent, &opts); err != nil {
+						return nil, err
+					}
+					var ids []string
+					specs := []dbus.Struct{}
+					for _, s := range list {
+						ids = append(ids, s.ID+"="+variantOf(s.Props["preferred_trigger"]))
+						specs = append(specs, dbus.Struct{s.ID, map[string]dbus.Variant{"trigger_description": {Sig: "s", Value: "bound " + variantOf(s.Props["preferred_trigger"])}}})
+					}
+					bound <- ids
+					return reply(m, opts, map[string]dbus.Variant{"shortcuts": {Sig: "a(sa{sv})", Value: specs}}), nil
+				}},
+		},
+	})
+	srv.Export("/org/freedesktop/portal/desktop/session/test/s1", dbus.Interface{Name: "org.freedesktop.portal.Session",
+		Methods: []dbus.Method{{Name: "Close", Handler: func(*dbus.Message) ([]any, error) { return nil, nil }}}})
+	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+
+	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
+	defer d.Close()
+	sess, err := d.NewShortcutSession(ctx5(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.Handle() != "/org/freedesktop/portal/desktop/session/test/s1" {
+		t.Fatalf("handle %q", sess.Handle())
+	}
+	got, err := sess.Bind(ctx5(t), []shell.Shortcut{{ID: "k1", Description: "d", Trigger: "CTRL+ALT+k"}})
+	if err != nil || len(got) != 1 || got[0].ID != "k1" || got[0].Trigger != "bound CTRL+ALT+k" {
+		t.Fatalf("Bind = %+v, %v", got, err)
+	}
+	if ids := <-bound; len(ids) != 1 || ids[0] != "k1=CTRL+ALT+k" {
+		t.Fatalf("portal saw %v", ids)
+	}
+	srv.EmitSignal(ctx5(t), "/org/freedesktop/portal/desktop", "org.freedesktop.portal.GlobalShortcuts", "Activated", dbus.ObjectPath(sess.Handle()), "k1", uint64(5), map[string]dbus.Variant{})
+	srv.EmitSignal(ctx5(t), "/org/freedesktop/portal/desktop", "org.freedesktop.portal.GlobalShortcuts", "Deactivated", dbus.ObjectPath(sess.Handle()), "k1", uint64(6), map[string]dbus.Variant{})
+	if e := recv(t, sess.Events()); e.ID != "k1" || !e.Pressed || e.Timestamp != 5 {
+		t.Fatalf("press %+v", e)
+	}
+	if e := recv(t, sess.Events()); e.Pressed {
+		t.Fatalf("release %+v", e)
+	}
+	sess.Close()
+	if _, ok := <-sess.Events(); ok {
+		t.Fatal("events not closed")
+	}
+}
+
+// The portal forwards a notification's action as ActionInvoked(id, action, parameter).
+func TestPortalNotificationAction(t *testing.T) {
+	addr := startBus(t)
+	srv := dial(t, addr)
+	added := make(chan string, 4)
+	srv.Export("/org/freedesktop/portal/desktop", dbus.Interface{Name: "org.freedesktop.portal.Notification",
+		Properties: []dbus.Property{{Name: "version", Signature: "u", Get: func() (any, error) { return uint32(1), nil }}},
+		Methods: []dbus.Method{
+			{Name: "AddNotification", In: []dbus.Arg{{Signature: "s"}, {Signature: "a{sv}"}}, Handler: func(m *dbus.Message) ([]any, error) {
+				var id string
+				var n map[string]dbus.Variant
+				m.Store(&id, &n)
+				added <- id + "|" + variantOf(n["title"]) + "|" + variantOf(n["priority"])
+				return nil, nil
+			}},
+			{Name: "RemoveNotification", In: []dbus.Arg{{Signature: "s"}}, Handler: func(m *dbus.Message) ([]any, error) {
+				var id string
+				m.Store(&id)
+				added <- "removed " + id
+				return nil, nil
+			}},
+		}})
+	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
+	defer d.Close()
+	if b, err := d.NotificationBackend(ctx5(t), ""); err != nil || b != shell.BackendPortal {
+		t.Fatalf("backend %v %v", b, err)
+	}
+	evs, _ := d.NotificationEvents(ctx5(t))
+	if err := d.Notify(ctx5(t), shell.Notification{ID: "n1", Title: "Hi", Urgency: shell.UrgencyHigh, Icon: "dialog-information",
+		Actions: []shell.NotificationAction{{ID: "yes", Label: "Yes"}}, DefaultAction: "open"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-added; got != "n1|Hi|high" {
+		t.Fatalf("portal saw %q", got)
+	}
+	srv.EmitSignal(ctx5(t), "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Notification", "ActionInvoked", "n1", "yes", []dbus.Variant{})
+	if e := recv(t, evs); e.ID != "n1" || e.Action != "yes" {
+		t.Fatalf("event %+v", e)
+	}
+	d.CloseNotification(ctx5(t), "n1")
+	if got := <-added; got != "removed n1" {
+		t.Fatalf("got %q", got)
 	}
 }

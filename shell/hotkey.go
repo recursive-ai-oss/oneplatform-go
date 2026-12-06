@@ -86,7 +86,8 @@ func (d *Desktop) NewShortcutSession(ctx context.Context) (*ShortcutSession, err
 			var session dbus.ObjectPath
 			var id string
 			var ts uint64
-			if m.Store(&session, &id, &ts) == nil && session == s.handle {
+			var details map[string]dbus.Variant
+			if m.Store(&session, &id, &ts, &details) == nil && session == s.handle {
 				s.events.push(ShortcutEvent{ID: id, Pressed: pressed, Timestamp: ts})
 			}
 		})
@@ -112,15 +113,15 @@ func (s *ShortcutSession) Handle() string { return string(s.handle) }
 // when the user declined, in which case nothing is bound.
 func (s *ShortcutSession) Bind(ctx context.Context, shortcuts []Shortcut) ([]BoundShortcut, error) {
 	type props = map[string]dbus.Variant
-	list := make([]dbus.Struct, len(shortcuts))
+	list := make([]shortcutSpec, len(shortcuts))
 	for i, sc := range shortcuts {
 		p := props{"description": sv(sc.Description)}
 		if sc.Trigger != "" {
 			p["preferred_trigger"] = sv(sc.Trigger)
 		}
-		list[i] = dbus.Struct{sc.ID, p}
+		list[i] = shortcutSpec{sc.ID, p}
 	}
-	res, err := s.d.portalRequest(ctx, shortcutsIface, "BindShortcuts", nil, s.handle, dbus.Variant{Sig: "a(sa{sv})", Value: list}, "")
+	res, err := s.d.portalRequest(ctx, shortcutsIface, "BindShortcuts", nil, s.handle, list, "")
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +129,12 @@ func (s *ShortcutSession) Bind(ctx context.Context, shortcuts []Shortcut) ([]Bou
 		return nil, err
 	}
 	return boundShortcuts(res.Results["shortcuts"]), nil
+}
+
+// shortcutSpec is one (sa{sv}) of a BindShortcuts call.
+type shortcutSpec struct {
+	ID    string
+	Props map[string]dbus.Variant
 }
 
 // boundShortcuts reads the a(sa{sv}) of a BindShortcuts response.

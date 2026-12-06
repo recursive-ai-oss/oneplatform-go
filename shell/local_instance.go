@@ -70,6 +70,11 @@ func AcquireLocal(ctx context.Context, id string, args []string, opts ...Instanc
 	if err != nil {
 		return nil, err
 	}
+	if len(path) > 100 {
+		// sun_path holds about 108 bytes; fail with the reason rather than a
+		// bind error.
+		return nil, fmt.Errorf("shell: socket path %q is too long for a Unix socket", path)
+	}
 	li := &LocalInstance{path: path, events: newQueue[Activation]()}
 	for attempt := 0; attempt < 3; attempt++ {
 		ln, err := net.Listen("unix", path)

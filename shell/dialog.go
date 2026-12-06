@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"recursiveai.org/go/oneplatform/dbus"
@@ -182,3 +183,13 @@ func FileURIPath(uri string) (string, bool) {
 	}
 	return u.Path, true
 }
+
+// ParentX11 returns the portal's parent window identifier for an X11 window
+// ("x11:" and the window id in hexadecimal), for [FileDialog.ParentWindow]
+// and [ScreenshotOptions.ParentWindow].
+func ParentX11(window uint64) string { return "x11:" + strconv.FormatUint(window, 16) }
+
+// ParentWayland returns the portal's parent window identifier for a Wayland
+// toplevel: "wayland:" and the handle the window exported through
+// xdg-foreign (zxdg_exported_v2.handle).
+func ParentWayland(handle string) string { return "wayland:" + handle }

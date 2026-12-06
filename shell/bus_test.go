@@ -36,7 +36,7 @@ func startBus(tb testing.TB) string {
 	if err != nil {
 		tb.Skip("dbus-daemon is not installed")
 	}
-	dir, err := os.MkdirTemp("", "shelltest-")
+	dir, err := shortTemp("shelltest-")
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -79,4 +79,13 @@ func ctx5(tb testing.TB) context.Context {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	tb.Cleanup(cancel)
 	return ctx
+}
+
+// shortTemp makes a temporary directory with a short path: Unix socket paths
+// are limited to about 100 bytes, and TMPDIR can be deeper than that.
+func shortTemp(pattern string) (string, error) {
+	if dir, err := os.MkdirTemp("/tmp", pattern); err == nil {
+		return dir, nil
+	}
+	return os.MkdirTemp("", pattern)
 }

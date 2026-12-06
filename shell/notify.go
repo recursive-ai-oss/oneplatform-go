@@ -147,7 +147,8 @@ func (d *Desktop) notifierFor(ctx context.Context, appName string) (*notifier, e
 		n.backend = BackendPortal
 		sub, err := d.conn.Subscribe(ctx, dbus.MatchRule{Interface: portalNotifyIface, Member: "ActionInvoked", Path: portalPath}, func(m *dbus.Message) {
 			var id, action string
-			if m.Store(&id, &action) == nil {
+			var parameter []dbus.Variant
+			if m.Store(&id, &action, &parameter) == nil {
 				n.events.push(NotificationEvent{ID: id, Action: action})
 			}
 		})
