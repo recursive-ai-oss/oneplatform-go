@@ -206,17 +206,17 @@ func (a *App) touch(e event.Touch) {
 		}
 		return
 	}
-	mv := event.PointerMove{Target: e.Target, X: e.X, Y: e.Y, DX: e.X - a.input.px, DY: e.Y - a.input.py, Pointer: event.PointerTouch}
+	mv := event.PointerMove{Target: e.Target, X: e.X, Y: e.Y, DX: e.X - a.input.px, DY: e.Y - a.input.py, Pointer: e.Pointer}
 	switch e.Phase {
 	case event.TouchDown:
 		a.input.fromTouch = true
 		a.push(mv)
-		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: true, X: e.X, Y: e.Y})
+		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: true, X: e.X, Y: e.Y, Pointer: e.Pointer})
 	case event.TouchMove:
 		a.push(mv)
 	case event.TouchUp, event.TouchCancel:
 		a.push(mv)
-		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: false, X: e.X, Y: e.Y})
+		a.push(event.PointerButton{Target: e.Target, Button: event.Left, Down: false, X: e.X, Y: e.Y, Pointer: e.Pointer})
 		a.hasPrimary = false
 		a.input.fromTouch = false
 	}
@@ -285,7 +285,7 @@ func (a *App) NewWindow(opts ...WindowOption) (*Window, error) {
 			MarginLeft: cfg.over.MarginLeft, ExclusiveZone: cfg.over.ExclusiveZone, Keyboard: int(cfg.over.Keyboard),
 			ClickThrough: cfg.over.ClickThrough, Fallback: cfg.over.FallbackToToplevel, Namespace: cfg.over.Namespace}
 	}
-	return a.open(spec, nil)
+	return a.open(spec, cfg.parent)
 }
 
 // NewPopup opens a popup against parent; see [Popup].
@@ -298,6 +298,12 @@ func (a *App) NewPopup(parent *Window, p Popup) (*Window, error) {
 	}
 	if p.Width <= 0 || p.Height <= 0 {
 		return nil, errors.New("oneplatform: popup size must be positive")
+	}
+	if p.Anchor == placement.None {
+		p.Anchor = placement.BottomLeft
+	}
+	if p.Gravity == placement.None {
+		p.Gravity = placement.BottomRight
 	}
 	spec := backend.WindowSpec{Role: backend.Popup, Width: p.Width, Height: p.Height, Logical: true, Parent: parent.impl,
 		SoftwareSurface: p.SoftwareSurface,
