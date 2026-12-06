@@ -21,6 +21,34 @@ var (
 	ErrBackendUnavailable = errors.New("oneplatform: backend not available on this system")
 )
 
+// ErrPlatform is matched by errors.Is for every error that reports a window
+// system condition: the typed errors below and the sentinels above.
+var ErrPlatform = backend.ErrPlatform
+
+// MobileCapabilityError is returned where a mobile host lacks something the
+// program needs; Capability names it and Expected says what the host must
+// provide.
+type MobileCapabilityError = backend.MobileCapabilityError
+
+// PlatformError is a window system failure with a message and an optional
+// cause. It matches [ErrPlatform].
+type PlatformError struct {
+	// Message says what failed.
+	Message string
+	// Err is the underlying cause, or nil.
+	Err error
+}
+
+func (e *PlatformError) Error() string { return e.Message }
+
+// Unwrap returns the cause and ErrPlatform.
+func (e *PlatformError) Unwrap() []error {
+	if e.Err != nil {
+		return []error{e.Err, ErrPlatform}
+	}
+	return []error{ErrPlatform}
+}
+
 // KeepAboveUnavailableError is returned by [Window.SetKeepAbove] where the
 // window system gives no route to keep a window above others. Requirement
 // names what would provide one.

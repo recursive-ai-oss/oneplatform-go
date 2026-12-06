@@ -370,12 +370,25 @@ type Clipboard interface {
 // Errors a backend returns.
 var (
 	// ErrUnsupported means the window system cannot do the operation.
-	ErrUnsupported = errors.New("oneplatform: not supported by this window system")
+	ErrUnsupported = sentinel("oneplatform: not supported by this window system")
 	// ErrClosed means the window or application is closed.
-	ErrClosed = errors.New("oneplatform: closed")
+	ErrClosed = sentinel("oneplatform: closed")
 	// ErrNoDisplay means no window system could be reached.
-	ErrNoDisplay = errors.New("oneplatform: no display available")
+	ErrNoDisplay = sentinel("oneplatform: no display available")
 )
+
+// sentinel is an error value that also matches ErrPlatform.
+type sentinel string
+
+func (s sentinel) Error() string { return string(s) }
+
+// Is reports that every sentinel is a platform error.
+func (s sentinel) Is(target error) bool { return target == ErrPlatform }
+
+// ErrPlatform is matched (errors.Is) by every error that reports a window
+// system condition: the typed errors below and the application errors of
+// package oneplatform.
+var ErrPlatform = errors.New("oneplatform: platform error")
 
 // KeepAboveUnavailableError says the window system offers no route for
 // keep-above; Requirement names what would provide one.
@@ -383,20 +396,46 @@ type KeepAboveUnavailableError struct{ Message, Requirement string }
 
 func (e *KeepAboveUnavailableError) Error() string { return e.Message }
 
+// Unwrap returns ErrPlatform.
+func (e *KeepAboveUnavailableError) Unwrap() error { return ErrPlatform }
+
 // OverlayUnavailableError says overlay windows are not offered and no
 // fallback was asked for.
 type OverlayUnavailableError struct{ Message string }
 
 func (e *OverlayUnavailableError) Error() string { return e.Message }
 
+// Unwrap returns ErrPlatform.
+func (e *OverlayUnavailableError) Unwrap() error { return ErrPlatform }
+
 // ActivationUnavailableError says the window system refused to focus a window.
 type ActivationUnavailableError struct{ Message, Requirement string }
 
 func (e *ActivationUnavailableError) Error() string { return e.Message }
 
-// TextInputUnavailableError says on-screen text input is not available.
+// Unwrap returns ErrPlatform.
+func (e *ActivationUnavailableError) Unwrap() error { return ErrPlatform }
+
+// MobileCapabilityError says a mobile host lacks something the program needs:
+// Capability names it and Expected what the host must provide.
+type MobileCapabilityError struct{ Capability, Expected string }
+
+func (e *MobileCapabilityError) Error() string {
+	return "mobile capability unavailable: " + e.Capability + " (expected " + e.Expected + ")"
+}
+
+// Unwrap returns ErrPlatform.
+func (e *MobileCapabilityError) Unwrap() error { return ErrPlatform }
+
+// TextInputUnavailableError says on-screen text input is not available; it is
+// a MobileCapabilityError.
 type TextInputUnavailableError struct{ Capability, Expected string }
 
 func (e *TextInputUnavailableError) Error() string {
 	return "text input unavailable: " + e.Capability + " (expected " + e.Expected + ")"
+}
+
+// Unwrap returns the equivalent MobileCapabilityError.
+func (e *TextInputUnavailableError) Unwrap() error {
+	return &MobileCapabilityError{Capability: e.Capability, Expected: e.Expected}
 }

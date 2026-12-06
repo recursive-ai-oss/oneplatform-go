@@ -125,9 +125,10 @@ func (PointerMove) Kind() string { return "pointer-move" }
 // PointerButton is a mouse button press or release at X, Y.
 type PointerButton struct {
 	Target
-	Button Button
-	Down   bool
-	X, Y   float32
+	Button  Button
+	Down    bool
+	X, Y    float32
+	Pointer PointerKind // PointerTouch or PointerPen when a touch contact emulates the button
 }
 
 // Kind returns "pointer-button".
@@ -144,9 +145,9 @@ type PointerInside struct {
 // Kind returns "pointer-inside".
 func (PointerInside) Kind() string { return "pointer-inside" }
 
-// Scroll is the wheel or a touchpad scroll. DY is positive when the content
-// should move up (the wheel turned towards the user), in lines for a wheel and
-// logical pixels for a smooth device scaled to the same unit as the wheel.
+// Scroll is the wheel or a touchpad scroll, in notches for a wheel. DY is
+// positive when the wheel turns away from the user (scroll up) and negative
+// when it turns towards them (scroll down); DX is positive towards the right.
 type Scroll struct {
 	Target
 	DX, DY float32

@@ -82,8 +82,9 @@ func WithAccessoryApp(on bool) Option { return func(c *appConfig) { c.accessory 
 type WindowOption func(*windowConfig)
 
 type windowConfig struct {
-	spec backend.WindowSpec
-	over *Overlay
+	spec   backend.WindowSpec
+	over   *Overlay
+	parent *Window
 }
 
 func defaultWindowConfig() windowConfig {
@@ -152,6 +153,7 @@ func DialogOf(parent *Window) WindowOption {
 	return func(c *windowConfig) {
 		c.spec.Role = backend.Dialog
 		c.spec.Parent = parent.impl
+		c.parent = parent
 	}
 }
 
@@ -237,11 +239,11 @@ type Popup struct {
 	Width, Height int
 	// AnchorRect is the rectangle the popup attaches to.
 	AnchorRect placement.Rect
-	// Anchor is the point of AnchorRect used; the default is the bottom
-	// centre, so the popup opens below it.
+	// Anchor is the point of AnchorRect used; the zero value means the
+	// default, the bottom left corner, so the popup opens below it.
 	Anchor placement.Edge
 	// Gravity is the direction the popup extends from the anchor point; the
-	// default is bottom-right.
+	// zero value means the default, bottom right.
 	Gravity placement.Edge
 	// Offset moves the popup after anchoring.
 	Offset placement.Point
