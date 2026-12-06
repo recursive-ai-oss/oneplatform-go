@@ -428,7 +428,7 @@ func (e *elem) getProperty(prop, out, _ uintptr) uint32 {
 		w32.Store(out, w32.VariantI4(int32(os.Getpid())))
 		return sOK
 	}
-	if int32(prop) == 30020 && e.isRoot() && probeOn("hwnd") {
+	if int32(prop) == 30020 && e.isRoot() && (probeOn("hwnd") || (probeOn("evhwnd") && raising.Load())) {
 		// NativeWindowHandle: the window the root is hosted in.
 		w32.Store(out, w32.VariantI4(int32(e.b.host.HWND)))
 		return sOK

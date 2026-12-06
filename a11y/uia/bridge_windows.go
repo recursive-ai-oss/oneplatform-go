@@ -5,6 +5,7 @@ package uia
 import (
 	"errors"
 	"runtime"
+	"sync/atomic"
 
 	"recursiveai.org/go/oneplatform/a11y"
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
@@ -75,6 +76,7 @@ func Attach(h Host, p a11y.Provider) (*Bridge, error) {
 // handleGetObject answers WM_GETOBJECT with the window's provider
 // (https://learn.microsoft.com/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiareturnrawelementprovider).
 func (b *Bridge) handleGetObject(wparam, lparam uintptr) (uintptr, bool) {
+	probeLog("WM_GETOBJECT wparam=%#x lparam=%#x", wparam, lparam)
 	if int32(lparam) != uiaRootObjectID || b.isClosed() {
 		return 0, false
 	}
@@ -171,6 +173,8 @@ func (b *Bridge) raiseLoop() {
 // into a ChildrenInvalidated change and an announcement into a notification
 // event.
 func (b *Bridge) raise(n a11y.Notification) {
+	raising.Store(true)
+	defer raising.Store(false)
 	listening := w32.UiaClientsAreListening()
 	probeLog("raise kind=%v listening=%v", n.Kind, listening)
 	if !listening {
@@ -189,6 +193,15 @@ func (b *Bridge) raise(n a11y.Notification) {
 	}
 	defer e.release()
 	prov := e.slot(kSimple)
+	if probeOn("hostraise") {
+		slotp := w32.AllocOS(8)
+		hr := w32.UiaHostProviderFromHwnd(b.host.HWND, slotp)
+		hp := w32.Load[uintptr](slotp)
+		probeLog("hostraise UiaHostProviderFromHwnd -> %#x %#x", uint32(hr), hp)
+		if hp != 0 {
+			prov = hp
+		}
+	}
 	probeLog("raising node=%d", id)
 	// An announcement carries its own text and needs no node in the tree.
 	node, ok := b.p.Node(id)
@@ -272,6 +285,10 @@ func (b *Bridge) raiseStates(e *elem, n *a11y.Node) {
 		}
 	}
 }
+
+// raising is true while an event is being raised, so diagnostics can answer
+// differently to the calls UI Automation makes during a raise.
+var raising atomic.Bool
 
 // lg logs the result of a UiaRaise* call when the diagnostics are on.
 func lg(name string, r w32.HRESULT) w32.HRESULT {
