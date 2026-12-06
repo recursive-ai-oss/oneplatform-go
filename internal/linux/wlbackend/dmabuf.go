@@ -5,16 +5,10 @@ package wlbackend
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/internal/linux/wl"
-)
-
-const (
-	fourccARGB8888 = 0x34325241 // 'AR24'
-	fourccXRGB8888 = 0x34325258 // 'XR24'
 )
 
 // dmaKey identifies one exported GPU buffer; frames sharing it share one
@@ -49,9 +43,6 @@ func (w *wlWindow) PresentDMABuf(f backend.DMABufFrame) error {
 	if f.Width <= 0 || f.Height <= 0 || f.Width > 16384 || f.Height > 16384 {
 		return errors.New("oneplatform: frame size out of range")
 	}
-	if f.Fourcc != fourccXRGB8888 && f.Fourcc != fourccARGB8888 {
-		return fmt.Errorf("oneplatform: dma-buf format %#x is not 32-bit RGB: %w", f.Fourcc, backend.ErrUnsupported)
-	}
 	if n := len(f.Planes); n < 1 || n > 4 {
 		return errors.New("oneplatform: dma-buf frame needs one to four planes")
 	}
@@ -80,4 +71,35 @@ func (w *wlWindow) PresentDMABuf(f backend.DMABufFrame) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	return w.win.PresentDmabuf(ctx, b, f.Ready)
+}
+
+// DMABufFormats reports what the window's surface feedback lists for the
+// compositor's main device, grouped by format.
+func (w *wlWindow) DMABufFormats() ([]backend.DMABufFormat, error) {
+	if w.closed {
+		return nil, backend.ErrClosed
+	}
+	fb := w.win.DmabufFeedback()
+	flat := fb.MainDeviceFormats()
+	if len(flat) == 0 {
+		return nil, backend.ErrDMABufUnsupported
+	}
+	return GroupFormats(flat), nil
+}
+
+// GroupFormats gathers modifiers under their format, keeping the order of
+// first appearance for both.
+func GroupFormats(flat []wl.DmabufFormat) []backend.DMABufFormat {
+	var out []backend.DMABufFormat
+	at := map[uint32]int{}
+	for _, e := range flat {
+		i, ok := at[e.Fourcc]
+		if !ok {
+			i = len(out)
+			at[e.Fourcc] = i
+			out = append(out, backend.DMABufFormat{Fourcc: e.Fourcc})
+		}
+		out[i].Modifiers = append(out[i].Modifiers, e.Modifier)
+	}
+	return out
 }

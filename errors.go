@@ -11,6 +11,10 @@ var (
 	// ErrUnsupported means the window system cannot do the operation, for
 	// example moving a window on Wayland.
 	ErrUnsupported = backend.ErrUnsupported
+	// ErrDMABufUnsupported means the session cannot import dma-bufs
+	// (see [Window.DMABufFormats]); present pixels through the CPU instead.
+	// It also matches [ErrUnsupported].
+	ErrDMABufUnsupported = backend.ErrDMABufUnsupported
 	// ErrClosed means the window or application is closed.
 	ErrClosed = backend.ErrClosed
 	// ErrNoDisplay means no window system could be reached: no display is

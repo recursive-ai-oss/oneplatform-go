@@ -487,3 +487,33 @@ type DMABufPresenter interface {
 	// PresentDMABuf shows the frame without copying it through the CPU.
 	PresentDMABuf(f DMABufFrame) error
 }
+
+// DMABufFormat is a DRM pixel format with the layout modifiers a window
+// system imports for it.
+type DMABufFormat struct {
+	// Fourcc is the DRM format code (drm_fourcc.h), for example 'XR24' for
+	// XRGB8888.
+	Fourcc uint32
+	// Modifiers are DRM format modifiers, most preferred first. 0 is LINEAR.
+	Modifiers []uint64
+}
+
+// ErrDMABufUnsupported means the session cannot import dma-bufs at all: no
+// zwp_linux_dmabuf_v1 on Wayland, no DRI3 1.2 on X11, or a backend without
+// GPU presentation. It matches ErrUnsupported and ErrPlatform too.
+var ErrDMABufUnsupported error = dmabufUnsupported{}
+
+type dmabufUnsupported struct{}
+
+func (dmabufUnsupported) Error() string { return "oneplatform: dma-buf import not supported" }
+
+func (dmabufUnsupported) Is(target error) bool {
+	return target == ErrUnsupported || target == ErrPlatform
+}
+
+// DMABufFormatLister is implemented by backends that can say which dma-buf
+// formats a window imports.
+type DMABufFormatLister interface {
+	// DMABufFormats returns the importable formats, or ErrDMABufUnsupported.
+	DMABufFormats() ([]DMABufFormat, error)
+}

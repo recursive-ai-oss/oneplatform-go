@@ -69,6 +69,9 @@ type Config struct {
 // Window is one Wayland surface with a role. Its methods belong to the loop
 // goroutine of its Display.
 type Window struct {
+	dmaFB    *wayland.ZwpLinuxDmabufFeedbackV1
+	dmaState *surfaceFeedback
+
 	d    *Display
 	kind Kind
 	cfg  Config
@@ -171,6 +174,7 @@ func (d *Display) newSurface(w *Window) {
 	w.ring.shm = d.shm
 	w.surf = d.comp.CreateSurface()
 	d.windows[w.surf] = w
+	w.initDmabufFeedback()
 	w.surf.OnEnter(func(o *wayland.Output) { w.entered = append(w.entered, o); w.updateScale() })
 	w.surf.OnLeave(func(o *wayland.Output) {
 		for i, e := range w.entered {
@@ -800,6 +804,9 @@ func (w *Window) Close() {
 	}
 	if w.fs != nil {
 		w.fs.Destroy()
+	}
+	if w.dmaFB != nil {
+		w.dmaFB.Destroy()
 	}
 	w.surf.Destroy()
 	w.ring.release()
