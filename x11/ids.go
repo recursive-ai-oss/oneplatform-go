@@ -64,6 +64,7 @@ const (
 	AtomWMIconName      Atom = 37
 	AtomWMName          Atom = 39
 	AtomWMNormalHints   Atom = 40
+	AtomWMSizeHints     Atom = 41
 	AtomWMClass         Atom = 67
 	AtomWMTransientFor  Atom = 68
 )
