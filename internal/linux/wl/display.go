@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"recursiveai.org/go/oneplatform/wayland"
@@ -273,8 +274,15 @@ func (d *Display) runPosted() {
 // whichever comes first, runs what is due and returns. It returns ctx.Err()
 // when ctx ends and the connection error if the compositor went away.
 func (d *Display) Step(ctx context.Context) error {
-	sctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	sctx, cancelWait := context.WithCancel(ctx)
+	defer cancelWait()
+	// cancel is what Wake calls; it records that the cancellation is ours, so
+	// it can be told apart from the caller cancelling ctx.
+	var wokeUp atomic.Bool
+	cancel := func() {
+		wokeUp.Store(true)
+		cancelWait()
+	}
 	d.mu.Lock()
 	if d.woken {
 		d.woken = false
@@ -301,8 +309,16 @@ func (d *Display) Step(ctx context.Context) error {
 	d.mu.Unlock()
 	d.runPosted()
 	d.fireRepeats(time.Now())
-	if err != nil && ctx.Err() == nil && d.conn.Err() == nil {
-		return nil // woken by Wake, Post or a repeat deadline
+	if err != nil && d.conn.Err() == nil {
+		if ctx.Err() == nil {
+			return nil // woken by Wake, Post or a repeat deadline
+		}
+		// The caller's timeout may have run out while the posted functions
+		// ran; a wake that coincides with it is still not an error. Only a
+		// cancellation by the caller is reported as one.
+		if wokeUp.Load() && errors.Is(err, context.Canceled) && !errors.Is(ctx.Err(), context.Canceled) {
+			return nil
+		}
 	}
 	return err
 }
