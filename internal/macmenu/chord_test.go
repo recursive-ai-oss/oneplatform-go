@@ -46,3 +46,12 @@ func FuzzParseChord(f *testing.F) {
 		}
 	})
 }
+
+func BenchmarkParseChord(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := ParseChord("Ctrl+Shift+F5", true); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

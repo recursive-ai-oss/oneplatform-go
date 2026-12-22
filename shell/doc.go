@@ -32,7 +32,8 @@
 // native menus, popup menus, the open and save panels, user notifications (from
 // an application bundle), global hotkeys through Carbon, opening addresses and
 // being asked to open them, and screenshots of a rectangle. Autostart is a
-// launch agent in the user's Library, and single instance uses [AcquireLocal].
+// login item for an application bundle and a launch agent otherwise, and single
+// instance uses [AcquireLocal].
 // AppKit belongs to the main thread, which must pump events (App.Pump) for
 // calls from other goroutines and for the user's actions to be delivered.
 //

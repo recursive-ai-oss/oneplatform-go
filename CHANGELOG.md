@@ -13,7 +13,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Desktop services on macOS (`shell.OpenMac`): the menu bar, popup menus,
   status items with native menus, open and save panels, user notifications
   (from an application bundle), global hotkeys, opening addresses and being
-  asked to open them, screenshots of a rectangle, and launch-agent autostart.
+  asked to open them, screenshots of a rectangle, and start at login (a login
+  item from an application bundle, else a launch agent).
   `Window.SetMenuBar` works on macOS too.
 - System-wide input and display capture on macOS, in `input` and `capture`.
 - `Clipboard.SetData` and `Clipboard.Data` for data of any media type, on

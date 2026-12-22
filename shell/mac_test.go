@@ -113,6 +113,11 @@ func TestMacMenusAndTray(t *testing.T) {
 	if tray.Choose("Run") {
 		t.Error("chose from a menu that was removed")
 	}
+	// Without a menu a click activates.
+	onMainThread(func() { ns.Pool(func() { ns.Send(ns.Send(tray.item, "button"), "performClick:", 0) }) })
+	if e := receive(t, tray.Events()); e.Kind != TrayEventActivate {
+		t.Errorf("click: %+v", e)
+	}
 	if err := tray.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -382,6 +387,94 @@ func TestMacAutostart(t *testing.T) {
 		t.Error("still enabled")
 	}
 	if err := EnableAutostart(Autostart{ID: "../x", Exec: "a"}); !errors.Is(err, ErrInvalidID) {
+		t.Error(err)
+	}
+}
+
+// The application delegate receives what the system asks to open.
+func TestMacOpenEvents(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_LIVE_DESKTOP") != "1" {
+		t.Skip("starts the application object; set ONEPLATFORM_LIVE_DESKTOP=1")
+	}
+	var app *oneplatform.App
+	var err error
+	onMainThread(func() { app, err = oneplatform.New() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer onMainThread(func() { app.Close() })
+	send := func(address string) {
+		onMainThread(func() {
+			ns.Pool(func() {
+				shared := ns.Send(ns.Class("NSApplication"), "sharedApplication")
+				u := ns.Send(ns.Class("NSURL"), "URLWithString:", ns.String(address))
+				ns.Send(ns.Send(shared, "delegate"), "application:openURLs:", shared, ns.Array(u))
+			})
+		})
+	}
+	// One that arrives before anyone asks is kept.
+	send("myapp://early")
+	d := openMac(t)
+	if a := receive(t, d.OpenEvents()); a.Kind != OpenRequest || len(a.URIs) != 1 || a.URIs[0] != "myapp://early" {
+		t.Errorf("early: %+v", a)
+	}
+	send("file:///tmp/a.txt")
+	if a := receive(t, d.OpenEvents()); len(a.URIs) != 1 || a.URIs[0] != "file:///tmp/a.txt" {
+		t.Errorf("later: %+v", a)
+	}
+}
+
+// Registers the test program as a login item and removes it again, from a
+// bundle made for the test: TestMacLoginItem runs this binary inside it.
+func TestMacLoginItemInBundle(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_LOGIN_ITEM") != "1" {
+		t.Skip("run by TestMacLoginItem")
+	}
+	a := Autostart{ID: "org.recursiveai.oneplatform.logintest", Exec: "unused"}
+	if on, err := AutostartEnabled(a.ID); on || err != nil {
+		t.Fatalf("before: %v %v", on, err)
+	}
+	if err := EnableAutostart(a); err != nil {
+		t.Fatal(err)
+	}
+	on, err := AutostartEnabled(a.ID)
+	t.Log("enabled after registering:", on, err)
+	if err := DisableAutostart(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := AutostartEnabled(a.ID); on || err != nil {
+		t.Errorf("after: %v %v", on, err)
+	}
+}
+
+func TestMacLoginItem(t *testing.T) {
+	if os.Getenv("ONEPLATFORM_LOGIN_ITEM_TEST") != "1" {
+		t.Skip("adds and removes a login item; set ONEPLATFORM_LOGIN_ITEM_TEST=1")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "LoginTest.app", "Contents")
+	if err := os.MkdirAll(filepath.Join(dir, "MacOS"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.recursiveai.oneplatform.logintest</string><key>CFBundleExecutable</key><string>test</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`
+	if err := errors.Join(os.WriteFile(filepath.Join(dir, "MacOS", "test"), bin, 0o755), os.WriteFile(filepath.Join(dir, "Info.plist"), []byte(plist), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("/usr/bin/codesign", "--force", "--sign", "-", filepath.Dir(dir)).CombinedOutput(); err != nil {
+		t.Fatalf("codesign: %s", out)
+	}
+	cmd := exec.Command(filepath.Join(dir, "MacOS", "test"), "-test.v", "-test.run", "^TestMacLoginItemInBundle$", "-test.timeout", "30s")
+	cmd.Env = append(os.Environ(), "ONEPLATFORM_LOGIN_ITEM=1")
+	out, err := cmd.CombinedOutput()
+	t.Logf("%s", out)
+	if err != nil {
 		t.Error(err)
 	}
 }

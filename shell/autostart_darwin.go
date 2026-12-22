@@ -1,8 +1,9 @@
-//go:build darwin && !ios
+//go:build darwin && !ios && arm64
 
 package shell
 
 import (
+	"encoding/binary"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -10,12 +11,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
 )
 
-// macOS starts a program at login from a launch agent in the user's
-// ~/Library/LaunchAgents with RunAtLoad (launchd.plist(5)). The file is
+// macOS starts an application bundle at login once it is registered as a
+// login item (SMAppService mainAppService, macOS 13; the user can switch it in
+// System Settings, Login Items). The system starts the bundle itself, without
+// arguments. A program outside a bundle gets a launch agent in the user's
+// ~/Library/LaunchAgents with RunAtLoad (launchd.plist(5)): the file is
 // <ID>.plist and the arguments come from Exec; Name, Comment and Icon have no
-// place there.
+// place in either.
 type launchAgent struct{}
 
 func init() { osAutostart = launchAgent{} }
@@ -31,10 +37,52 @@ func agentFile(id string) (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents", id+".plist"), nil
 }
 
+// SMAppServiceStatus (SMAppService.h).
+const (
+	statusEnabled          = 1
+	statusRequiresApproval = 2
+)
+
+// appService returns the login item of the running bundle, 0 when the program
+// is not in one or the system has no SMAppService. Call inside a pool.
+func appService() ns.ID {
+	if ns.LoadFramework("ServiceManagement") != nil || !bundled() {
+		return 0
+	}
+	return ns.Send(ns.Class("SMAppService"), "mainAppService")
+}
+
+// change sends registerAndReturnError: or unregisterAndReturnError:.
+func change(service ns.ID, selector string) error {
+	var failure [8]byte
+	ok := false
+	ns.Buffer(failure[:], func(p uintptr) { ok = ns.Bool(service, selector, p) })
+	if ok {
+		return nil
+	}
+	text := errorText(ns.ID(binary.LittleEndian.Uint64(failure[:])))
+	return macUnavailable("macOS login item", text, errors.New(text))
+}
+
 func (launchAgent) enable(a Autostart) error {
 	path, err := agentFile(a.ID)
 	if err != nil {
 		return err
+	}
+	if ns.Load() == nil {
+		handled := false
+		ns.Pool(func() {
+			if s := appService(); s != 0 {
+				handled = true
+				err = change(s, "registerAndReturnError:")
+				if err != nil && ns.Send(s, "status") == statusRequiresApproval {
+					err = nil // registered; the user decides in System Settings
+				}
+			}
+		})
+		if handled {
+			return err
+		}
 	}
 	args, err := execArgs(a.Exec)
 	if err != nil {
@@ -55,6 +103,18 @@ func (launchAgent) disable(id string) error {
 	if err != nil {
 		return err
 	}
+	if ns.Load() == nil {
+		ns.Pool(func() {
+			if s := appService(); s != 0 {
+				if status := ns.Send(s, "status"); status == statusEnabled || status == statusRequiresApproval {
+					err = change(s, "unregisterAndReturnError:")
+				}
+			}
+		})
+		if err != nil {
+			return err
+		}
+	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -65,6 +125,17 @@ func (launchAgent) enabled(id string) (bool, error) {
 	path, err := agentFile(id)
 	if err != nil {
 		return false, err
+	}
+	if ns.Load() == nil {
+		on := false
+		ns.Pool(func() {
+			if s := appService(); s != 0 {
+				on = ns.Send(s, "status") == statusEnabled
+			}
+		})
+		if on {
+			return true, nil
+		}
 	}
 	_, err = os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
