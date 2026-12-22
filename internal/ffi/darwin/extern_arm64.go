@@ -84,7 +84,10 @@ type blockLiteral struct {
 	done   uint64
 }
 
-type blockDescriptor struct{ reserved, size uintptr }
+type blockDescriptor struct {
+	_    uintptr // reserved
+	size uintptr
+}
 
 // BLOCK_IS_GLOBAL: copying and releasing the block do nothing, so its memory
 // stays ours.
