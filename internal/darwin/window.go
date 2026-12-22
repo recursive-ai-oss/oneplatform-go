@@ -370,6 +370,25 @@ func (w *win) sync() {
 	}
 }
 
+// resized reports a new size. While the user drags an edge, AppKit runs its
+// own event loop inside sendEvent: and Pump does not come back, so the events
+// are delivered from here for the program to draw at the new size.
+func (w *win) resized() {
+	// A window being built reports nothing until its creation is done.
+	if w.scale == 0 || w.w == 0 {
+		return
+	}
+	w.sync()
+	if w.b.delivering || !ns.Bool(w.view, "inLiveResize") {
+		return
+	}
+	// The program may close the window while AppKit is still using it.
+	ns.Send(ns.Retain(w.win), "autorelease")
+	w.b.delivering = true
+	defer func() { w.b.delivering = false }()
+	w.b.drain()
+}
+
 // do runs fn in an autorelease pool if the window is open and the caller is on
 // the main thread, then reports the changes it made.
 func (w *win) do(fn func()) {

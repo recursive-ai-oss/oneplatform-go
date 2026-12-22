@@ -8,7 +8,8 @@
 // the main goroutine to it at start-up, so a program must create and use its
 // App on the main goroutine. Only Wake may be called from another one.
 // Delegate and view methods queue events; [Backend.Pump] delivers them to the
-// sink, so no program code runs inside an AppKit callback.
+// sink. The one time program code runs inside an AppKit callback is during a
+// live resize, when Pump cannot return.
 package darwin
 
 import (
@@ -55,6 +56,8 @@ type be struct {
 	evs   []event.Event
 	wins  []*win
 	keyst keys.State
+	// delivering is set while events are delivered from inside a live resize.
+	delivering bool
 }
 
 // The backend that owns the process's windows, and the objects AppKit calls
@@ -149,6 +152,9 @@ func (b *be) drain() int {
 // Pump dispatches AppKit events, waiting up to timeout for the first that
 // produces an event of ours, and delivers ours to the sink.
 func (b *be) Pump(ctx context.Context, timeout time.Duration) error {
+	if b.delivering {
+		return ctx.Err() // AppKit's resize loop is already dispatching
+	}
 	if b.closed.Load() {
 		b.drain()
 		return backend.ErrClosed

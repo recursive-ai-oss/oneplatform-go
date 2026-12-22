@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/placement"
 )
@@ -85,6 +86,8 @@ type Window struct {
 	role   Role
 	parent *Window
 	closed bool
+
+	onResize func(event.Resize)
 }
 
 func defaultAppID() string {
@@ -233,6 +236,18 @@ func (w *Window) SetIcon(images []Icon, name string) bool { return w.impl.SetIco
 // RequestSize asks for a content size in logical pixels. The window system
 // may answer with another; watch [event.Resize].
 func (w *Window) RequestSize(width, height int) { w.impl.RequestSize(width, height) }
+
+// SetResizeHandler sets a function called with each [event.Resize] of the
+// window as soon as the app receives it, on the app's goroutine and inside the
+// call that brought it (usually [App.Pump]); the event is queued as well. nil,
+// the default, removes it.
+//
+// Use it to keep a window drawn while the user drags its edge. macOS resizes a
+// window inside its own event loop, so Pump does not return until the drag
+// ends; the handler runs for every step, and presenting from it shows the new
+// content at once. The handler may call methods of the window and present, but
+// must not call Pump.
+func (w *Window) SetResizeHandler(fn func(event.Resize)) { w.onResize = fn }
 
 // SetSizeLimits sets the smallest and largest content size; 0 means none.
 func (w *Window) SetSizeLimits(minW, minH, maxW, maxH int) {

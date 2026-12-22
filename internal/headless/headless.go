@@ -23,6 +23,7 @@ type be struct {
 	cfg  backend.Config
 	wake chan struct{}
 	mu   sync.Mutex
+	clip clip
 }
 
 func (b *be) Kind() backend.Kind { return backend.Headless }
@@ -58,7 +59,7 @@ func (b *be) Wake() {
 }
 
 func (b *be) WorkAreas() []placement.Rect  { return []placement.Rect{{Width: 1920, Height: 1080}} }
-func (b *be) Clipboard() backend.Clipboard { return &clip{} }
+func (b *be) Clipboard() backend.Clipboard { return &b.clip }
 func (b *be) Close() error                 { return nil }
 
 func (b *be) NewWindow(s backend.WindowSpec) (backend.Window, error) {

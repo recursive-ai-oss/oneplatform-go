@@ -221,6 +221,15 @@ func (a *App) deliver(ev event.Event) {
 		a.quit = true
 	case event.PopupDismissed:
 		a.forget(e.Window)
+	case event.Resize:
+		a.push(ev)
+		for _, w := range a.windows {
+			if w.id == e.Window && w.onResize != nil {
+				w.onResize(e)
+				break
+			}
+		}
+		return
 	case event.Touch:
 		a.touch(e)
 		return
