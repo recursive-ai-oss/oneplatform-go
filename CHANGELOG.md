@@ -17,6 +17,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   item from an application bundle, else a launch agent).
   `Window.SetMenuBar` works on macOS too.
 - System-wide input and display capture on macOS, in `input` and `capture`.
+- Accessibility on macOS: `Window.Accessibility` serves the provider's tree
+  through NSAccessibility, with roles, values, states, actions, text, tables,
+  hit testing, notifications and announcements.
+- `a11y.Bridge`, the interface `Window.Accessibility` now returns.
 - `Clipboard.SetData` and `Clipboard.Data` for data of any media type, on
   macOS.
 - Package `macos`, whose `Setenv` also reaches the C environment.

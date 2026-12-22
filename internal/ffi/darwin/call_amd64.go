@@ -110,7 +110,9 @@ func (s *saved) answer(r *returned) {
 		return
 	}
 	s.regs[0], s.regs[1] = r.r0, r.r1
-	s.xmm[0], s.xmm[1] = 0, 0
+	// An NSPoint comes back in XMM0 and XMM1; its handler sets it as the
+	// origin of rect, which is zero for every other result.
+	s.xmm[0], s.xmm[1] = math.Float64bits(r.rect.X), math.Float64bits(r.rect.Y)
 }
 
 // Int returns the i-th integer or object parameter after self and _cmd;

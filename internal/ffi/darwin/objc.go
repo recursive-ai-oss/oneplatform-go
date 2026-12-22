@@ -327,6 +327,9 @@ func (c *Call) ReturnBool(v bool) {
 // ReturnRange sets an NSRange result.
 func (c *Call) ReturnRange(r Range) { c.ret.r0, c.ret.r1 = r.Location, r.Length }
 
+// ReturnPoint sets an NSPoint or NSSize result.
+func (c *Call) ReturnPoint(p Point) { c.ret.rect = Rect{X: p.X, Y: p.Y} }
+
 // ReturnRect sets an NSRect result.
 func (c *Call) ReturnRect(r Rect) { c.ret.rect = r }
 

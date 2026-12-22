@@ -8,8 +8,9 @@
 // the main goroutine to it at start-up, so a program must create and use its
 // App on the main goroutine. Only Wake may be called from another one.
 // Delegate and view methods queue events; [Backend.Pump] delivers them to the
-// sink. The one time program code runs inside an AppKit callback is during a
-// live resize, when Pump cannot return.
+// sink, so no program code runs inside an AppKit callback, with two
+// exceptions: an accessibility provider, which AppKit asks for its answers, and
+// event delivery during a live resize, when Pump cannot return.
 package darwin
 
 import (
