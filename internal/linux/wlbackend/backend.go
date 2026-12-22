@@ -79,7 +79,9 @@ func (b *wlBackend) Pump(ctx context.Context, timeout time.Duration) error {
 
 func (b *wlBackend) step(parent, c context.Context) error {
 	err := b.d.Step(c)
-	if err != nil && parent.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+	if err != nil && parent.Err() == nil && b.d.Err() == nil &&
+		(errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
+		// The step's own timeout, or a wake that raced it: neither is a failure.
 		return nil
 	}
 	return err
