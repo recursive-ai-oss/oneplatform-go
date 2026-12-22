@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -73,11 +73,7 @@ func NewImage(pixels []byte, width, height, stride int, alpha bool) (uintptr, er
 	if alpha {
 		info = imageBGRA
 	}
-	// CGImageCreate takes eleven arguments: the last three are on the stack,
-	// packed by size in Apple's convention (decode at 0, the bool
-	// shouldInterpolate at 8, the int32 rendering intent at 12).
-	img := Func("CGImageCreate", []uintptr{uintptr(width), uintptr(height), 8, 32, uintptr(stride), space, info, provider,
-		0, 0})
+	img := Func("CGImageCreate", imageCreateArgs(uintptr(width), uintptr(height), uintptr(stride), space, info, provider))
 	if img == 0 {
 		return 0, errImage
 	}

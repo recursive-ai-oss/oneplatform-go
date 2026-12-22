@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -67,5 +67,5 @@ func (w *win) placePixels(c ns.Rect) {
 	}
 	width, height := w.pixelSize.W/w.scale, w.pixelSize.H/w.scale
 	ns.SendF(w.pixels, "setContentsScale:", nil, w.scale)
-	ns.SendF(w.pixels, "setFrame:", nil, 0, math.Round(c.H-height), width, height)
+	ns.SendRect(w.pixels, "setFrame:", ns.Rect{Y: math.Round(c.H - height), W: width, H: height})
 }

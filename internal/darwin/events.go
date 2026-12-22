@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -76,7 +76,7 @@ func defineClasses() error {
 				// Zooming fills the visible part of the screen.
 				c.ReturnRect(ns.GetRect(ns.Send(w.win, "screen"), "visibleFrame"))
 			})},
-			notify("windowDidResize:", nil),
+			{Sel: "windowDidResize:", Types: "v@:@", Do: on(func(w *win, _ *ns.Call) { w.resized() })},
 			notify("windowDidMove:", nil),
 			notify("windowDidMiniaturize:", nil),
 			notify("windowDidDeminiaturize:", nil),

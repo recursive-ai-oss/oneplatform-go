@@ -1,5 +1,5 @@
 // Package darwin calls libobjc, Foundation, AppKit, QuartzCore and
-// CoreGraphics from pure Go, without cgo, on macOS/arm64. It is the only
+// CoreGraphics from pure Go, without cgo, on macOS, on arm64 and amd64. It is the only
 // package of the module that uses unsafe on macOS.
 //
 // # Mechanism
@@ -7,7 +7,8 @@
 // libSystem, which every Go program on macOS already links, supplies dlopen
 // and dlsym through dynamic imports. A C function is called by handing an
 // assembly trampoline a frame of register values; the trampoline follows the
-// AArch64 procedure call standard as Apple documents it.
+// AArch64 procedure call standard as Apple documents it, or the System V
+// x86-64 ABI.
 //
 // Go has no supported way for C to call a Go function without cgo, but AppKit
 // needs one: delegates, views and text input are called back synchronously,
