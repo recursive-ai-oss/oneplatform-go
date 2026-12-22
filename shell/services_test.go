@@ -290,6 +290,15 @@ func TestOpenURLNeedsPortal(t *testing.T) {
 
 func TestAutostart(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	// On Windows the entry is in the user's registry, which outlives a test
+	// that failed half way.
+	remove := func() {
+		if err := shell.DisableAutostart("org.example.App"); err != nil {
+			t.Error(err)
+		}
+	}
+	remove()
+	t.Cleanup(remove)
 	if on, _ := shell.AutostartEnabled("org.example.App"); on {
 		t.Fatal("enabled before it was written")
 	}
