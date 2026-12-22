@@ -123,7 +123,9 @@ func FuzzText(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s string, loc, n uint, line int) {
 		Substring(s, loc, n)
 		LineForIndex(s, loc)
-		RangeForIndex(s, loc)
+		if l, m := RangeForIndex(s, loc); l < 0 || m < 0 || l+m > Units(s) {
+			t.Errorf("character range %d %d of %d", l, m, Units(s))
+		}
 		if l, m := RangeForLine(s, line%64); l < 0 || m < 0 || l+m > Units(s) {
 			t.Errorf("line range %d %d of %d", l, m, Units(s))
 		}

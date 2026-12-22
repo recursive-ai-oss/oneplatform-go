@@ -29,6 +29,9 @@ import (
 const (
 	viewClass    = "OnePlatformView"
 	elementClass = "OnePlatformAccessibilityElement"
+	pressClass   = "OnePlatformAccessibilityPressElement"
+	adjustClass  = "OnePlatformAccessibilityAdjustElement"
+	bothClass    = "OnePlatformAccessibilityPressAdjustElement"
 	flusherClass = "OnePlatformAccessibilityFlusher"
 )
 
@@ -60,6 +63,7 @@ type element struct {
 	obj ns.ID
 	id  a11y.NodeID // the node; the table for a column
 	col int         // the column's index, or -1
+	cls string      // the Objective-C class of obj
 }
 
 // Elements and flushers by object. Main thread only.
@@ -167,7 +171,8 @@ func (e *element) destroy(tell bool) {
 		ns.PostAccessibilityNotification(e.obj, "AXUIElementDestroyed", 0)
 	}
 	delete(elements, e.obj)
-	ns.Release(e.obj)
+	// It may be the receiver of the call in progress.
+	ns.Send(e.obj, "autorelease")
 }
 
 // flush posts the queued notifications. Main thread only.
@@ -268,13 +273,20 @@ func (br *a11yBridge) object(id a11y.NodeID) ns.ID {
 	if id == br.p.Root() {
 		return br.w.view
 	}
-	if _, ok := br.p.Node(id); !ok {
+	n, ok := br.p.Node(id)
+	if !ok {
 		return 0
 	}
+	cls := classFor(&n)
 	if e := br.nodes[id]; e != nil {
-		return e.obj
+		if e.cls == cls {
+			return e.obj
+		}
+		// The node's actions changed: it takes an element of another class.
+		delete(br.nodes, id)
+		e.destroy(true)
 	}
-	e := br.newElement(id, -1)
+	e := br.newElement(id, -1, cls)
 	if e == nil {
 		return 0
 	}
@@ -287,7 +299,7 @@ func (br *a11yBridge) columnObject(table a11y.NodeID, index int) ns.ID {
 	if e := br.cols[k]; e != nil {
 		return e.obj
 	}
-	e := br.newElement(table, index)
+	e := br.newElement(table, index, elementClass)
 	if e == nil {
 		return 0
 	}
@@ -295,12 +307,12 @@ func (br *a11yBridge) columnObject(table a11y.NodeID, index int) ns.ID {
 	return e.obj
 }
 
-func (br *a11yBridge) newElement(id a11y.NodeID, col int) *element {
-	obj := ns.New(elementClass)
+func (br *a11yBridge) newElement(id a11y.NodeID, col int, cls string) *element {
+	obj := ns.New(cls)
 	if obj == 0 {
 		return nil
 	}
-	e := &element{br: br, obj: obj, id: id, col: col}
+	e := &element{br: br, obj: obj, id: id, col: col, cls: cls}
 	elements[obj] = e
 	return e
 }

@@ -69,6 +69,9 @@ func defineClasses() error {
 		define(viewClass, "NSView", []string{"NSTextInputClient"},
 			append(append(inputMethods(), textMethods()...), accessibilityViewMethods()...))
 		define(elementClass, "NSAccessibilityElement", nil, elementMethods())
+		define(pressClass, elementClass, nil, pressMethods())
+		define(adjustClass, elementClass, nil, adjustMethods())
+		define(bothClass, pressClass, nil, adjustMethods())
 		define(flusherClass, "NSObject", nil, flusherMethods())
 		define("OnePlatformWindowDelegate", "NSObject", []string{"NSWindowDelegate"}, []ns.Method{
 			{Sel: "windowShouldClose:", Types: "B@:@", Do: on(func(w *win, c *ns.Call) {

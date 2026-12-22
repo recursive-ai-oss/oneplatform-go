@@ -301,10 +301,6 @@ func sharedAccessibilityMethods() []ns.Method {
 			return 1
 		}),
 
-		axPerform("accessibilityPerformPress", a11y.ActionPress),
-		axPerform("accessibilityPerformIncrement", a11y.ActionIncrement),
-		axPerform("accessibilityPerformDecrement", a11y.ActionDecrement),
-
 		axInt("accessibilityNumberOfCharacters", func(t target) int { return nsaccess.Units(nsaccess.Text(&t.node)) }),
 		axString("accessibilitySelectedText", func(t target) string {
 			loc, n := t.selection()
@@ -410,7 +406,36 @@ func accessibilityViewMethods() []ns.Method {
 			fn(c)
 		}
 	}
+	ms = append(append(ms, pressMethods()...), adjustMethods()...)
 	return append(ms, axBool("isAccessibilityElement", func(target) bool { return true }))
+}
+
+// AppKit reads the actions an element offers from the perform methods its class
+// overrides, so elements come in a class for each set of them.
+func pressMethods() []ns.Method {
+	return []ns.Method{axPerform("accessibilityPerformPress", a11y.ActionPress)}
+}
+
+func adjustMethods() []ns.Method {
+	return []ns.Method{
+		axPerform("accessibilityPerformIncrement", a11y.ActionIncrement),
+		axPerform("accessibilityPerformDecrement", a11y.ActionDecrement),
+	}
+}
+
+// classFor names the element class for a node's actions.
+func classFor(n *a11y.Node) string {
+	press := n.HasAction(a11y.ActionPress)
+	adjust := n.HasAction(a11y.ActionIncrement) || n.HasAction(a11y.ActionDecrement)
+	switch {
+	case press && adjust:
+		return bothClass
+	case press:
+		return pressClass
+	case adjust:
+		return adjustClass
+	}
+	return elementClass
 }
 
 func elementMethods() []ns.Method {

@@ -216,6 +216,26 @@ func TestAccessibility(t *testing.T) {
 			}
 		})
 
+		// An element's class follows its node's actions.
+		ns.Pool(func() {
+			slider := items(ns.Send(w.view, "accessibilityChildren"))[2]
+			if !ns.Bool(slider, "isKindOfClass:", ns.Class(adjustClass)) {
+				t.Error("the slider is not adjustable")
+			}
+			n := p.nodes[5]
+			n.Actions = append(n.Actions, a11y.ActionPress)
+			p.nodes[5] = n
+			changed := items(ns.Send(w.view, "accessibilityChildren"))[2]
+			if changed == slider || !ns.Bool(changed, "isKindOfClass:", ns.Class(bothClass)) {
+				t.Error("the element kept its class")
+			}
+			k := len(p.performed)
+			if !ns.Bool(changed, "accessibilityPerformPress") || !ns.Bool(changed, "accessibilityPerformIncrement") ||
+				len(p.performed) != k+2 {
+				t.Error("an inherited action did not run")
+			}
+		})
+
 		// Notifications from another goroutine are posted by the loop, and a
 		// structure change drops the elements of nodes that are gone.
 		p.focus = 2
