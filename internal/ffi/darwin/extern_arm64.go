@@ -75,14 +75,13 @@ func Buffer(b []byte, fn func(p uintptr)) {
 // blockLiteral is the layout of a block object (Clang "Block Implementation
 // Specification"), followed by what a capture block keeps.
 type blockLiteral struct {
-	isa   uintptr
-	flags int32
-	//lint:ignore U1000 part of the block layout the system reads
-	reserved int32
-	invoke   uintptr
-	desc     *blockDescriptor
-	a, b     uintptr
-	done     uint64
+	isa    uintptr
+	flags  int32
+	_      int32 // reserved by the block layout
+	invoke uintptr
+	desc   *blockDescriptor
+	a, b   uintptr
+	done   uint64
 }
 
 type blockDescriptor struct{ reserved, size uintptr }

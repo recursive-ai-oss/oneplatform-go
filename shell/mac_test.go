@@ -310,7 +310,7 @@ func TestMacScreenshotAndInput(t *testing.T) {
 	post := func(at *image.Point, send func() error) {
 		t.Helper()
 		if !ours(at) {
-			t.Skip("another program is in front: not sending input")
+			t.Fatal("another program is in front or under the pointer: no input was sent")
 		}
 		if err := send(); err != nil {
 			t.Fatal(err)
@@ -318,18 +318,37 @@ func TestMacScreenshotAndInput(t *testing.T) {
 		pump(200 * time.Millisecond)
 	}
 	at := image.Pt(x+120, y+120)
-	post(&at, func() error { return in.ClickAt(ctx, at.X, at.Y, input.Left) })
+	// The pointer first, then the button, each checked on its own.
+	post(&at, func() error { return in.MoveTo(ctx, at.X, at.Y) })
+	post(&at, func() error { return in.Click(ctx, input.Left) })
 	if !front {
 		t.Fatal("the window does not have the keyboard: not typing")
 	}
-	post(nil, func() error { return in.TypeText(ctx, "hé€") })
+	for _, r := range "hé€" {
+		post(nil, func() error { return in.TypeText(ctx, string(r)) })
+	}
 	// A menu shortcut matches the character, and keys are named by US
 	// position: M is where most layouts keep it.
-	post(nil, func() error { return in.Key(ctx, keys.KeyLeftMeta, true) })
-	// The modifier is released whatever follows.
-	defer in.Key(ctx, keys.KeyLeftMeta, false)
+	held := false
+	// Command never stays down: if a check below fails while it is held, the
+	// release goes out whatever is in front.
+	defer func() {
+		if held {
+			if err := in.Key(ctx, keys.KeyLeftMeta, false); err != nil {
+				t.Error(err)
+			}
+		}
+	}()
+	post(nil, func() error {
+		held = true
+		return in.Key(ctx, keys.KeyLeftMeta, true)
+	})
 	post(nil, func() error { return in.KeyPress(ctx, keys.KeyM) })
-	post(nil, func() error { return in.Key(ctx, keys.KeyLeftMeta, false) })
+	post(nil, func() error {
+		err := in.Key(ctx, keys.KeyLeftMeta, false)
+		held = err != nil
+		return err
+	})
 	if typed.String() != "hé€" {
 		t.Errorf("typed %q", typed.String())
 	}
