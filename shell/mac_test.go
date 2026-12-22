@@ -208,6 +208,31 @@ func TestMacNotifyNeedsBundle(t *testing.T) {
 	}
 }
 
+// ours reports whether what is posted now lands in this process: keys go to
+// the application in front, a click to the window under the point. A test must
+// never type or click into another program on someone's desktop.
+func ours(click *image.Point) bool {
+	ok := false
+	onMainThread(func() {
+		ns.Pool(func() {
+			front := ns.Send(ns.Send(ns.Class("NSWorkspace"), "sharedWorkspace"), "frontmostApplication")
+			if front == 0 || int32(ns.Send(front, "processIdentifier")) != int32(os.Getpid()) {
+				return
+			}
+			if click == nil {
+				ok = true
+				return
+			}
+			h := ns.GetRect(ns.Send(ns.Send(ns.Class("NSScreen"), "screens"), "objectAtIndex:", 0), "frame").H
+			n := ns.SendF(ns.Class("NSWindow"), "windowNumberAtPoint:belowWindowWithWindowNumber:", []uintptr{0},
+				float64(click.X), h-float64(click.Y))
+			app := ns.Send(ns.Class("NSApplication"), "sharedApplication")
+			ok = n != 0 && ns.Send(app, "windowWithWindowNumber:", n) != 0
+		})
+	})
+	return ok
+}
+
 // The window is filled, captured and typed into; only its own pixels are read.
 func TestMacScreenshotAndInput(t *testing.T) {
 	d := openMac(t)
@@ -280,23 +305,31 @@ func TestMacScreenshotAndInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer in.Close()
-	step := func(err error) {
+	ctx := context.Background()
+	// post sends one input only while it cannot reach another program.
+	post := func(at *image.Point, send func() error) {
 		t.Helper()
-		if err != nil {
+		if !ours(at) {
+			t.Skip("another program is in front: not sending input")
+		}
+		if err := send(); err != nil {
 			t.Fatal(err)
 		}
 		pump(200 * time.Millisecond)
 	}
-	step(in.ClickAt(context.Background(), x+120, y+120, input.Left))
+	at := image.Pt(x+120, y+120)
+	post(&at, func() error { return in.ClickAt(ctx, at.X, at.Y, input.Left) })
 	if !front {
 		t.Fatal("the window does not have the keyboard: not typing")
 	}
-	step(in.TypeText(context.Background(), "hé€"))
-	step(in.Key(context.Background(), keys.KeyLeftMeta, true))
+	post(nil, func() error { return in.TypeText(ctx, "hé€") })
 	// A menu shortcut matches the character, and keys are named by US
 	// position: M is where most layouts keep it.
-	step(in.KeyPress(context.Background(), keys.KeyM))
-	step(in.Key(context.Background(), keys.KeyLeftMeta, false))
+	post(nil, func() error { return in.Key(ctx, keys.KeyLeftMeta, true) })
+	// The modifier is released whatever follows.
+	defer in.Key(ctx, keys.KeyLeftMeta, false)
+	post(nil, func() error { return in.KeyPress(ctx, keys.KeyM) })
+	post(nil, func() error { return in.Key(ctx, keys.KeyLeftMeta, false) })
 	if typed.String() != "hé€" {
 		t.Errorf("typed %q", typed.String())
 	}
