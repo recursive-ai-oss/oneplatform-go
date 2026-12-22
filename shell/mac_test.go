@@ -257,7 +257,7 @@ func TestMacScreenshotAndInput(t *testing.T) {
 			pix[i+2], pix[i+3] = 255, 255
 		}
 		err = win.Present(oneplatform.Frame{Pixels: pix, Width: 600, Height: 400, Stride: 2400})
-		_ = win.SetMenuBar([]oneplatform.MenuBarMenu{{Title: "&Win", Items: []oneplatform.MenuBarItem{{ID: "w", Label: "&Own", Shortcut: "Ctrl+K"}}}},
+		_ = win.SetMenuBar([]oneplatform.MenuBarMenu{{Title: "&Win", Items: []oneplatform.MenuBarItem{{ID: "w", Label: "&Own", Shortcut: "Ctrl+M"}}}},
 			func(id string) { menuID = id })
 	})
 	if err != nil {
@@ -293,7 +293,9 @@ func TestMacScreenshotAndInput(t *testing.T) {
 	}
 	step(in.TypeText(context.Background(), "hé€"))
 	step(in.Key(context.Background(), keys.KeyLeftMeta, true))
-	step(in.KeyPress(context.Background(), keys.KeyK))
+	// A menu shortcut matches the character, and keys are named by US
+	// position: M is where most layouts keep it.
+	step(in.KeyPress(context.Background(), keys.KeyM))
 	step(in.Key(context.Background(), keys.KeyLeftMeta, false))
 	if typed.String() != "hé€" {
 		t.Errorf("typed %q", typed.String())

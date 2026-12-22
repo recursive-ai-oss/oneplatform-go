@@ -96,7 +96,9 @@ func installHotkeyHandler() error {
 // needs no permission). macOS has no shortcut chooser, so each Trigger is
 // required, in the shortcuts specification's form: CTRL is Control, ALT
 // Option, and LOGO, META, SUPER and CMD Command, then a letter, digit,
-// punctuation mark, F1 to F24, an arrow, Space, Tab, Return or Escape.
+// punctuation mark, F1 to F24, an arrow, Space, Tab, Return or Escape. A
+// letter or mark names the key at its place on a US keyboard, whatever layout
+// is selected.
 // Presses and releases arrive on [MacDesktop.ShortcutEvents] while the
 // program pumps events. An empty Trigger is [ErrInvalidShortcut]; a key this
 // system does not know, or a chord another program holds, is an

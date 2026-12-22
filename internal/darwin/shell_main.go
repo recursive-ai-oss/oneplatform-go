@@ -41,8 +41,11 @@ func mainSetup() {
 	}
 	ns.Pool(func() {
 		mainTarget = ns.New("OnePlatformMainQueue")
-		// The common modes include menu tracking and modal panels.
-		mainModes = ns.Retain(ns.Array(ns.String("kCFRunLoopCommonModes")))
+		// The loop's ordinary mode and those of menu tracking and modal panels,
+		// named one by one: a selector queued for the common modes alone is not
+		// performed by a run of the default mode.
+		mainModes = ns.Retain(ns.Array(ns.String("kCFRunLoopDefaultMode"), ns.String("NSEventTrackingRunLoopMode"),
+			ns.String("NSModalPanelRunLoopMode")))
 	})
 }
 
