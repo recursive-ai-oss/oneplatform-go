@@ -51,7 +51,8 @@ type Display struct {
 	// ID identifies the display; pass it back to [Capture]. It is opaque.
 	ID int
 	// Name is the display's name (an output name such as "HDMI-1"), or empty
-	// when unknown.
+	// when unknown. On macOS it is the screen's localized name, or
+	// "Display <n>" for a screen without one.
 	Name string
 	// Bounds is the display's rectangle in desktop pixels. It is the zero
 	// rectangle when the system does not say (Wayland's portal).

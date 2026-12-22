@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"time"
 
 	"recursiveai.org/go/oneplatform/internal/sysdesk"
@@ -19,6 +20,9 @@ const serviceName = "Screen capture"
 const timeout = 15 * time.Second
 
 func load() error {
+	if err := ns.Load(); err != nil {
+		return &sysdesk.UnavailableError{Service: serviceName, Requirement: "the system frameworks"}
+	}
 	if err := ns.LoadFramework("ScreenCaptureKit"); err != nil {
 		return &sysdesk.UnavailableError{Service: serviceName, Requirement: "the ScreenCaptureKit framework"}
 	}
@@ -33,6 +37,8 @@ type Display struct {
 	Width, Height int
 	Scale         float64
 	Primary       bool
+	// Name is the screen's localized name, or "Display <ID>" when it has none.
+	Name string
 }
 
 // maxDisplays bounds the display list.
@@ -56,11 +62,15 @@ func Displays() ([]Display, error) {
 		return nil, &sysdesk.UnavailableError{Service: serviceName, Requirement: "a display"}
 	}
 	main := uint32(ns.Func("CGMainDisplayID", nil))
+	names := screenNames()
 	var out []Display
 	for k := range n {
 		id := binary.LittleEndian.Uint32(ids[4*k:])
 		r := ns.Floats("CGDisplayBounds", []uintptr{uintptr(id)})
-		d := Display{ID: id, X: int(r[0]), Y: int(r[1]), Width: int(r[2]), Height: int(r[3]), Scale: 1, Primary: id == main}
+		d := Display{ID: id, X: int(r[0]), Y: int(r[1]), Width: int(r[2]), Height: int(r[3]), Scale: 1, Primary: id == main, Name: names[id]}
+		if d.Name == "" {
+			d.Name = fmt.Sprintf("Display %d", id)
+		}
 		if mode := ns.Func("CGDisplayCopyDisplayMode", []uintptr{uintptr(id)}); mode != 0 {
 			if px := ns.Func("CGDisplayModeGetPixelWidth", []uintptr{mode}); px > 0 && d.Width > 0 {
 				d.Scale = float64(px) / float64(d.Width)
@@ -74,6 +84,23 @@ func Displays() ([]Display, error) {
 		}
 	}
 	return out, nil
+}
+
+// screenNames maps display IDs to NSScreen localizedName; the
+// NSScreenNumber entry of a screen's device description is its display ID.
+func screenNames() map[uint32]string {
+	names := map[uint32]string{}
+	ns.Pool(func() {
+		list := ns.Send(ns.Class("NSScreen"), "screens")
+		for i := range min(ns.Send(list, "count"), maxDisplays) {
+			screen := ns.Send(list, "objectAtIndex:", i)
+			number := ns.Send(ns.Send(screen, "deviceDescription"), "objectForKey:", ns.String("NSScreenNumber"))
+			if name, err := ns.GoString(ns.Send(screen, "localizedName"), 1024); err == nil && number != 0 {
+				names[uint32(ns.Send(number, "unsignedIntValue"))] = name
+			}
+		}
+	})
+	return names
 }
 
 // Allowed reports the Screen Recording permission, without asking for it.

@@ -18,7 +18,7 @@ func quartzDisplays(context.Context) ([]Display, error) {
 	}
 	out := make([]Display, len(ds))
 	for i, d := range ds {
-		out[i] = Display{ID: i, Bounds: image.Rect(d.X, d.Y, d.X+d.Width, d.Y+d.Height), Scale: d.Scale, Primary: d.Primary}
+		out[i] = Display{ID: i, Name: d.Name, Bounds: image.Rect(d.X, d.Y, d.X+d.Width, d.Y+d.Height), Scale: d.Scale, Primary: d.Primary}
 	}
 	return out, nil
 }
