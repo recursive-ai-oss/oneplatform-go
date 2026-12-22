@@ -436,6 +436,7 @@ func (w *win) destroy() {
 		}
 	}
 	w.closed, w.grab = true, false
+	w.dropMenus()
 	w.b.wins = slices.DeleteFunc(w.b.wins, func(o *win) bool { return o == w })
 	ns.Send(w.win, "setDelegate:", 0)
 	if w.owner != nil && !w.owner.closed {

@@ -97,6 +97,7 @@ func defineClasses() error {
 				}
 				c.Return(0) // NSTerminateCancel: the program decides
 			}},
+			{Sel: "application:openURLs:", Types: "v@:@@", Do: func(c *ns.Call) { openURLs(c.Int(1)) }},
 			{Sel: "applicationShouldTerminateAfterLastWindowClosed:", Types: "B@:@", Do: func(c *ns.Call) {}},
 		})
 	})
@@ -108,6 +109,7 @@ func (w *win) focusGained() {
 		return
 	}
 	w.focused = true
+	w.showMenus()
 	w.lock()
 	w.b.emit(event.Focus{Target: w.target(), Focused: true})
 }

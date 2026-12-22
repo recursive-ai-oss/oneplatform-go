@@ -24,6 +24,7 @@ import (
 	"recursiveai.org/go/oneplatform/placement"
 
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
+	"recursiveai.org/go/oneplatform/internal/macmenu"
 )
 
 func init() {
@@ -97,6 +98,7 @@ func (b *be) start() error {
 		policy = 1
 	}
 	ns.Send(b.app, "setActivationPolicy:", policy)
+	macmenu.EnsureMain()
 	if appDel == 0 {
 		appDel = ns.New("OnePlatformAppDelegate")
 		ns.Send(b.app, "setDelegate:", appDel)

@@ -4,7 +4,9 @@
 // window (under Xwayland that shows X windows only). On Wayland the XDG
 // Screenshot portal captures the whole desktop in one image: Displays reports
 // one display, id 0, with unknown (zero) bounds, and Capture may ask the
-// user to confirm. A missing service or declined permission is a typed
+// user to confirm. Windows reads the composed screen, and macOS uses
+// ScreenCaptureKit, which needs the Screen Recording permission; bounds there
+// are in points. A missing service or declined permission is a typed
 // error ([UnavailableError], [PermissionError]) that says what to do, never a
 // silent empty image.
 package capture
@@ -75,7 +77,7 @@ const (
 	ScreenshotPortal
 	// Windows copies the screen with GDI, on Windows only. Auto picks it there.
 	Windows
-	// Quartz is the macOS capture service. It is not available on other systems.
+	// Quartz is the macOS capture service, on macOS only. Auto picks it there.
 	Quartz
 )
 
@@ -137,6 +139,8 @@ func resolve(opts []Option) (Backend, config) {
 		b = X11
 		if runtime.GOOS == "windows" {
 			b = Windows
+		} else if runtime.GOOS == "darwin" {
+			b = Quartz
 		} else if sysdesk.WaylandSession() {
 			b = ScreenshotPortal
 		}
@@ -156,7 +160,7 @@ func Displays(ctx context.Context, opts ...Option) ([]Display, error) {
 	case Windows:
 		return winDisplays(ctx)
 	case Quartz:
-		return nil, &UnavailableError{Service: serviceName, Requirement: "macOS, whose backend this system is not"}
+		return quartzDisplays(ctx)
 	case ScreenshotPortal:
 		// The portal captures the whole desktop as one image and says nothing
 		// about its layout.
@@ -199,7 +203,7 @@ func Capture(ctx context.Context, display int, opts ...Option) (*Image, error) {
 	case Windows:
 		return winCapture(ctx, display)
 	case Quartz:
-		return nil, &UnavailableError{Service: serviceName, Requirement: "macOS, whose backend this system is not"}
+		return quartzCapture(ctx, display)
 	case ScreenshotPortal:
 		if display != 0 {
 			return nil, fmt.Errorf("%w: the portal captures the whole desktop as display 0, not %d", ErrNoSuchDisplay, display)

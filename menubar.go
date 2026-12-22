@@ -19,9 +19,13 @@ type MenuBarMenu = backend.MenuBarMenu
 // inside it.
 //
 // Adding or removing the bar keeps the content size: the window frame grows or
-// shrinks by the bar's height. Only Windows has native menu bars. Elsewhere,
-// and for a window whose frame the program draws (no decorations), the error
-// matches [ErrUnsupported].
+// shrinks by the bar's height. Windows and macOS have native menu bars.
+// Elsewhere, and on Windows for a window whose frame the program draws (no
+// decorations), the error matches [ErrUnsupported].
+//
+// macOS has one menu bar for the application, at the top of the screen: it
+// shows the menus of the window in front after the application menu. There
+// call SetMenuBar on the main thread; a shortcut's Ctrl is Command.
 func (w *Window) SetMenuBar(menus []MenuBarMenu, onItem func(id string)) error {
 	if s, ok := w.impl.(backend.MenuBarSetter); ok {
 		return s.SetMenuBar(menus, onItem)

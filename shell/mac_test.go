@@ -1,0 +1,325 @@
+//go:build darwin && !ios && arm64
+
+package shell
+
+import (
+	"context"
+	"errors"
+	"image"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"recursiveai.org/go/oneplatform"
+	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/input"
+	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
+	"recursiveai.org/go/oneplatform/keys"
+)
+
+// AppKit belongs to the first thread: TestMain keeps the main goroutine there,
+// running submitted functions and the run loop.
+var mainWork = make(chan func())
+
+func init() { runtime.LockOSThread() }
+
+func TestMain(m *testing.M) {
+	live := os.Getenv("ONEPLATFORM_LIVE_DESKTOP") == "1" && ns.Load() == nil
+	done := make(chan int)
+	go func() { done <- m.Run() }()
+	for {
+		select {
+		case f := <-mainWork:
+			f()
+		case code := <-done:
+			os.Exit(code)
+		default:
+			if live {
+				turnLoop()
+			} else {
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+	}
+}
+
+func onMainThread(f func()) {
+	done := make(chan struct{})
+	mainWork <- func() { defer close(done); f() }
+	<-done
+}
+
+func openMac(t *testing.T) *MacDesktop {
+	if os.Getenv("ONEPLATFORM_LIVE_DESKTOP") != "1" {
+		t.Skip("puts items on the screen; set ONEPLATFORM_LIVE_DESKTOP=1")
+	}
+	d, err := OpenMac()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := d.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return d
+}
+
+func receive[T any](t *testing.T, ch <-chan T) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(5 * time.Second):
+		t.Fatal("no event")
+		panic("unreachable")
+	}
+}
+
+func TestMacMenusAndTray(t *testing.T) {
+	d := openMac(t)
+	items := []MenuItem{{ID: "run", Label: "Run", Shortcut: "Ctrl+R"}, {Kind: MenuSeparator}, {ID: "off", Label: "Off", Disabled: true},
+		{Label: "More", Children: []MenuItem{{ID: "deep", Label: "Deep"}}}}
+	if err := d.SetMenuBar([]Menu{{Title: "Tools", Items: items}}); err != nil {
+		t.Fatal(err)
+	}
+	if !d.ChooseMenuItem("Tools", "More", "Deep") || receive(t, d.MenuEvents()).ItemID != "deep" {
+		t.Error("menu bar item")
+	}
+	if d.ChooseMenuItem("Tools", "Off") || d.ChooseMenuItem("Tools", "More") || d.ChooseMenuItem("Nope") {
+		t.Error("chose a disabled, submenu or missing item")
+	}
+	icon := image.NewNRGBA(image.Rect(0, 0, 36, 36))
+	for i := 3; i < len(icon.Pix); i += 4 {
+		icon.Pix[i] = 255
+	}
+	tray, err := d.NewTray(context.Background(), TrayOptions{Title: "OPTest", Icons: []image.Image{icon}, Menu: items, Tooltip: Tooltip{Title: "tip"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tray.Choose("Run") || receive(t, tray.Events()).ItemID != "run" {
+		t.Error("tray item")
+	}
+	time.Sleep(300 * time.Millisecond)
+	if r, ok := tray.Bounds(); !ok || r.Dx() < statusIconSize || r.Dy() <= 0 {
+		t.Errorf("bounds %v %v", r, ok)
+	}
+	tray.Update(TrayOptions{Title: "OPTest2"})
+	tray.SetMenu(nil)
+	if tray.Choose("Run") {
+		t.Error("chose from a menu that was removed")
+	}
+	if err := tray.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := <-tray.Events(); ok {
+		t.Error("events still open")
+	}
+}
+
+func TestMacPopUpMenuEndsWithContext(t *testing.T) {
+	d := openMac(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 700*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	id, err := d.PopUpMenu(ctx, image.Pt(80, 80), []MenuItem{{ID: "a", Label: "A"}})
+	if !errors.Is(err, context.DeadlineExceeded) || id != "" || time.Since(start) < 600*time.Millisecond {
+		t.Errorf("PopUpMenu = %q, %v after %v", id, err, time.Since(start))
+	}
+}
+
+func TestMacHotkey(t *testing.T) {
+	d := openMac(t)
+	ctx := context.Background()
+	if _, err := d.BindShortcuts(ctx, []Shortcut{{ID: "bad", Trigger: "CTRL+Nonsense"}}); !errors.Is(err, ErrUnavailable) || !errors.Is(err, ErrInvalidShortcut) {
+		t.Errorf("unknown key: %v", err)
+	}
+	bound, err := d.BindShortcuts(ctx, []Shortcut{{ID: "one", Trigger: "CTRL+ALT+SHIFT+F11"}})
+	if err != nil || len(bound) != 1 {
+		t.Fatal(bound, err)
+	}
+	// The same chord again is refused and releases nothing bound earlier.
+	_, err = d.BindShortcuts(ctx, []Shortcut{{ID: "two", Trigger: "CTRL+ALT+SHIFT+F11"}})
+	var ue *UnavailableError
+	if !errors.As(err, &ue) {
+		t.Errorf("taken chord: %v", err)
+	}
+	if d.PressShortcut("nope") || !d.PressShortcut("one") {
+		t.Error("PressShortcut")
+	}
+	if e := receive(t, d.ShortcutEvents()); e.ID != "one" || !e.Pressed {
+		t.Errorf("event %+v", e)
+	}
+	d.UnbindShortcuts()
+	if d.PressShortcut("one") {
+		t.Error("pressed after unbinding")
+	}
+}
+
+func TestMacPanels(t *testing.T) {
+	d := openMac(t)
+	// From another goroutine, ended by code.
+	result := make(chan error, 1)
+	go func() {
+		_, err := d.OpenFile(context.Background(), FileDialog{Title: "Pick", Filters: []FileFilter{{Globs: []string{"*.txt"}, MIMETypes: []string{"image/png"}}}})
+		result <- err
+	}()
+	for i := 0; !d.PanelOpen() && i < 100; i++ {
+		time.Sleep(50 * time.Millisecond)
+	}
+	_, err := d.OpenFolder(context.Background(), FileDialog{})
+	if !errors.Is(err, ErrUnavailable) {
+		t.Errorf("second panel: %v", err)
+	}
+	if !d.EndPanel(false) {
+		t.Error("no panel to end")
+	}
+	if err := receive(t, result); !errors.Is(err, ErrCancelled) {
+		t.Errorf("ended panel: %v", err)
+	}
+	// Blocking the main thread, ended by its context.
+	onMainThread(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if _, err := d.SaveFile(ctx, FileDialog{FileName: "a.txt"}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("SaveFile = %v", err)
+		}
+	})
+	if d.PanelOpen() || d.EndPanel(false) {
+		t.Error("a panel is left open")
+	}
+	if _, err := d.OpenFile(context.Background(), FileDialog{Filters: []FileFilter{{Globs: []string{"a*"}}}}); !errors.Is(err, ErrInvalidFilter) {
+		t.Errorf("bad glob: %v", err)
+	}
+}
+
+func TestMacNotifyNeedsBundle(t *testing.T) {
+	d := openMac(t)
+	err := d.Notify(context.Background(), Notification{ID: "n", Title: "t"})
+	if !errors.Is(err, ErrUnavailable) {
+		t.Errorf("Notify outside a bundle: %v", err)
+	}
+	if err := d.OpenURL(context.Background(), "file:///etc/hosts"); !errors.Is(err, ErrInvalidURL) {
+		t.Errorf("OpenURL(file): %v", err)
+	}
+}
+
+// The window is filled, captured and typed into; only its own pixels are read.
+func TestMacScreenshotAndInput(t *testing.T) {
+	d := openMac(t)
+	var (
+		app    *oneplatform.App
+		win    *oneplatform.Window
+		menuID string
+		typed  strings.Builder
+		err    error
+	)
+	pump := func(span time.Duration) {
+		onMainThread(func() {
+			for end := time.Now().Add(span); time.Now().Before(end); {
+				_ = app.Pump(context.Background(), time.Until(end))
+				for ev, ok := app.Next(); ok; ev, ok = app.Next() {
+					if e, ok := ev.(event.Text); ok {
+						typed.WriteString(e.Text)
+					}
+				}
+			}
+		})
+	}
+	onMainThread(func() {
+		if app, err = oneplatform.New(); err != nil {
+			return
+		}
+		if win, err = app.NewWindow(oneplatform.Title("OPShot"), oneplatform.Size(300, 200)); err != nil {
+			return
+		}
+		err = win.MoveTo(60, 60)
+	})
+	if app == nil || err != nil {
+		t.Fatal(err)
+	}
+	defer onMainThread(func() { app.Close() })
+	pump(500 * time.Millisecond)
+	var x, y int
+	onMainThread(func() {
+		x, y = win.Position()
+		// Blue 0, green 0, red 255.
+		pix := make([]byte, 600*400*4)
+		for i := 0; i < len(pix); i += 4 {
+			pix[i+2], pix[i+3] = 255, 255
+		}
+		err = win.Present(oneplatform.Frame{Pixels: pix, Width: 600, Height: 400, Stride: 2400})
+		_ = win.SetMenuBar([]oneplatform.MenuBarMenu{{Title: "&Win", Items: []oneplatform.MenuBarItem{{ID: "w", Label: "&Own", Shortcut: "Ctrl+K"}}}},
+			func(id string) { menuID = id })
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pump(700 * time.Millisecond)
+
+	shot, err := d.ScreenshotRect(context.Background(), image.Rect(x+100, y+100, x+150, y+130))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := shot.NRGBAAt(shot.Rect.Dx()/2, shot.Rect.Dy()/2)
+	if c.R < 200 || c.G > 60 || c.B > 60 || shot.Rect.Dx() < 50 {
+		t.Errorf("captured %v, %v", shot.Rect, c)
+	}
+
+	in, err := input.Open(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	step := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		pump(200 * time.Millisecond)
+	}
+	step(in.ClickAt(context.Background(), x+120, y+120, input.Left))
+	step(in.TypeText(context.Background(), "hé€"))
+	step(in.Key(context.Background(), keys.KeyLeftMeta, true))
+	step(in.KeyPress(context.Background(), keys.KeyK))
+	step(in.Key(context.Background(), keys.KeyLeftMeta, false))
+	if typed.String() != "hé€" {
+		t.Errorf("typed %q", typed.String())
+	}
+	if menuID != "w" {
+		t.Errorf("the window's menu shortcut chose %q", menuID)
+	}
+	if !d.ChooseMenuItem("Win", "Own") {
+		t.Error("the window's menu is not on the bar")
+	}
+}
+
+func TestMacAutostart(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	a := Autostart{ID: "org.example.Kit", Exec: `"/Applications/My App" --a "<&>"`}
+	if err := EnableAutostart(a); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, "Library", "LaunchAgents", "org.example.Kit.plist")
+	out, err := exec.Command("/usr/bin/plutil", "-extract", "ProgramArguments", "json", "-o", "-", path).CombinedOutput()
+	if err != nil || strings.ReplaceAll(string(out), `\/`, "/") != `["/Applications/My App","--a","<&>"]` {
+		t.Errorf("plist arguments %s %v", out, err)
+	}
+	if on, err := AutostartEnabled(a.ID); !on || err != nil {
+		t.Error(on, err)
+	}
+	if err := DisableAutostart(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := AutostartEnabled(a.ID); on {
+		t.Error("still enabled")
+	}
+	if err := EnableAutostart(Autostart{ID: "../x", Exec: "a"}); !errors.Is(err, ErrInvalidID) {
+		t.Error(err)
+	}
+}

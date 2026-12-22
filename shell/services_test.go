@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -288,6 +289,9 @@ func TestOpenURLNeedsPortal(t *testing.T) {
 }
 
 func TestAutostart(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("desktop entries are the Linux form; elsewhere this would write to the user's own start-up list")
+	}
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if on, _ := shell.AutostartEnabled("org.example.App"); on {
 		t.Fatal("enabled before it was written")

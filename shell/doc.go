@@ -26,6 +26,16 @@
 // screenshots and the drag-a-region screenshot are there too. A native menu
 // bar for a window is [recursiveai.org/go/oneplatform.Window.SetMenuBar].
 //
+// # macOS
+//
+// [OpenMac] returns a [MacDesktop] over AppKit: the menu bar, status items with
+// native menus, popup menus, the open and save panels, user notifications (from
+// an application bundle), global hotkeys through Carbon, opening addresses and
+// being asked to open them, and screenshots of a rectangle. Autostart is a
+// launch agent in the user's Library, and single instance uses [AcquireLocal].
+// AppKit belongs to the main thread, which must pump events (App.Pump) for
+// calls from other goroutines and for the user's actions to be delivered.
+//
 // # Two layers
 //
 // The services hang off a [Desktop], one connection to the session bus. A

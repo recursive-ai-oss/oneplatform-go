@@ -24,6 +24,9 @@ var (
 	ErrInvalidID = errors.New("shell: invalid application id")
 	// ErrClosed is returned by calls on a service that was closed.
 	ErrClosed = errors.New("shell: closed")
+	// ErrInvalidFilter is returned for a file dialog filter the system cannot
+	// honour.
+	ErrInvalidFilter = errors.New("shell: invalid file filter")
 )
 
 // UnavailableError says that a service the call needs is not there: not on
@@ -61,7 +64,9 @@ func (e *UnavailableError) Is(target error) bool { return target == ErrUnavailab
 type NotificationsDisabledError struct {
 	// Setting names the system's reason: "DisabledForApplication",
 	// "DisabledForUser", "DisabledByGroupPolicy" or "DisabledByManifest" on
-	// Windows (the NotificationSetting values).
+	// Windows (the NotificationSetting values); "DisabledForApplication" on
+	// macOS when the user has not allowed them in System Settings,
+	// Notifications.
 	Setting string
 }
 

@@ -394,6 +394,9 @@ func NewClass(name, super string, protocols []string, ms []Method) (ID, error) {
 // serve runs the handler of the callback whose registers are saved at save.
 func serve(save uintptr) {
 	s := (*saved)(foreign(save))
+	if serveExtern(s) {
+		return
+	}
 	c := &Call{Self: s.x[0], args: *s}
 	sel := s.x[1]
 	var fn func(*Call)

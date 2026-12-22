@@ -129,11 +129,11 @@ func invoke(fn uintptr, ints []uintptr, flts []float64) result {
 		panic("darwin: too many arguments")
 	}
 	if !IsMainThread() || initStack() != nil {
-		// Without the stack switch there are no callbacks, and no floats.
-		if len(flts) != 0 || len(ints) > 8 {
+		// Without the stack switch there are no callbacks and no stack slots.
+		if len(ints) > 8 {
 			return result{}
 		}
-		return result{r0: plain(fn, ints)}
+		return plainFloats(fn, ints, flts)
 	}
 	if depth >= maxDepth {
 		panic("darwin: calls nested too deeply")

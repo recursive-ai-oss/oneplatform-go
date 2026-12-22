@@ -9,8 +9,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A macOS backend (AppKit, Apple silicon) without cgo: windows, input, input
   methods, the pasteboard and pixel presentation. A window's native handle is
-  its CAMetalLayer. The menu bar, shell services and accessibility are not
-  there yet.
+  its CAMetalLayer. Accessibility is not there yet.
+- Desktop services on macOS (`shell.OpenMac`): the menu bar, popup menus,
+  status items with native menus, open and save panels, user notifications
+  (from an application bundle), global hotkeys, opening addresses and being
+  asked to open them, screenshots of a rectangle, and launch-agent autostart.
+  `Window.SetMenuBar` works on macOS too.
+- System-wide input and display capture on macOS, in `input` and `capture`.
 - `Clipboard.SetData` and `Clipboard.Data` for data of any media type, on
   macOS.
 - Package `macos`, whose `Setenv` also reaches the C environment.
