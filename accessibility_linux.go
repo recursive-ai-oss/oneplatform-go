@@ -7,7 +7,7 @@ import (
 	"recursiveai.org/go/oneplatform/a11y/atspi"
 )
 
-func attachAccessibility(ctx context.Context, w *Window, p a11y.Provider, opts []atspi.Option) (*atspi.Bridge, error) {
+func attachAccessibility(ctx context.Context, w *Window, p a11y.Provider, opts []atspi.Option) (a11y.Bridge, error) {
 	b, err := atspi.Attach(ctx, p, append([]atspi.Option{atspi.WithTitle(w.Title())}, opts...)...)
 	if err != nil {
 		return nil, err

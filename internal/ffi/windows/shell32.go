@@ -301,8 +301,6 @@ func ShellExecute(target string) error {
 	return nil
 }
 
-var pCloseHandle = lazy(kernel32, "CloseHandle")
-
 // EnableWindow enables or disables mouse and keyboard input to a window.
 func EnableWindow(h uintptr, on bool) { pEnableWindow.Call(h, b2u(on)) }
 
@@ -524,7 +522,8 @@ func regOpen(key string) (uintptr, error) {
 	const hkcu = 0x80000001
 	k := UTF16(key)
 	var h uintptr
-	r, _ := pRegCreateKeyEx.Call(hkcu, ptr(unsafe.Pointer(&k[0])), 0, 0, 0, 0x20006 /* KEY_WRITE|KEY_READ */, 0, ptr(unsafe.Pointer(&h)), 0)
+	// KEY_READ|KEY_WRITE (winnt.h): KEY_WRITE alone cannot query a value.
+	r, _ := pRegCreateKeyEx.Call(hkcu, ptr(unsafe.Pointer(&k[0])), 0, 0, 0, 0x2001F, 0, ptr(unsafe.Pointer(&h)), 0)
 	if r != 0 {
 		return 0, &LastError{"RegCreateKeyExW", syscall.Errno(r)}
 	}
