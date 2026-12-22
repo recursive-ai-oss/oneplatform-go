@@ -10,8 +10,9 @@ var ErrUnsupported = errors.New("a11y: no accessibility bridge on this platform"
 var ErrUnavailable = errors.New("a11y: accessibility service unavailable")
 
 // Provider serves an application's accessibility tree. A bridge calls it only
-// when an assistive technology is attached, and from goroutines of its own,
-// so implementations must be safe for concurrent use. They must not block.
+// when an assistive technology is attached, from goroutines of its own or, on
+// macOS, from the main goroutine while the application pumps events, so
+// implementations must be safe for concurrent use. They must not block.
 type Provider interface {
 	// Root returns the ID of the root node.
 	Root() NodeID

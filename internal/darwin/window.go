@@ -85,6 +85,7 @@ type win struct {
 	resizeMouse               ns.Point
 	resizeFrame               ns.Rect
 	minW, minH, maxW, maxH    int
+	a11y                      *a11yBridge
 }
 
 func (w *win) target() event.Target { return event.Target{Window: w.id} }
@@ -424,6 +425,9 @@ func (w *win) destroy() {
 		if i < len(w.b.wins) && w.b.wins[i].owner == w {
 			w.b.wins[i].destroy()
 		}
+	}
+	if w.a11y != nil {
+		w.a11y.Close()
 	}
 	w.unlock()
 	w.showCursor()

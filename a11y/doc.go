@@ -14,8 +14,8 @@
 //
 // # Threading
 //
-// A bridge calls a Provider from its own goroutines, never from the goroutine
-// that owns the window. Provider implementations must therefore be safe for
+// A bridge calls a Provider from its own goroutines on Linux and Windows, and
+// on the main goroutine, while the application pumps events, on macOS. Provider implementations must therefore be safe for
 // concurrent use, typically by guarding the tree with a mutex or serving a
 // snapshot. [Notifier] methods are safe for concurrent use.
 package a11y
