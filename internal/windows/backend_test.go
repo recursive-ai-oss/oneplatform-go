@@ -67,8 +67,10 @@ func TestWindowLifecycle(t *testing.T) {
 	if st.Width != 320 || st.Height != 200 || st.Decoration != backend.FrameServer || st.Title != "first" {
 		t.Fatalf("snapshot after create: %+v", st)
 	}
-	if st.InsetTop <= 0 {
-		t.Errorf("a framed window reports no top inset: %+v", st)
+	// Insets are safe-area insets, zero on the desktop: the frame is reported
+	// as Decoration (checked above), not as an inset.
+	if st.InsetLeft != 0 || st.InsetTop != 0 || st.InsetRight != 0 || st.InsetBottom != 0 {
+		t.Errorf("a framed desktop window reports insets: %+v", st)
 	}
 	w.SetTitle("second")
 	w.RequestSize(400, 250)

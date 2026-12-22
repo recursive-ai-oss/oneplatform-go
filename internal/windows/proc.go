@@ -24,6 +24,11 @@ func (w *win) logical(v int) float32 { return float32(float64(v) / w.scale) }
 func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 	b := w.b
 	switch msg {
+	case wmGetObject:
+		if r, ok := w.getObject(wp, lp); ok {
+			return r
+		}
+		return w32.DefWindowProc(w.hwnd, msg, wp, lp)
 	case w32.WM_GETMINMAXINFO:
 		w.minMax(lp)
 		return 0
@@ -81,7 +86,13 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 	case w32.WM_CLOSE:
 		b.emit(event.CloseRequested{Target: w.target()})
 		return 0
+	case wmSetText:
+		r := w32.DefWindowProc(w.hwnd, msg, wp, lp)
+		w.titleChanged(lp)
+		return r
 	case w32.WM_DESTROY:
+		getObjectHooks.Delete(w.hwnd)
+		titles.Delete(w.hwnd)
 		w.onDestroy()
 		return 0
 	case w32.WM_ERASEBKGND:

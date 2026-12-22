@@ -293,18 +293,31 @@ func TestAutostart(t *testing.T) {
 		t.Skip("desktop entries are the Linux form; elsewhere this would write to the user's own start-up list")
 	}
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	// On Windows the entry is in the user's registry, which outlives a test
+	// that failed half way.
+	remove := func() {
+		if err := shell.DisableAutostart("org.example.App"); err != nil {
+			t.Error(err)
+		}
+	}
+	remove()
+	t.Cleanup(remove)
 	if on, _ := shell.AutostartEnabled("org.example.App"); on {
 		t.Fatal("enabled before it was written")
 	}
 	if err := shell.EnableAutostart(shell.Autostart{ID: "org.example.App", Name: "App\nX-Evil=1", Exec: "/usr/bin/app --tray"}); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "autostart", "org.example.App.desktop"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "Name=App X-Evil=1\nExec=/usr/bin/app --tray\n"; !contains(string(b), want) {
-		t.Fatalf("entry:\n%s", b)
+	// Windows keeps autostart in the user's Run registry key, not in an XDG
+	// desktop entry, so the entry text is checked where the file exists.
+	if runtime.GOOS != "windows" {
+		b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "autostart", "org.example.App.desktop"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "Name=App X-Evil=1\nExec=/usr/bin/app --tray\n"; !contains(string(b), want) {
+			t.Fatalf("entry:\n%s", b)
+		}
 	}
 	if on, _ := shell.AutostartEnabled("org.example.App"); !on {
 		t.Fatal("not enabled")
