@@ -391,8 +391,16 @@ func accessibilityViewMethods() []ns.Method {
 			plain = func(c *ns.Call) { c.Return(ns.String("AXUnknown")) }
 		case "accessibilityFocusedUIElement", "accessibilityHitTest:":
 			plain = func(c *ns.Call) { c.Return(c.Self) }
-		case "isAccessibilitySelectorAllowed:", "isAccessibilityEnabled":
+		case "isAccessibilityEnabled":
 			plain = func(c *ns.Call) { c.ReturnBool(true) }
+		case "isAccessibilitySelectorAllowed:":
+			// The view has the perform methods of every node; without a tree it
+			// offers none of them.
+			plain = func(c *ns.Call) {
+				sel := c.Int(0)
+				c.ReturnBool(sel != ns.Sel("accessibilityPerformPress") &&
+					sel != ns.Sel("accessibilityPerformIncrement") && sel != ns.Sel("accessibilityPerformDecrement"))
+			}
 		case "accessibilityChildren", "accessibilityArrayAttributeValues:index:maxCount:":
 			plain = func(c *ns.Call) { c.Return(ns.Array()) }
 		default:
@@ -407,7 +415,30 @@ func accessibilityViewMethods() []ns.Method {
 		}
 	}
 	ms = append(append(ms, pressMethods()...), adjustMethods()...)
+	ms = append(ms, actionByName())
 	return append(ms, axBool("isAccessibilityElement", func(target) bool { return true }))
+}
+
+// actionByName answers accessibilityPerformAction: of the older informal
+// protocol (NSAccessibility). AppKit's own accessibilityPerformPress and its
+// siblings, on a class that does not override them, send it, and an element
+// without it raises an exception that ends the program. perform runs only what
+// the node lists.
+func actionByName() ns.Method {
+	return ax("accessibilityPerformAction:", "v@:@", func(t target, c *ns.Call) {
+		name, err := ns.GoString(c.Int(0), 256)
+		if err != nil {
+			return
+		}
+		switch name {
+		case "AXPress":
+			t.perform(a11y.ActionPress, a11y.ActionArgs{})
+		case "AXIncrement":
+			t.perform(a11y.ActionIncrement, a11y.ActionArgs{})
+		case "AXDecrement":
+			t.perform(a11y.ActionDecrement, a11y.ActionArgs{})
+		}
+	})
 }
 
 // AppKit reads the actions an element offers from the perform methods its class
@@ -440,6 +471,7 @@ func classFor(n *a11y.Node) string {
 
 func elementMethods() []ns.Method {
 	return append(sharedAccessibilityMethods(),
+		actionByName(),
 		axBool("isAccessibilityElement", func(target) bool { return true }),
 		ax("accessibilityParent", "@@:", func(t target, c *ns.Call) { c.Return(t.parentObject()) }),
 		ax("accessibilityWindow", "@@:", func(t target, c *ns.Call) { c.Return(t.br.w.win) }),

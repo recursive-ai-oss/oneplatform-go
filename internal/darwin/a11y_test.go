@@ -169,9 +169,27 @@ func TestAccessibility(t *testing.T) {
 				t.Error("allowed selectors")
 			}
 			n := len(p.performed)
-			if ns.Bool(slider, "accessibilityPerformPress") || len(p.performed) != n {
-				t.Error("an unlisted action ran")
+			// Every action sent to every object, listed or not: none may raise,
+			// and only listed ones reach the provider.
+			for _, obj := range append([]ns.ID{root}, kids...) {
+				for _, sel := range append([]string{"accessibilityPerformPress", "accessibilityPerformIncrement",
+					"accessibilityPerformDecrement"}, refusedSelectors...) {
+					if obj != slider && ns.Bool(obj, "respondsToSelector:", ns.Sel(sel)) {
+						ns.Send(obj, sel)
+					}
+				}
 			}
+			ns.Send(slider, "accessibilityPerformPress")
+			ns.Send(slider, "accessibilityPerformAction:", ns.String("AXPress"))
+			ns.Send(slider, "accessibilityPerformAction:", ns.String("AXConfirm"))
+			if len(p.performed) != n {
+				t.Errorf("an unlisted action ran: %v", p.performed[n:])
+			}
+			ns.Send(slider, "accessibilityPerformAction:", ns.String("AXIncrement"))
+			if len(p.performed) != n+1 {
+				t.Error("a listed action sent by name did not run")
+			}
+			p.performed = p.performed[:n]
 			ns.Send(slider, "setAccessibilityValue:", number(70))
 			if !p.args.HasNumber || p.args.Number != 10 {
 				t.Errorf("number %+v", p.args)
