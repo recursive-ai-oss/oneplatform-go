@@ -5,6 +5,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- A macOS backend (AppKit, Apple silicon) without cgo: windows, input, input
+  methods, the pasteboard and pixel presentation. A window's native handle is
+  its CAMetalLayer. The menu bar, shell services and accessibility are not
+  there yet.
+- `Clipboard.SetData` and `Clipboard.Data` for data of any media type, on
+  macOS.
+- Package `macos`, whose `Setenv` also reaches the C environment.
+
 ### Fixed
 
 - On Wayland, a wake-up from another goroutine arriving just as a short event
