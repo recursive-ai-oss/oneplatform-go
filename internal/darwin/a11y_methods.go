@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -479,7 +479,7 @@ func elementMethods() []ns.Method {
 		ax("accessibilityFrame", encRect+"@:", func(t target, c *ns.Call) { c.ReturnRect(t.br.frame(t.bounds())) }),
 		ax("accessibilityActivationPoint", encPoint+"@:", func(t target, c *ns.Call) {
 			r := t.br.frame(t.bounds())
-			c.ReturnRect(ns.Rect{X: r.X + r.W/2, Y: r.Y + r.H/2})
+			c.ReturnPoint(ns.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		}),
 	)
 }

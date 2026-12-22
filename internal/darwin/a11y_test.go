@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -133,6 +133,10 @@ func TestAccessibility(t *testing.T) {
 			f := ns.GetRect(area, "accessibilityFrame")
 			if f != (ns.Rect{X: c.X + 10, Y: c.Y + c.H - 50, W: 100, H: 30}) {
 				t.Errorf("frame %+v in %+v", f, c)
+			}
+			// A point comes back in two floating-point registers.
+			if got := ns.GetPoint(area, "accessibilityActivationPoint"); got != (ns.Point{X: f.X + 50, Y: f.Y + 15}) {
+				t.Errorf("activation point %+v of %+v", got, f)
 			}
 			if got := send2(root, "accessibilityHitTest:", f.X+5, f.Y+5); got != area {
 				t.Errorf("hit %q", str(got, "accessibilityIdentifier"))

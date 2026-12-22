@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -134,7 +134,7 @@ func textMethods() []ns.Method {
 			w.insertText(inputString(c.Int(0)))
 		})},
 		{Sel: "setMarkedText:selectedRange:replacementRange:", Types: "v@:@" + encRange + encRange, Do: on(func(w *win, c *ns.Call) {
-			w.setMarked(inputString(c.Int(0)), ns.Range{Location: c.Int(1), Length: c.Int(2)})
+			w.setMarked(inputString(c.Int(0)), c.RangeArg(1))
 		})},
 		{Sel: "unmarkText", Types: "v@:", Do: on(func(w *win, _ *ns.Call) {
 			// The marked text is accepted as it stands.

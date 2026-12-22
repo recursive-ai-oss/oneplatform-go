@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -150,8 +150,8 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 		content = w.popupRect(screen, content)
 	}
 
-	w.win = ns.SendF(ns.Send(ns.Class("OnePlatformWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:",
-		[]uintptr{style, backingBuffered, 0}, content.X, content.Y, content.W, content.H)
+	w.win = ns.SendRect(ns.Send(ns.Class("OnePlatformWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:",
+		content, style, backingBuffered, 0)
 	if w.win == 0 {
 		return nil, backend.ErrNoDisplay
 	}
@@ -162,7 +162,7 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	ns.Send(w.win, "setTitle:", ns.String(s.Title))
 
 	bounds := ns.Rect{W: content.W, H: content.H}
-	w.view = ns.SendF(ns.Send(ns.Class("OnePlatformView"), "alloc"), "initWithFrame:", nil, bounds.X, bounds.Y, bounds.W, bounds.H)
+	w.view = ns.SendRect(ns.Send(ns.Class("OnePlatformView"), "alloc"), "initWithFrame:", bounds)
 	owners[w.view] = w
 	// A layer-hosting view: the layer is set before the view wants one. It is
 	// a CAMetalLayer so that a graphics library can render into the window.
@@ -172,9 +172,8 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	ns.Send(w.win, "setContentView:", w.view)
 	ns.Send(w.win, "makeFirstResponder:", w.view)
 	ns.Send(w.win, "setAcceptsMouseMovedEvents:", 1)
-	w.tracking = ns.SendF(ns.Send(ns.Class("NSTrackingArea"), "alloc"), "initWithRect:options:owner:userInfo:",
-		[]uintptr{trackEnteredExited | trackMoved | trackCursorUpdate | trackActiveAlways | trackInVisibleRect, w.view, 0},
-		0, 0, 0, 0)
+	w.tracking = ns.SendRect(ns.Send(ns.Class("NSTrackingArea"), "alloc"), "initWithRect:options:owner:userInfo:",
+		ns.Rect{}, trackEnteredExited|trackMoved|trackCursorUpdate|trackActiveAlways|trackInVisibleRect, w.view, 0)
 	ns.Send(w.view, "addTrackingArea:", w.tracking)
 	w.delegate = ns.New("OnePlatformWindowDelegate")
 	owners[w.delegate] = w
@@ -371,6 +370,25 @@ func (w *win) sync() {
 	}
 }
 
+// resized reports a new size. While the user drags an edge, AppKit runs its
+// own event loop inside sendEvent: and Pump does not come back, so the events
+// are delivered from here for the program to draw at the new size.
+func (w *win) resized() {
+	// A window being built reports nothing until its creation is done.
+	if w.scale == 0 || w.w == 0 {
+		return
+	}
+	w.sync()
+	if w.b.delivering || !ns.Bool(w.view, "inLiveResize") {
+		return
+	}
+	// The program may close the window while AppKit is still using it.
+	ns.Send(ns.Retain(w.win), "autorelease")
+	w.b.delivering = true
+	defer func() { w.b.delivering = false }()
+	w.b.drain()
+}
+
 // do runs fn in an autorelease pool if the window is open and the caller is on
 // the main thread, then reports the changes it made.
 func (w *win) do(fn func()) {
@@ -470,7 +488,7 @@ func (w *win) setContentSize(width, height float64) {
 	f := ns.GetRect(w.win, "frame")
 	n := ns.RectRect(w.win, "frameRectForContentRect:", ns.Rect{W: width, H: height})
 	// Keep the top left corner where it is.
-	ns.SendF(w.win, "setFrame:display:", []uintptr{1}, f.X, f.Y+f.H-n.H, n.W, n.H)
+	ns.SendRect(w.win, "setFrame:display:", ns.Rect{X: f.X, Y: f.Y + f.H - n.H, W: n.W, H: n.H}, 1)
 }
 
 func (w *win) clamp(width, height int) (int, int) {
@@ -712,7 +730,7 @@ func (w *win) dragResize() {
 	if w.resizeEdge&1 == 0 {
 		y = f.Y + f.H - float64(ch)
 	}
-	ns.SendF(w.win, "setFrame:display:", []uintptr{1}, x, y, float64(cw), float64(ch))
+	ns.SendRect(w.win, "setFrame:display:", ns.Rect{X: x, Y: y, W: float64(cw), H: float64(ch)}, 1)
 }
 
 // ShowWindowMenu does nothing: macOS has no window menu.

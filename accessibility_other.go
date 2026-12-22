@@ -1,4 +1,4 @@
-//go:build !linux && !(darwin && !ios && arm64)
+//go:build !linux && !windows && !(darwin && !ios && (amd64 || arm64))
 
 package oneplatform
 
