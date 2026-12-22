@@ -17,6 +17,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   item from an application bundle, else a launch agent).
   `Window.SetMenuBar` works on macOS too.
 - System-wide input and display capture on macOS, in `input` and `capture`.
+- `Window.SetBadgeCount` and `Window.SetTaskbarProgress`, on the macOS Dock
+  tile; other systems answer `ErrUnsupported`.
 - Accessibility on macOS: `Window.Accessibility` serves the provider's tree
   through NSAccessibility, with roles, values, states, actions, text, tables,
   hit testing, notifications and announcements.

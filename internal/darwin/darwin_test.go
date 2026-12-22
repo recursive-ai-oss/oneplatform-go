@@ -4,6 +4,7 @@ package darwin
 
 import (
 	"context"
+	"errors"
 	"os"
 	"runtime"
 	"slices"
@@ -315,5 +316,42 @@ func TestPasteboard(t *testing.T) {
 		if c.Supports(1) || c.SetText(1, "x") {
 			t.Error("there is no primary selection")
 		}
+	})
+}
+
+func TestDockTile(t *testing.T) {
+	desktop(t)
+	onMain(func() {
+		b, _ := start(t)
+		defer b.Close()
+		nw, err := b.NewWindow(backend.WindowSpec{Title: "Dock", Width: 200, Height: 100})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w := nw.(*win)
+		check := func(badge string, value float64, view bool) {
+			ns.Pool(func() {
+				if got, _ := ns.GoString(ns.Send(dockTile(), "badgeLabel"), 100); got != badge {
+					t.Errorf("badge %q, want %q", got, badge)
+				}
+				v := ns.Send(dockTile(), "contentView")
+				if (v != 0) != view {
+					t.Errorf("content view %v, want %v", v != 0, view)
+				}
+				// The image view has a subview of its own; the bar was added last.
+				if view && ns.Float(ns.Send(ns.Send(v, "subviews"), "lastObject"), "doubleValue") != value {
+					t.Errorf("bar is not at %v", value)
+				}
+			})
+		}
+		if err := errors.Join(w.SetBadgeCount(7), w.SetProgress(backend.ProgressNormal, 0.4)); err != nil {
+			t.Error(err)
+		}
+		check("7", 0.4, true)
+		if err := errors.Join(w.SetProgress(backend.ProgressIndeterminate, 0), w.SetProgress(backend.ProgressNone, 0), w.SetBadgeCount(0)); err != nil {
+			t.Error(err)
+		}
+		check("", 0, false)
 	})
 }

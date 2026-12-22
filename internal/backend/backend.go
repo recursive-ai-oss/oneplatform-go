@@ -568,3 +568,22 @@ type DMABufFormatLister interface {
 	// DMABufFormats returns the importable formats, or ErrDMABufUnsupported.
 	DMABufFormats() ([]DMABufFormat, error)
 }
+
+// ProgressState is how progress shows on the taskbar or Dock.
+type ProgressState uint8
+
+// Progress states.
+const (
+	ProgressNone ProgressState = iota
+	ProgressIndeterminate
+	ProgressNormal
+	ProgressError
+	ProgressPaused
+)
+
+// TaskbarSetter is implemented by backends whose windows can show a badge and
+// progress on the application's icon. Arguments are already in range.
+type TaskbarSetter interface {
+	SetBadgeCount(n int) error
+	SetProgress(state ProgressState, value float64) error
+}
