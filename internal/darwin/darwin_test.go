@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -116,9 +116,14 @@ func keyEvent(w *win, down bool, code uint16, chars string) ns.ID {
 		typ = 11
 	}
 	s := ns.String(chars)
-	// The BOOL isARepeat and the unsigned short keyCode share a stack slot.
+	// The BOOL isARepeat and the unsigned short keyCode: Apple's arm64
+	// convention packs them into one stack slot, x86-64 gives each its own.
+	args := []uintptr{typ, 0, ns.Send(w.win, "windowNumber"), 0, s, s, uintptr(code) << 16}
+	if runtime.GOARCH == "amd64" {
+		args = append(args[:6], 0, uintptr(code))
+	}
 	return ns.SendF(ns.Class("NSEvent"), "keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:",
-		[]uintptr{typ, 0, ns.Send(w.win, "windowNumber"), 0, s, s, uintptr(code) << 16}, 0, 0, 0)
+		args, 0, 0, 0)
 }
 
 func TestWindowInputAndText(t *testing.T) {
@@ -172,7 +177,13 @@ func TestWindowInputAndText(t *testing.T) {
 		r.events = nil
 		tg := event.Target{Window: 1}
 		ns.Pool(func() {
-			ns.Send(w.view, "setMarkedText:selectedRange:replacementRange:", ns.String("かな"), 1, 1, ns.NotFound, 0)
+			marked := []uintptr{ns.String("かな"), 1, 1, ns.NotFound, 0}
+			if runtime.GOARCH == "amd64" {
+				// The second range does not fit the one register left, so it goes
+				// to the stack whole.
+				marked = slices.Insert(marked, 3, 0)
+			}
+			ns.Send(w.view, "setMarkedText:selectedRange:replacementRange:", marked...)
 			if !ns.Bool(w.view, "hasMarkedText") || ns.GetRange(w.view, "markedRange") != (ns.Range{Length: 2}) {
 				t.Error("marked state")
 			}

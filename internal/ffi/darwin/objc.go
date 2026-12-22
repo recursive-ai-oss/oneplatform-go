@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"strings"
 	"sync"
 	"unsafe"
 )
@@ -73,6 +74,9 @@ func load() error {
 			return errors.New("darwin: missing symbol " + name)
 		}
 	}
+	if err := loadArch(); err != nil {
+		return err
+	}
 	return initStack()
 }
 
@@ -111,25 +115,25 @@ func Class(name string) ID {
 	return c
 }
 
+// message builds the integer arguments of a message: receiver, selector, args.
+func message(obj ID, sel string, args []uintptr) []uintptr {
+	return append([]uintptr{obj, Sel(sel)}, args...)
+}
+
 func send(obj ID, sel string, ints []uintptr, flts []float64) result {
 	if obj == 0 {
 		return result{} // a message to nil answers zero
 	}
-	var all [12]uintptr
-	all[0], all[1] = obj, Sel(sel)
-	n := 2 + copy(all[2:], ints)
-	if n < 2+len(ints) {
-		panic("darwin: too many arguments to " + sel)
-	}
-	return invoke(fnMsgSend, all[:n], flts)
+	return invoke(fnMsgSend, message(obj, sel, ints), flts)
 }
 
 // Send sends a message with integer and object arguments and returns the
 // integer result. A nil receiver answers 0.
 func Send(obj ID, sel string, args ...uintptr) uintptr { return send(obj, sel, args, nil).r0 }
 
-// SendF is Send for a method with floating-point parameters (CGFloat, NSPoint,
-// NSSize, NSRect members in order); integer parameters keep their own order.
+// SendF is Send for a method with floating-point parameters (CGFloat, and the
+// members of NSPoint and NSSize in order); integer parameters keep their own
+// order. A method taking an NSRect needs [SendRect].
 func SendF(obj ID, sel string, args []uintptr, floats ...float64) uintptr {
 	return send(obj, sel, args, floats).r0
 }
@@ -141,15 +145,11 @@ func Bool(obj ID, sel string, args ...uintptr) bool { return Send(obj, sel, args
 func Float(obj ID, sel string, args ...uintptr) float64 { return send(obj, sel, args, nil).f[0] }
 
 // GetRect returns an NSRect result.
-func GetRect(obj ID, sel string, args ...uintptr) Rect {
-	f := send(obj, sel, args, nil).f
-	return Rect{f[0], f[1], f[2], f[3]}
-}
+func GetRect(obj ID, sel string, args ...uintptr) Rect { return rectResult(obj, sel, nil, args) }
 
 // RectRect sends a method that takes an NSRect first and returns an NSRect.
 func RectRect(obj ID, sel string, r Rect, args ...uintptr) Rect {
-	f := send(obj, sel, args, []float64{r.X, r.Y, r.W, r.H}).f
-	return Rect{f[0], f[1], f[2], f[3]}
+	return rectResult(obj, sel, &r, args)
 }
 
 // GetPoint returns an NSPoint or NSSize result.
@@ -304,36 +304,31 @@ type Method struct {
 type Call struct {
 	Self ID
 	args saved // parameters as received
-	ret  saved // result registers
+	ret  returned
 }
 
-// Int returns the i-th integer or object parameter after self and _cmd;
-// i is 0 to 5.
-func (c *Call) Int(i int) uintptr { return c.args.x[2+i] }
-
-// Float returns the i-th floating-point parameter; i is 0 to 7.
-func (c *Call) Float(i int) float64 { return math.Float64frombits(c.args.d[i]) }
+// returned is what a handler answers.
+type returned struct {
+	r0, r1 uintptr
+	rect   Rect
+}
 
 // Return sets the integer or object result.
-func (c *Call) Return(v uintptr) { c.ret.x[0] = v }
+func (c *Call) Return(v uintptr) { c.ret.r0 = v }
 
 // ReturnBool sets a BOOL result.
 func (c *Call) ReturnBool(v bool) {
-	c.ret.x[0] = 0
+	c.ret.r0 = 0
 	if v {
-		c.ret.x[0] = 1
+		c.ret.r0 = 1
 	}
 }
 
 // ReturnRange sets an NSRange result.
-func (c *Call) ReturnRange(r Range) { c.ret.x[0], c.ret.x[1] = r.Location, r.Length }
+func (c *Call) ReturnRange(r Range) { c.ret.r0, c.ret.r1 = r.Location, r.Length }
 
 // ReturnRect sets an NSRect result.
-func (c *Call) ReturnRect(r Rect) {
-	for i, v := range [4]float64{r.X, r.Y, r.W, r.H} {
-		c.ret.d[i] = math.Float64bits(v)
-	}
-}
+func (c *Call) ReturnRect(r Rect) { c.ret.rect = r }
 
 // PutRange writes r through an NSRangePointer parameter; 0 is ignored.
 func PutRange(p uintptr, r Range) {
@@ -372,8 +367,12 @@ func NewClass(name, super string, protocols []string, ms []Method) (ID, error) {
 			plain(fnAddProtocol, []uintptr{cls, proto})
 		}
 	}
-	imp := callbackAddr()
 	for _, m := range ms {
+		imp := callbackAddr()
+		// A result too large for registers is written through a pointer.
+		if strings.HasPrefix(m.Types, "{CGRect=") {
+			imp = callbackStretAddr()
+		}
 		types := append([]byte(m.Types), 0)
 		var tp runtime.Pinner
 		tp.Pin(&types[0])
@@ -394,8 +393,8 @@ func NewClass(name, super string, protocols []string, ms []Method) (ID, error) {
 // serve runs the handler of the callback whose registers are saved at save.
 func serve(save uintptr) {
 	s := (*saved)(foreign(save))
-	c := &Call{Self: s.x[0], args: *s}
-	sel := s.x[1]
+	self, sel := s.receiver()
+	c := &Call{Self: self, args: *s}
 	var fn func(*Call)
 	methodMu.Lock()
 	// The object's class may be a subclass of ours (key-value observing makes one).
@@ -407,5 +406,5 @@ func serve(save uintptr) {
 		fn(c)
 	}
 	// Written last: calls the handler made ran below this area.
-	*s = c.ret
+	s.answer(&c.ret)
 }

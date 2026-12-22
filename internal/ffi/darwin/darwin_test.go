@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -61,9 +61,14 @@ func TestCalls(t *testing.T) {
 		if v := Float(num, "doubleValue"); v != 2.5 {
 			t.Errorf("double %v", v)
 		}
+		// A structure of two doubles travels in floating-point registers both ways.
+		pt := SendF(Class("NSValue"), "valueWithPoint:", nil, 3.25, -7)
+		if got := GetPoint(pt, "pointValue"); got != (Point{3.25, -7}) {
+			t.Errorf("point %v", got)
+		}
 		r := Rect{1.5, 2, 300, 4000}
 		val := Class("NSValue")
-		if got := GetRect(SendF(val, "valueWithRect:", nil, r.X, r.Y, r.W, r.H), "rectValue"); got != r {
+		if got := GetRect(SendRect(val, "valueWithRect:", r), "rectValue"); got != r {
 			t.Errorf("rect %v", got)
 		}
 	})
@@ -107,12 +112,20 @@ func TestCallbacks(t *testing.T) {
 			{Sel: "frame", Types: "{CGRect={CGPoint=dd}{CGSize=dd}}@:", Do: func(c *Call) { c.ReturnRect(Rect{1, 2, 3, 4}) }},
 			{Sel: "range", Types: "{_NSRange=QQ}@:", Do: func(c *Call) { c.ReturnRange(Range{5, 6}) }},
 			{Sel: "setRect:", Types: "v@:{CGRect={CGPoint=dd}{CGSize=dd}}", Do: func(c *Call) {
-				if (Rect{c.Float(0), c.Float(1), c.Float(2), c.Float(3)}) != (Rect{9, 8, 7, 6}) {
-					t.Error("floating-point parameters")
+				if r := c.Rect(); r != (Rect{9, 8, 7, 6}) {
+					t.Error("rectangle parameter", r)
 				}
 				calls++
 			}},
 			{Sel: "silent", Types: "Q@:", Do: func(*Call) { calls++ }},
+			// The shape of -setMarkedText:selectedRange:replacementRange:, whose
+			// second range does not fit the x86-64 argument registers.
+			{Sel: "a:b:c:", Types: "v@:@{_NSRange=QQ}{_NSRange=QQ}", Do: func(c *Call) {
+				if c.Int(0) != 1 || c.RangeArg(1) != (Range{2, 3}) || c.RangeArg(3) != (Range{4, 5}) {
+					t.Error("spilled parameters", c.Int(0), c.RangeArg(1), c.RangeArg(3))
+				}
+				calls++
+			}},
 		})
 		if err != nil {
 			t.Error(err)
@@ -132,7 +145,12 @@ func TestCallbacks(t *testing.T) {
 		if r := GetRange(obj, "range"); r != (Range{5, 6}) {
 			t.Errorf("range %v", r)
 		}
-		SendF(obj, "setRect:", nil, 9, 8, 7, 6)
+		SendRect(obj, "setRect:", Rect{9, 8, 7, 6})
+		args := []uintptr{1, 2, 3, 4, 5}
+		if runtime.GOARCH == "amd64" {
+			args = []uintptr{1, 2, 3, 0, 4, 5} // the second range starts on the stack
+		}
+		Send(obj, "a:b:c:", args...)
 		if v := Send(obj, "silent"); v != 0 {
 			t.Errorf("a handler that returns nothing answered %d", v)
 		}

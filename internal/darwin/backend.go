@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 // Package darwin is the macOS backend: AppKit windows, input, input methods,
 // the pasteboard and pixel presentation, called through package

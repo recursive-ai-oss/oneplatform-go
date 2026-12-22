@@ -72,7 +72,6 @@ TEXT enter<>(SB),NOSPLIT|NOFRAME,$0
 	LDP (frame_stack+16)(R9), (R11, R12)
 	STP (R11, R12), 16(RSP)
 	LOADFLOATS
-	MOVD frame_x8(R9), R8
 	MOVD frame_fn(R9), R16
 	LOADINTS
 	MOVD $0, R29
@@ -209,6 +208,10 @@ TEXT ·plainAddr(SB),NOSPLIT,$0-8
 	MOVD R0, ret+0(FP)
 	RET
 TEXT ·callbackAddr(SB),NOSPLIT,$0-8
+	MOVD $callback<>(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
+TEXT ·callbackStretAddr(SB),NOSPLIT,$0-8
 	MOVD $callback<>(SB), R0
 	MOVD R0, ret+0(FP)
 	RET
