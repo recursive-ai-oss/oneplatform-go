@@ -1,11 +1,10 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
 import (
 	"context"
 	"errors"
-	"math"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -16,29 +15,8 @@ import (
 
 //go:cgo_import_dynamic opdl_retain objc_retain "/usr/lib/libobjc.A.dylib"
 
-func plainfAddr() uintptr
 func captureObjectsAddr() uintptr
 func captureFlagAddr() uintptr
-
-// plainFloats is a call with floating-point registers and no callbacks, for
-// threads other than the main one. At most eight integer arguments.
-func plainFloats(fn uintptr, ints []uintptr, flts []float64) result {
-	f := plainFrames.Get().(*frame)
-	*f = frame{fn: fn}
-	copy(f.ints[:], ints)
-	for i, v := range flts {
-		f.flts[i] = math.Float64bits(v)
-	}
-	var p runtime.Pinner
-	p.Pin(f)
-	syscall3(plainfAddr(), uintptr(unsafe.Pointer(f)), 0, 0)
-	p.Unpin()
-	r := result{r0: f.r0, r1: f.r1, f: [4]float64{
-		math.Float64frombits(f.f[0]), math.Float64frombits(f.f[1]),
-		math.Float64frombits(f.f[2]), math.Float64frombits(f.f[3])}}
-	plainFrames.Put(f)
-	return r
-}
 
 // Floats calls a C function like [Func] and returns its floating-point result
 // registers, for functions that answer a CGFloat, CGPoint or CGRect.
@@ -215,24 +193,24 @@ func NewCFunc(do func(*Call)) (CFunc, error) {
 }
 
 // Arg returns the i-th parameter of a block, i from 0 to 6.
-func (c *Call) Arg(i int) uintptr { return c.args.x[1+i] }
+func (c *Call) Arg(i int) uintptr { return c.args.arg(1 + i) }
 
 // CArg returns the i-th parameter of a C function, i from 0 to 7.
-func (c *Call) CArg(i int) uintptr { return c.args.x[i] }
+func (c *Call) CArg(i int) uintptr { return c.args.arg(i) }
 
 // serveExtern handles a callback of a block or a C function.
 func serveExtern(s *saved) bool {
 	externMu.Lock()
-	fn := blocks[s.x[0]]
+	fn := blocks[s.arg(0)]
 	if fn == nil {
-		fn = cfuncs[s.x[2]]
+		fn = cfuncs[s.arg(2)]
 	}
 	externMu.Unlock()
 	if fn == nil {
 		return false
 	}
-	c := &Call{Self: s.x[0], args: *s}
+	c := &Call{Self: s.arg(0), args: *s}
 	fn(c)
-	*s = c.ret
+	s.answer(&c.ret)
 	return true
 }

@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -21,7 +21,7 @@ func TestFloatsOffMainThread(t *testing.T) {
 			t.Errorf("doubleValue = %v", got)
 		}
 		main := Func("CGMainDisplayID", nil)
-		if r := Floats("CGDisplayBounds", []uintptr{main}); r[2] <= 0 || r[3] <= 0 {
+		if r := FuncGetRect("CGDisplayBounds", []uintptr{main}); r.W <= 0 || r.H <= 0 {
 			t.Errorf("display bounds %v", r)
 		}
 	})

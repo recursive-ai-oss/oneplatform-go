@@ -90,6 +90,33 @@ TEXT plain<>(SB),NOSPLIT|NOFRAME,$0
 	PUSHQ BX
 	PUSHQ BX // keeps SP 16-byte aligned at the call
 	MOVQ DI, BX
+	MOVQ SP, R11
+	SUBQ $64, R11
+	MOVQ R11, SP
+	MOVQ (frame_stack+0)(BX), AX
+	MOVQ AX, 0(SP)
+	MOVQ (frame_stack+8)(BX), AX
+	MOVQ AX, 8(SP)
+	MOVQ (frame_stack+16)(BX), AX
+	MOVQ AX, 16(SP)
+	MOVQ (frame_stack+24)(BX), AX
+	MOVQ AX, 24(SP)
+	MOVQ (frame_stack+32)(BX), AX
+	MOVQ AX, 32(SP)
+	MOVQ (frame_stack+40)(BX), AX
+	MOVQ AX, 40(SP)
+	MOVQ (frame_stack+48)(BX), AX
+	MOVQ AX, 48(SP)
+	MOVQ (frame_stack+56)(BX), AX
+	MOVQ AX, 56(SP)
+	MOVSD (frame_flts+0)(BX), X0
+	MOVSD (frame_flts+8)(BX), X1
+	MOVSD (frame_flts+16)(BX), X2
+	MOVSD (frame_flts+24)(BX), X3
+	MOVSD (frame_flts+32)(BX), X4
+	MOVSD (frame_flts+40)(BX), X5
+	MOVSD (frame_flts+48)(BX), X6
+	MOVSD (frame_flts+56)(BX), X7
 	MOVQ frame_fn(BX), R11
 	MOVQ (frame_ints+0)(BX), DI
 	MOVQ (frame_ints+8)(BX), SI
@@ -97,9 +124,15 @@ TEXT plain<>(SB),NOSPLIT|NOFRAME,$0
 	MOVQ (frame_ints+24)(BX), CX
 	MOVQ (frame_ints+32)(BX), R8
 	MOVQ (frame_ints+40)(BX), R9
-	XORL AX, AX
+	MOVL $8, AX // vector registers used, for a variadic callee
 	CALL R11
 	MOVQ AX, frame_r0(BX)
+	MOVQ DX, frame_r1(BX)
+	MOVSD X0, (frame_f+0)(BX)
+	MOVSD X1, (frame_f+8)(BX)
+	MOVQ SP, R11
+	ADDQ $64, R11
+	MOVQ R11, SP
 	POPQ BX
 	POPQ BX
 	POPQ BP

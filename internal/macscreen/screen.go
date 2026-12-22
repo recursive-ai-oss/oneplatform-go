@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package macscreen
 
@@ -66,8 +66,8 @@ func Displays() ([]Display, error) {
 	var out []Display
 	for k := range n {
 		id := binary.LittleEndian.Uint32(ids[4*k:])
-		r := ns.Floats("CGDisplayBounds", []uintptr{uintptr(id)})
-		d := Display{ID: id, X: int(r[0]), Y: int(r[1]), Width: int(r[2]), Height: int(r[3]), Scale: 1, Primary: id == main, Name: names[id]}
+		r := ns.FuncGetRect("CGDisplayBounds", []uintptr{uintptr(id)})
+		d := Display{ID: id, X: int(r.X), Y: int(r.Y), Width: int(r.W), Height: int(r.H), Scale: 1, Primary: id == main, Name: names[id]}
 		if d.Name == "" {
 			d.Name = fmt.Sprintf("Display %d", id)
 		}
@@ -139,8 +139,8 @@ func Capture(ctx context.Context, x, y, width, height int) (w, h int, pix []byte
 		if done, err = ns.NewCapture(false); err != nil {
 			return
 		}
-		ns.SendF(manager, "captureImageInRect:completionHandler:", []uintptr{done.Block()},
-			float64(x), float64(y), float64(width), float64(height))
+		ns.SendRect(manager, "captureImageInRect:completionHandler:",
+			ns.Rect{X: float64(x), Y: float64(y), W: float64(width), H: float64(height)}, done.Block())
 		image, failure, werr := done.Wait(ctx, nil)
 		if werr != nil {
 			err = werr

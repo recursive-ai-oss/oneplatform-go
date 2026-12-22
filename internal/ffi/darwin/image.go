@@ -1,4 +1,4 @@
-//go:build darwin && !ios && arm64
+//go:build darwin && !ios && (amd64 || arm64)
 
 package darwin
 
@@ -24,8 +24,9 @@ func ImagePixels(image uintptr) (width, height int, pix []byte, err error) {
 			err = errors.New("darwin: cannot create a bitmap context")
 			return
 		}
-		// CGRect is four doubles, passed in the floating-point registers.
-		Func("CGContextDrawImage", []uintptr{ctx, image}, 0, 0, float64(width), float64(height))
+		// CGContextDrawImage(context, rect, image): the rectangle is not in
+		// integer registers on either architecture, so it can be given last.
+		FuncRect("CGContextDrawImage", []uintptr{ctx, image}, Rect{W: float64(width), H: float64(height)})
 		CFRelease(ctx)
 	})
 	return width, height, pix, err
