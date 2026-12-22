@@ -100,3 +100,16 @@ func ExampleWindow_DMABufFormats() {
 	}
 	// Output: present pixels on the CPU
 }
+
+func ExampleClipboard_SetData() {
+	app, err := oneplatform.New(oneplatform.WithBackend(oneplatform.BackendHeadless))
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	defer app.Close()
+	// Only macOS carries data beside text so far.
+	err = app.Clipboard().SetData(map[string][]byte{"text/html": []byte("<b>hi</b>")}, oneplatform.SelectionClipboard)
+	fmt.Println(errors.Is(err, oneplatform.ErrUnsupported))
+	// Output: true
+}

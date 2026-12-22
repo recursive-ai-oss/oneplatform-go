@@ -15,7 +15,7 @@ import (
 // choice is Wayland when WAYLAND_DISPLAY names a socket that exists, X11
 // otherwise, headless when neither is set; an explicit backend never falls back.
 func openBackend(cfg appConfig, sink func(event.Event)) (backend.Backend, error) {
-	bc := backend.Config{DisplayName: cfg.displayName, Getenv: Getenv, ServerDecorations: cfg.serverDecorations, Sink: sink,
+	bc := backend.Config{DisplayName: cfg.displayName, Getenv: Getenv, ServerDecorations: cfg.serverDecorations, Accessory: cfg.accessory, Sink: sink,
 		StickDeadZone: cfg.stickDeadZone, TriggerDeadZone: cfg.triggerDeadZone}
 	kind := cfg.backend
 	if kind == backend.Auto {

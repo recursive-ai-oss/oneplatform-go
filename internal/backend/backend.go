@@ -64,6 +64,9 @@ type Config struct {
 	// ServerDecorations asks for window-system frames where offered; false
 	// asks for client-drawn or no frames.
 	ServerDecorations bool
+	// Accessory makes the program an accessory application: no Dock icon or
+	// menu bar of its own. Only macOS has the notion.
+	Accessory bool
 	// Sink receives every event, on the goroutine that pumps.
 	Sink func(event.Event)
 	// StickDeadZone and TriggerDeadZone are the gamepad dead zones, 0 to 1,
@@ -378,6 +381,16 @@ type Clipboard interface {
 	GetText(sel int) (string, error)
 	// Offered lists the MIME types the selection's owner offers.
 	Offered(sel int) ([]string, error)
+}
+
+// DataClipboard is implemented by clipboards that carry data of any media
+// type beside text.
+type DataClipboard interface {
+	// SetData replaces the selection's contents with the data of each media
+	// type.
+	SetData(sel int, items map[string][]byte) error
+	// Data returns the data of one media type, nil when there is none.
+	Data(sel int, mime string) ([]byte, error)
 }
 
 // Errors a backend returns.

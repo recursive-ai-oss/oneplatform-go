@@ -1,6 +1,10 @@
 package oneplatform
 
-import "recursiveai.org/go/oneplatform/internal/backend"
+import (
+	"errors"
+
+	"recursiveai.org/go/oneplatform/internal/backend"
+)
 
 // Selection names a clipboard.
 type Selection uint8
@@ -58,4 +62,42 @@ func (c *Clipboard) Offered(sel Selection) ([]string, error) {
 		return nil, ErrUnsupported
 	}
 	return i.Offered(int(sel))
+}
+
+// MaxClipboardData is the largest data [Clipboard.SetData] takes, all media
+// types together, and [Clipboard.Data] returns, in bytes.
+const MaxClipboardData = 64 << 20
+
+// SetData replaces the selection's contents with data under media types such
+// as "image/png", "text/html" or "text/uri-list" (file URIs, one per line).
+// Use it for several forms of one copy. It returns [ErrUnsupported] where the
+// clipboard carries only text, which today is every system but macOS.
+func (c *Clipboard) SetData(items map[string][]byte, sel Selection) error {
+	i, ok := c.impl().(backend.DataClipboard)
+	if !ok {
+		return ErrUnsupported
+	}
+	if len(items) == 0 || len(items) > 64 {
+		return errors.New("oneplatform: between 1 and 64 media types are needed")
+	}
+	total := 0
+	for mime, data := range items {
+		if mime == "" || len(mime) > 255 {
+			return errors.New("oneplatform: invalid media type")
+		}
+		if total += len(data); total > MaxClipboardData {
+			return errors.New("oneplatform: clipboard data larger than MaxClipboardData")
+		}
+	}
+	return i.SetData(int(sel), items)
+}
+
+// Data returns the selection's data of one media type, nil when it offers
+// none. It returns [ErrUnsupported] where [Clipboard.SetData] does.
+func (c *Clipboard) Data(mime string, sel Selection) ([]byte, error) {
+	i, ok := c.impl().(backend.DataClipboard)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	return i.Data(int(sel), mime)
 }
