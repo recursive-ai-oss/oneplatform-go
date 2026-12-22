@@ -217,14 +217,18 @@ func TestMacScreenshotAndInput(t *testing.T) {
 		menuID string
 		typed  strings.Builder
 		err    error
+		front  bool
 	)
 	pump := func(span time.Duration) {
 		onMainThread(func() {
 			for end := time.Now().Add(span); time.Now().Before(end); {
 				_ = app.Pump(context.Background(), time.Until(end))
 				for ev, ok := app.Next(); ok; ev, ok = app.Next() {
-					if e, ok := ev.(event.Text); ok {
+					switch e := ev.(type) {
+					case event.Text:
 						typed.WriteString(e.Text)
+					case event.Focus:
+						front = e.Focused
 					}
 				}
 			}
@@ -267,7 +271,8 @@ func TestMacScreenshotAndInput(t *testing.T) {
 	}
 	c := shot.NRGBAAt(shot.Rect.Dx()/2, shot.Rect.Dy()/2)
 	if c.R < 200 || c.G > 60 || c.B > 60 || shot.Rect.Dx() < 50 {
-		t.Errorf("captured %v, %v", shot.Rect, c)
+		// Without our window there, the click and keys would go elsewhere.
+		t.Fatalf("captured %v, %v", shot.Rect, c)
 	}
 
 	in, err := input.Open(context.Background())
@@ -283,6 +288,9 @@ func TestMacScreenshotAndInput(t *testing.T) {
 		pump(200 * time.Millisecond)
 	}
 	step(in.ClickAt(context.Background(), x+120, y+120, input.Left))
+	if !front {
+		t.Fatal("the window does not have the keyboard: not typing")
+	}
 	step(in.TypeText(context.Background(), "hé€"))
 	step(in.Key(context.Background(), keys.KeyLeftMeta, true))
 	step(in.KeyPress(context.Background(), keys.KeyK))
