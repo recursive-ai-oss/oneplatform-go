@@ -327,6 +327,9 @@ func (c *Call) ReturnBool(v bool) {
 // ReturnRange sets an NSRange result.
 func (c *Call) ReturnRange(r Range) { c.ret.r0, c.ret.r1 = r.Location, r.Length }
 
+// ReturnPoint sets an NSPoint or NSSize result.
+func (c *Call) ReturnPoint(p Point) { c.ret.rect = Rect{X: p.X, Y: p.Y} }
+
 // ReturnRect sets an NSRect result.
 func (c *Call) ReturnRect(r Rect) { c.ret.rect = r }
 
@@ -393,6 +396,9 @@ func NewClass(name, super string, protocols []string, ms []Method) (ID, error) {
 // serve runs the handler of the callback whose registers are saved at save.
 func serve(save uintptr) {
 	s := (*saved)(foreign(save))
+	if serveExtern(s) {
+		return
+	}
 	self, sel := s.receiver()
 	c := &Call{Self: self, args: *s}
 	var fn func(*Call)

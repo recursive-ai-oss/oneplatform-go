@@ -25,6 +25,14 @@ import (
 // On Windows the service is UI Automation ([recursiveai.org/go/oneplatform/a11y/uia]):
 // the window answers WM_GETOBJECT with the provider's tree and the options
 // are ignored.
+//
+// On macOS the service is NSAccessibility: the window's content view stands for
+// the root node and every other node is an element made when a client first
+// reaches it, identified as "oneplatform-" and the node's ID. Call this on the
+// main goroutine; the provider is called there too, while the application pumps
+// events, and notifications are posted from there. A second call replaces the
+// first bridge, closing the window closes it, and the options are ignored.
+// Bounds are points from the top left of the window's content.
 func (w *Window) Accessibility(ctx context.Context, provider a11y.Provider, opts ...atspi.Option) (a11y.Bridge, error) {
 	b, err := attachAccessibility(ctx, w, provider, opts)
 	if err != nil {

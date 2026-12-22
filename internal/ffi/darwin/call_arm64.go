@@ -29,6 +29,21 @@ type frame struct {
 
 func loadArch() error { return nil }
 
+// FuncRect is [Func] for a C function whose last parameter is a CGRect.
+func FuncRect(name string, args []uintptr, r Rect) uintptr {
+	return Func(name, args, r.X, r.Y, r.W, r.H)
+}
+
+// FuncGetRect calls a C function that returns a CGRect.
+func FuncGetRect(name string, args []uintptr) Rect {
+	fn := symbol(name)
+	if fn == 0 {
+		return Rect{}
+	}
+	f := invoke(fn, args, nil).f
+	return Rect{f[0], f[1], f[2], f[3]}
+}
+
 func rectWords(r Rect) []float64 { return []float64{r.X, r.Y, r.W, r.H} }
 
 // SendRect sends a method whose first parameter is an NSRect; args follow it.
@@ -68,6 +83,9 @@ func (s *saved) answer(r *returned) {
 	s.d = [8]uint64{math.Float64bits(r.rect.X), math.Float64bits(r.rect.Y),
 		math.Float64bits(r.rect.W), math.Float64bits(r.rect.H)}
 }
+
+// arg is the i-th integer argument register of a callback.
+func (s *saved) arg(i int) uintptr { return s.x[i] }
 
 // Int returns the i-th integer or object parameter after self and _cmd;
 // i is 0 to 5.

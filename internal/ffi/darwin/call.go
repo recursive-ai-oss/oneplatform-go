@@ -83,17 +83,36 @@ func IsMainThread() bool {
 var plainFrames = sync.Pool{New: func() any { return new(frame) }}
 
 // plain calls fn on the system stack. No callback may run during the call.
-func plain(fn uintptr, ints []uintptr) uintptr {
+func plain(fn uintptr, ints []uintptr) uintptr { return plainCall(fn, ints, nil, nil).r0 }
+
+// plainCall is plain with all the arguments and results of [invokeStack].
+func plainCall(fn uintptr, ints []uintptr, flts []float64, mem []uintptr) result {
 	f := plainFrames.Get().(*frame)
 	*f = frame{fn: fn}
-	copy(f.ints[:], ints)
+	f.load(ints, flts, mem)
 	var p runtime.Pinner
 	p.Pin(f)
 	syscall3(plainAddr(), uintptr(unsafe.Pointer(f)), 0, 0)
 	p.Unpin()
-	r := f.r0
+	r := f.result()
 	plainFrames.Put(f)
 	return r
+}
+
+// load fills the argument registers and stack words of a call.
+func (f *frame) load(ints []uintptr, flts []float64, mem []uintptr) {
+	n := copy(f.ints[:], ints)
+	copy(f.stack[:], ints[n:])
+	copy(f.stack[:], mem) // only one of the two is ever non-empty
+	for i, v := range flts {
+		f.flts[i] = math.Float64bits(v)
+	}
+}
+
+func (f *frame) result() result {
+	return result{r0: f.r0, r1: f.r1, f: [4]float64{
+		math.Float64frombits(f.f[0]), math.Float64frombits(f.f[1]),
+		math.Float64frombits(f.f[2]), math.Float64frombits(f.f[3])}}
 }
 
 // result is what a C call returns in registers.
@@ -120,11 +139,8 @@ func invokeStack(fn uintptr, ints []uintptr, flts []float64, mem []uintptr) resu
 		panic("darwin: too many arguments")
 	}
 	if !IsMainThread() || initStack() != nil {
-		// Without the stack switch there are no callbacks, and no floats.
-		if len(flts) != 0 || len(mem) != 0 || overflow > 0 {
-			return result{}
-		}
-		return result{r0: plain(fn, ints)}
+		// Without the stack switch there are no callbacks.
+		return plainCall(fn, ints, flts, mem)
 	}
 	if depth >= maxDepth {
 		panic("darwin: calls nested too deeply")
@@ -140,12 +156,7 @@ func invokeStack(fn uintptr, ints []uintptr, flts []float64, mem []uintptr) resu
 		// Start below the frames of the callback that is being handled.
 		f.sp = (frames[depth-1].save - 256) &^ 15
 	}
-	n := copy(f.ints[:], ints)
-	copy(f.stack[:], ints[n:])
-	copy(f.stack[:], mem) // only one of the two is ever non-empty
-	for i, v := range flts {
-		f.flts[i] = math.Float64bits(v)
-	}
+	f.load(ints, flts, mem)
 	outer := current
 	depth++
 	defer func() {
@@ -157,9 +168,7 @@ func invokeStack(fn uintptr, ints []uintptr, flts []float64, mem []uintptr) resu
 		serve(f.save)
 		syscall3(resumeAddr(), uintptr(unsafe.Pointer(f)), 0, 0)
 	}
-	return result{r0: f.r0, r1: f.r1, f: [4]float64{
-		math.Float64frombits(f.f[0]), math.Float64frombits(f.f[1]),
-		math.Float64frombits(f.f[2]), math.Float64frombits(f.f[3])}}
+	return f.result()
 }
 
 var (

@@ -73,6 +73,29 @@ func rectResult(obj ID, sel string, first *Rect, args []uintptr) Rect {
 	return *out
 }
 
+// FuncRect is [Func] for a C function whose last parameter is a CGRect.
+func FuncRect(name string, args []uintptr, r Rect) uintptr {
+	fn := symbol(name)
+	if fn == 0 {
+		return 0
+	}
+	return invokeStack(fn, args, nil, rectWords(r)).r0
+}
+
+// FuncGetRect calls a C function that returns a CGRect.
+func FuncGetRect(name string, args []uintptr) Rect {
+	fn := symbol(name)
+	if fn == 0 {
+		return Rect{}
+	}
+	out := new(Rect)
+	var p runtime.Pinner
+	p.Pin(out)
+	defer p.Unpin()
+	invoke(fn, append([]uintptr{uintptr(unsafe.Pointer(out))}, args...), nil)
+	return *out
+}
+
 // imageCreateArgs are the arguments of CGImageCreate for 8-bit components and
 // 32-bit pixels, without a decode array or interpolation and with the default
 // intent. The last five are on the stack, one slot each.
@@ -110,7 +133,18 @@ func (s *saved) answer(r *returned) {
 		return
 	}
 	s.regs[0], s.regs[1] = r.r0, r.r1
-	s.xmm[0], s.xmm[1] = 0, 0
+	// An NSPoint comes back in XMM0 and XMM1; its handler sets it as the
+	// origin of rect, which is zero for every other result.
+	s.xmm[0], s.xmm[1] = math.Float64bits(r.rect.X), math.Float64bits(r.rect.Y)
+}
+
+// arg is the i-th integer argument of a callback, from the registers and then
+// the stack.
+func (s *saved) arg(i int) uintptr {
+	if i < len(s.regs) {
+		return s.regs[i]
+	}
+	return s.stack[i-len(s.regs)]
 }
 
 // Int returns the i-th integer or object parameter after self and _cmd;

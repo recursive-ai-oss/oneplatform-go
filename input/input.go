@@ -7,7 +7,8 @@
 // On X11 the XTEST extension makes the events (they reach X windows only
 // under Xwayland). On Wayland the XDG RemoteDesktop portal does, after the
 // user accepts the desktop's dialog; the ScreenCast monitors give it absolute
-// positions. A missing service or declined permission is always a typed error
+// positions. Windows uses SendInput, and macOS posts Quartz events, which
+// needs the Accessibility permission. A missing service or declined permission is always a typed error
 // ([UnavailableError], [PermissionError]) that names what is missing and how to
 // get it, never a silent no-op.
 //
@@ -95,7 +96,8 @@ const (
 	RemoteDesktopPortal
 	// Windows is SendInput, on Windows only. Auto picks it there.
 	Windows
-	// Quartz is the macOS event service. It is not available on other systems.
+	// Quartz is the macOS event service (CGEventPost), on macOS only. Auto
+	// picks it there. Positions are in points.
 	Quartz
 )
 
@@ -180,6 +182,8 @@ func Open(ctx context.Context, opts ...Option) (*Input, error) {
 		bk = XTest
 		if runtime.GOOS == "windows" {
 			bk = Windows
+		} else if runtime.GOOS == "darwin" {
+			bk = Quartz
 		} else if sysdesk.WaylandSession() {
 			bk = RemoteDesktopPortal
 		}
@@ -198,7 +202,7 @@ func Open(ctx context.Context, opts ...Option) (*Input, error) {
 	case Windows:
 		b, err = openWindows(ctx, cfg)
 	case Quartz:
-		err = unavailableX("macOS, whose backend this system is not")
+		b, err = openQuartz(ctx, cfg)
 	default:
 		err = fmt.Errorf("%w: unknown backend %v", ErrInvalid, bk)
 	}

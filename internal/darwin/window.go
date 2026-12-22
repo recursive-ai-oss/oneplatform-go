@@ -85,6 +85,7 @@ type win struct {
 	resizeMouse               ns.Point
 	resizeFrame               ns.Rect
 	minW, minH, maxW, maxH    int
+	a11y                      *a11yBridge
 }
 
 func (w *win) target() event.Target { return event.Target{Window: w.id} }
@@ -443,6 +444,9 @@ func (w *win) destroy() {
 			w.b.wins[i].destroy()
 		}
 	}
+	if w.a11y != nil {
+		w.a11y.Close()
+	}
 	w.unlock()
 	w.showCursor()
 	if w.focused {
@@ -454,6 +458,7 @@ func (w *win) destroy() {
 		}
 	}
 	w.closed, w.grab = true, false
+	w.dropMenus()
 	w.b.wins = slices.DeleteFunc(w.b.wins, func(o *win) bool { return o == w })
 	ns.Send(w.win, "setDelegate:", 0)
 	if w.owner != nil && !w.owner.closed {

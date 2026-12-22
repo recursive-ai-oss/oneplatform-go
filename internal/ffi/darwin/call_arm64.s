@@ -93,10 +93,22 @@ TEXT plain<>(SB),NOSPLIT|NOFRAME,$0
 	MOVD R19, 16(RSP)
 	MOVD R0, R19
 	MOVD R0, R9
+	SUB $32, RSP
+	LDP (frame_stack+0)(R9), (R11, R12)
+	STP (R11, R12), 0(RSP)
+	LDP (frame_stack+16)(R9), (R11, R12)
+	STP (R11, R12), 16(RSP)
+	LOADFLOATS
 	MOVD frame_fn(R9), R16
 	LOADINTS
 	BL (R16)
+	ADD $32, RSP
 	MOVD R0, frame_r0(R19)
+	MOVD R1, frame_r1(R19)
+	FMOVD F0, (frame_f+0)(R19)
+	FMOVD F1, (frame_f+8)(R19)
+	FMOVD F2, (frame_f+16)(R19)
+	FMOVD F3, (frame_f+24)(R19)
 	MOVD 16(RSP), R19
 	LDP.P 32(RSP), (R29, R30)
 	MOVD $0, R0

@@ -289,6 +289,9 @@ func TestOpenURLNeedsPortal(t *testing.T) {
 }
 
 func TestAutostart(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("desktop entries are the Linux form; elsewhere this would write to the user's own start-up list")
+	}
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	// On Windows the entry is in the user's registry, which outlives a test
 	// that failed half way.
