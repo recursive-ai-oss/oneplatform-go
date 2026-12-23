@@ -1,0 +1,131 @@
+name: ci
+
+# Every supported Go release on Linux, Windows and macOS: for main, ci-check/** and release/** branches, pull
+# requests to main, manual runs and once a week. Other branches run quick.yml.
+on:
+  push:
+    branches: [main, 'ci-check/**', 'release/**']
+    paths-ignore: ['README.md', 'docs/**']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['README.md', 'docs/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push replaces a running one, except on main, where every commit keeps its own run.
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  test:
+    name: go ${{ matrix.go }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.24', '1.25', '1.26']
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+      - name: vet
+        run: CGO_ENABLED=0 go vet ./...
+      - name: test without cgo
+        run: CGO_ENABLED=0 go test -count=1 -timeout 20m ./...
+      - name: race detector
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=1 go test -race -count=1 -timeout 20m ./...
+
+  # One macOS job runs the Go releases one after another, each in its own steps: few macOS jobs run at once.
+  test-macos:
+    name: go 1.24 to 1.26 (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: set up Go 1.24
+        if: ${{ !cancelled() }}
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.24'
+          check-latest: true
+      - name: vet (Go 1.24)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go vet ./...
+      - name: test without cgo (Go 1.24)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go test -count=1 -timeout 20m ./...
+      - name: race detector (Go 1.24)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=1 go test -race -count=1 -timeout 20m ./...
+      - name: set up Go 1.25
+        if: ${{ !cancelled() }}
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.25'
+          check-latest: true
+      - name: vet (Go 1.25)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go vet ./...
+      - name: test without cgo (Go 1.25)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go test -count=1 -timeout 20m ./...
+      - name: race detector (Go 1.25)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=1 go test -race -count=1 -timeout 20m ./...
+      - name: set up Go 1.26
+        if: ${{ !cancelled() }}
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+      - name: vet (Go 1.26)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go vet ./...
+      - name: test without cgo (Go 1.26)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go test -count=1 -timeout 20m ./...
+      - name: race detector (Go 1.26)
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=1 go test -race -count=1 -timeout 20m ./...
+
+  cross:
+    name: js/wasm and cross builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.25'
+      - name: js/wasm
+        run: |
+          GOOS=js GOARCH=wasm go vet ./...
+          GOOS=js GOARCH=wasm CGO_ENABLED=0 go build ./...
+      - name: Linux, Windows and macOS on amd64 and arm64
+        if: ${{ !cancelled() }}
+        run: |
+          for t in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build ./...
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go vet ./...
+          done
