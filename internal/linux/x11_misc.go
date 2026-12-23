@@ -9,8 +9,8 @@ import (
 
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/x11"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/x11"
 )
 
 // popupPosition solves the popup against its parent with the xdg_positioner
@@ -155,6 +155,38 @@ var glyphs = map[backend.Cursor]uint16{
 	backend.CursorDefault: 68, backend.CursorText: 152, backend.CursorPointer: 60, backend.CursorCrosshair: 34,
 	backend.CursorMove: 52, backend.CursorWait: 150, backend.CursorNotAllowed: 0, backend.CursorResizeEW: 108,
 	backend.CursorResizeNS: 116, backend.CursorResizeNESW: 12, backend.CursorResizeNWSE: 14,
+	backend.CursorContextMenu:  68,
+	backend.CursorHelp:         92,
+	backend.CursorProgress:     150,
+	backend.CursorCell:         90,
+	backend.CursorVerticalText: 152,
+	backend.CursorAlias:        68,
+	backend.CursorCopy:         68,
+	backend.CursorNoDrop:       0,
+	backend.CursorGrab:         58,
+	backend.CursorGrabbing:     52,
+	backend.CursorAllScroll:    52,
+	backend.CursorColResize:    108,
+	backend.CursorRowResize:    116,
+	backend.CursorResizeN:      138,
+	backend.CursorResizeE:      96,
+	backend.CursorResizeS:      16,
+	backend.CursorResizeW:      70,
+	backend.CursorResizeNE:     136,
+	backend.CursorResizeNW:     134,
+	backend.CursorResizeSE:     14,
+	backend.CursorResizeSW:     12,
+	backend.CursorZoomIn:       68,
+	backend.CursorZoomOut:      68,
+}
+
+// glyphNames are the names of the cursor font's glyphs (X11/cursorfont.h),
+// which cursor themes and tools know the shapes by.
+var glyphNames = map[uint16]string{
+	68: "left_ptr", 152: "xterm", 60: "hand2", 34: "crosshair", 52: "fleur", 150: "watch", 0: "X_cursor",
+	108: "sb_h_double_arrow", 116: "sb_v_double_arrow", 12: "bottom_left_corner", 14: "bottom_right_corner",
+	92: "question_arrow", 90: "plus", 58: "hand1", 138: "top_side", 96: "right_side", 16: "bottom_side", 70: "left_side",
+	136: "top_right_corner", 134: "top_left_corner",
 }
 
 func (b *x11Backend) glyphCursor(g uint16) x11.Cursor {
@@ -207,14 +239,7 @@ func (b *x11Backend) put16(p []byte, v uint16) []byte {
 
 func (w *x11Win) SetCursor(c backend.Cursor) {
 	b := w.b
-	g, ok := glyphs[c]
-	if !ok {
-		g = 68
-	}
-	if w.cursor != 0 {
-		_ = b.c.FreeCursor(w.cursor)
-	}
-	w.cursor = b.glyphCursor(g)
+	w.cursor = b.cursorFor(c, w.scale)
 	if !w.cursorHidden {
 		_ = b.c.ChangeWindowAttributes(w.xid, x11.WindowAttributes{Mask: x11.CWCursor, Cursor: w.cursor})
 	}

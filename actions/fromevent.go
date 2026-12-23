@@ -18,10 +18,10 @@ func FromEvent(ev event.Event) (Event, bool) {
 	case event.Key:
 		return KeyEvent(e.Key, e.Down), true
 	case event.PointerButton:
-		if e.Button > event.Forward {
+		if e.Button > event.ButtonForward {
 			return Event{}, false
 		}
-		return MouseButtonEvent(MouseButton(e.Button), e.Down), true
+		return MouseButtonEvent(e.Button, e.Down), true
 	case event.Scroll:
 		return WheelEvent(float64(e.DX), float64(e.DY)), true
 	case event.Touch:
@@ -32,15 +32,15 @@ func FromEvent(ev event.Event) (Event, bool) {
 	case event.GamepadDisconnected:
 		return PadDisconnectedEvent(e.Pad), true
 	case event.GamepadButton:
-		if e.Button < 0 || e.Button >= int(gamepad.NumButtons) {
+		if e.Button >= gamepad.NumButtons {
 			return Event{}, false
 		}
-		return PadButtonEvent(e.Pad, gamepad.Button(e.Button), e.Down), true
+		return PadButtonEvent(e.Pad, e.Button, e.Down), true
 	case event.GamepadAxis:
-		if e.Axis < 0 || e.Axis >= int(gamepad.NumAxes) {
+		if e.Axis >= gamepad.NumAxes {
 			return Event{}, false
 		}
-		return PadAxisEvent(e.Pad, gamepad.Axis(e.Axis), float64(e.Value)), true
+		return PadAxisEvent(e.Pad, e.Axis, float64(e.Value)), true
 	}
 	return Event{}, false
 }

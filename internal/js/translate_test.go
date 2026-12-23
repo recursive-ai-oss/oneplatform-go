@@ -73,9 +73,9 @@ func TestPadEvents(t *testing.T) {
 	}
 	evs = ps.poll([]padSnapshot{std(map[int]float64{0: 1, 6: 0.75}, 0.5, 0, 0, 0)})
 	want := []event.Event{
-		event.GamepadButton{Pad: 0, Button: int(gamepad.South), Down: true},
-		event.GamepadAxis{Pad: 0, Axis: int(gamepad.LeftX), Value: 0.5},
-		event.GamepadAxis{Pad: 0, Axis: int(gamepad.LeftTrigger), Value: 0.75},
+		event.GamepadButton{Pad: 0, Button: gamepad.South, Down: true},
+		event.GamepadAxis{Pad: 0, Axis: gamepad.LeftX, Value: 0.5},
+		event.GamepadAxis{Pad: 0, Axis: gamepad.LeftTrigger, Value: 0.75},
 	}
 	if len(evs) != len(want) {
 		t.Fatalf("change: %#v", evs)
@@ -127,7 +127,7 @@ func TestPadDeadZone(t *testing.T) {
 	if len(evs) != 1 {
 		t.Fatalf("outside: %#v", evs)
 	}
-	if a := evs[0].(event.GamepadAxis); a.Axis != int(gamepad.LeftX) || a.Value <= 0 || a.Value > 0.6 {
+	if a := evs[0].(event.GamepadAxis); a.Axis != gamepad.LeftX || a.Value <= 0 || a.Value > 0.6 {
 		t.Errorf("axis = %#v", a)
 	}
 }
@@ -146,7 +146,7 @@ func TestPadLimits(t *testing.T) {
 }
 
 func TestPointerButtonAndModifiers(t *testing.T) {
-	for b, want := range map[int]event.Button{0: event.Left, 1: event.Middle, 2: event.Right, 3: event.Back, 4: event.Forward} {
+	for b, want := range map[int]event.Button{0: event.ButtonLeft, 1: event.ButtonMiddle, 2: event.ButtonRight, 3: event.ButtonBack, 4: event.ButtonForward} {
 		if got, ok := pointerButton(b); !ok || got != want {
 			t.Errorf("button %d = %v %v", b, got, ok)
 		}
@@ -178,7 +178,7 @@ func TestRGBAFromBGRA(t *testing.T) {
 		0x40, 0x20, 0x10, 0x80,
 		0x05, 0x06, 0x07, 0x00,
 	}
-	got := rgbaFromBGRA(nil, backend.Frame{Pixels: px, Width: 3, Height: 1}, rect{0, 0, 3, 1})
+	got := rgbaFromBGRA(nil, backend.Frame{Pix: px, Width: 3, Height: 1}, rect{0, 0, 3, 1})
 	want := []byte{0x30, 0x20, 0x10, 0xff, 0x20, 0x40, 0x80, 0x80, 0, 0, 0, 0}
 	for i := range want {
 		if got[i] != want[i] {
@@ -186,8 +186,8 @@ func TestRGBAFromBGRA(t *testing.T) {
 		}
 	}
 	// A sub-rectangle honours the stride.
-	f := backend.Frame{Pixels: make([]byte, 16*2), Width: 4, Height: 2, Stride: 16}
-	f.Pixels[16+4+3] = 255 // alpha of pixel (1,1)
+	f := backend.Frame{Pix: make([]byte, 16*2), Width: 4, Height: 2, Stride: 16}
+	f.Pix[16+4+3] = 255 // alpha of pixel (1,1)
 	sub := rgbaFromBGRA(nil, f, rect{1, 1, 1, 1})
 	if len(sub) != 4 || sub[3] != 255 {
 		t.Errorf("sub-rect = %v", sub)
@@ -240,7 +240,7 @@ func FuzzRGBA(f *testing.F) {
 		if w <= 0 || h <= 0 || w > 64 || h > 64 || len(px) < w*h*4 {
 			return
 		}
-		fr := backend.Frame{Pixels: px, Width: w, Height: h, Damage: []placement.Rect{{X: x, Y: y, Width: rw, Height: rh}}}
+		fr := backend.Frame{Pix: px, Width: w, Height: h, Damage: []placement.Rect{{X: x, Y: y, Width: rw, Height: rh}}}
 		for _, r := range damageRects(fr, w, h) {
 			if got := rgbaFromBGRA(nil, fr, r); len(got) != r.w*r.h*4 {
 				t.Fatalf("length %d for %v", len(got), r)
@@ -271,14 +271,31 @@ func BenchmarkWheelNotches(b *testing.B) {
 }
 
 func BenchmarkRGBAFromBGRA800x600(b *testing.B) {
-	f := backend.Frame{Pixels: make([]byte, 800*600*4), Width: 800, Height: 600}
-	for i := 3; i < len(f.Pixels); i += 4 {
-		f.Pixels[i] = 255
+	f := backend.Frame{Pix: make([]byte, 800*600*4), Width: 800, Height: 600}
+	for i := 3; i < len(f.Pix); i += 4 {
+		f.Pix[i] = 255
 	}
 	var dst []byte
 	b.ReportAllocs()
-	b.SetBytes(int64(len(f.Pixels)))
+	b.SetBytes(int64(len(f.Pix)))
 	for b.Loop() {
 		dst = rgbaFromBGRA(dst, f, rect{0, 0, 800, 600})
+	}
+}
+
+// Text dragged from another page must not pass for files on this machine.
+func TestWithoutFiles(t *testing.T) {
+	in := "https://example.com/a\r\nfile:///etc/passwd\r\n FILE:/x\r\n"
+	if got := withoutFiles(in); got != "https://example.com/a\r\n" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestAllowedActions(t *testing.T) {
+	for s, want := range map[string]event.DragAction{"none": event.DragNone, "copyMove": event.DragCopy | event.DragMove,
+		"uninitialized": event.DragCopy | event.DragMove | event.DragLink} {
+		if got := allowedActions(s); got != want {
+			t.Errorf("%q: %v", s, got)
+		}
 	}
 }

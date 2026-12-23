@@ -87,6 +87,9 @@ func plain(fn uintptr, ints []uintptr) uintptr { return plainCall(fn, ints, nil,
 
 // plainCall is plain with all the arguments and results of [invokeStack].
 func plainCall(fn uintptr, ints []uintptr, flts []float64, mem []uintptr) result {
+	if fn == 0 {
+		panic(missing())
+	}
 	f := plainFrames.Get().(*frame)
 	*f = frame{fn: fn}
 	f.load(ints, flts, mem)
@@ -132,7 +135,7 @@ func invoke(fn uintptr, ints []uintptr, flts []float64) result {
 // the calling convention does not put in registers.
 func invokeStack(fn uintptr, ints []uintptr, flts []float64, mem []uintptr) result {
 	if fn == 0 {
-		panic("darwin: call of a nil function")
+		panic(missing())
 	}
 	overflow := max(len(ints)-regInts, 0)
 	if overflow+len(mem) > stackWords || overflow > 0 && len(mem) > 0 || len(flts) > 8 {
@@ -197,8 +200,16 @@ func open(path string) error {
 	return nil
 }
 
-// symbol returns the address of a symbol of any loaded library, 0 if absent.
+// symbol returns the address of a symbol of the system frameworks or of any
+// other loaded library, 0 if absent.
 func symbol(name string) uintptr {
+	// Before the lookup, which keeps what it finds, absences included.
+	_ = Load()
+	return lookup(name)
+}
+
+// lookup is symbol among the libraries loaded so far.
+func lookup(name string) uintptr {
 	dlMu.Lock()
 	defer dlMu.Unlock()
 	if p, ok := syms[name]; ok {

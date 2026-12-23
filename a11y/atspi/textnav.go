@@ -1,6 +1,10 @@
 package atspi
 
-import "unicode"
+import (
+	"unicode"
+
+	"recursiveai.org/go/oneplatform/a11y"
+)
 
 // AT-SPI2 TextGranularity values (org.a11y.atspi.Text.GetStringAtOffset).
 const (
@@ -90,6 +94,19 @@ func textUnit(text []rune, offset int, gran uint32) (start, end int, ok bool) {
 		}
 	}
 	return 0, 0, false
+}
+
+// nodeUnit is textUnit over a node, whose laid-out lines, where it says them,
+// are what a line is.
+func nodeUnit(n *a11y.Node, text []rune, offset int, gran uint32) (start, end int, ok bool) {
+	if gran == granLine && offset >= 0 && offset < len(text) {
+		for _, l := range n.Lines {
+			if offset >= l.Start && offset < l.End && l.End <= len(text) {
+				return l.Start, l.End, true
+			}
+		}
+	}
+	return textUnit(text, offset, gran)
 }
 
 // sentenceEnd reports whether c ends a sentence.

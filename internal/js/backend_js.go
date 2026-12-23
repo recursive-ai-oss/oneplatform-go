@@ -23,10 +23,6 @@ const (
 	maxTouches = 32
 )
 
-// cursorCSS maps a cursor shape to its CSS name (CSS UI 4, cursor). The empty
-// string is the default, which clears the style.
-var cursorCSS = [...]string{"", "text", "pointer", "crosshair", "move", "wait", "not-allowed", "ew-resize", "ns-resize", "nesw-resize", "nwse-resize"}
-
 // DefaultCanvasID is the canvas a window uses when the program names none.
 const DefaultCanvasID = "oneplatform-canvas"
 

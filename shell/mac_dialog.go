@@ -12,10 +12,6 @@ import (
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
 )
 
-// ParentCocoa is the [FileDialog.ParentWindow] of a window of this program on
-// macOS, from its native handle: the panel is then a sheet on that window.
-func ParentCocoa(window uint64) string { return "cocoa:" + strconv.FormatUint(window, 16) }
-
 type panelKind uint8
 
 const (
@@ -25,12 +21,12 @@ const (
 )
 
 type panelResult struct {
-	sel Selection
+	sel FileSelection
 	err error
 }
 
 type panel struct {
-	d    *MacDesktop
+	d    *macDesktop
 	obj  ns.ID
 	kind panelKind
 	done chan panelResult // holds one
@@ -49,7 +45,7 @@ func (p *panel) finish(response uintptr) {
 	if activePanel != p {
 		return
 	}
-	r := panelResult{err: ErrCancelled}
+	r := panelResult{err: ErrCanceled}
 	if response == 1 { // NSModalResponseOK
 		r.err = nil
 		var urls []ns.ID
@@ -135,7 +131,7 @@ func checkGlobs(filters []FileFilter) error {
 	return nil
 }
 
-func (d *MacDesktop) show(kind panelKind, dlg FileDialog, p *panel) error {
+func (d *macDesktop) show(kind panelKind, dlg FileDialog, p *panel) error {
 	if activePanel != nil {
 		return macUnavailable("macOS file panel", "no other panel open: there is one at a time", nil)
 	}
@@ -198,7 +194,7 @@ func (d *MacDesktop) show(kind panelKind, dlg FileDialog, p *panel) error {
 		ns.Send(o, "setAllowsMultipleSelection:", many)
 	}
 	var parent ns.ID
-	if h, ok := strings.CutPrefix(dlg.ParentWindow, "cocoa:"); ok {
+	if h, ok := strings.CutPrefix(parentString(dlg.Parent), "cocoa:"); ok {
 		if n, err := strconv.ParseUint(h, 16, 64); err == nil {
 			parent = macwin.NSWindow(n)
 		}
@@ -226,9 +222,9 @@ func turnLoop() {
 	})
 }
 
-func (d *MacDesktop) dialog(ctx context.Context, kind panelKind, dlg FileDialog) (Selection, error) {
+func (d *macDesktop) dialog(ctx context.Context, kind panelKind, dlg FileDialog) (FileSelection, error) {
 	if err := checkGlobs(dlg.Filters); err != nil {
-		return Selection{}, err
+		return FileSelection{}, err
 	}
 	p := &panel{d: d, done: make(chan panelResult, 1)}
 	onMain := ns.Load() == nil && ns.IsMainThread()
@@ -238,7 +234,7 @@ func (d *MacDesktop) dialog(ctx context.Context, kind panelKind, dlg FileDialog)
 		err = failed
 	}
 	if err != nil {
-		return Selection{}, err
+		return FileSelection{}, err
 	}
 	for {
 		if onMain {
@@ -266,36 +262,36 @@ func (d *MacDesktop) dialog(ctx context.Context, kind panelKind, dlg FileDialog)
 				p.finish(0) // in case the panel does not answer at once
 			}
 		})
-		return Selection{}, ctx.Err()
+		return FileSelection{}, ctx.Err()
 	}
 }
 
 // OpenFile shows the open panel (NSOpenPanel) and returns the chosen files.
 // Filters restrict by type: their Globs must have the form "*.ext" (else
 // [ErrInvalidFilter]) and their MIMETypes are honoured; the panel has no
-// filter menu, so all of them apply together. ParentWindow is [ParentCocoa]
+// filter menu, so all of them apply together. The Parent is a window of this program
 // of a window to hang the panel from as a sheet; without one the panel stands
-// alone. [ErrCancelled] reports a dismissed panel; ending ctx closes it.
+// alone. [ErrCanceled] reports a dismissed panel; ending ctx closes it.
 // There is one panel at a time. The call blocks until the panel closes: on the
 // main thread it keeps dispatching events meanwhile, elsewhere the program
 // must be pumping them. [FileDialog.Modeless] is ignored.
-func (d *MacDesktop) OpenFile(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *macDesktop) OpenFile(ctx context.Context, dlg FileDialog) (FileSelection, error) {
 	return d.dialog(ctx, openPanel, dlg)
 }
 
 // OpenFolder shows the open panel choosing folders.
-func (d *MacDesktop) OpenFolder(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *macDesktop) OpenFolder(ctx context.Context, dlg FileDialog) (FileSelection, error) {
 	return d.dialog(ctx, folderPanel, dlg)
 }
 
 // SaveFile shows the save panel (NSSavePanel), which asks before replacing a
 // file. FileName is the suggested name.
-func (d *MacDesktop) SaveFile(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *macDesktop) SaveFile(ctx context.Context, dlg FileDialog) (FileSelection, error) {
 	return d.dialog(ctx, savePanel, dlg)
 }
 
 // PanelOpen reports whether a file panel is on screen.
-func (d *MacDesktop) PanelOpen() bool {
+func (d *macDesktop) PanelOpen() bool {
 	open := false
 	_ = d.soon(func() { open = d.panel != nil })
 	return open
@@ -303,7 +299,7 @@ func (d *MacDesktop) PanelOpen() bool {
 
 // EndPanel closes the open panel as its accept or cancel button would, and
 // reports whether there was one.
-func (d *MacDesktop) EndPanel(accept bool) bool {
+func (d *macDesktop) EndPanel(accept bool) bool {
 	ended := false
 	_ = d.soon(func() {
 		if d.panel != nil {

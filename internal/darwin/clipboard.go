@@ -136,13 +136,14 @@ func (pasteboard) Offered(sel int) ([]string, error) {
 	return out, nil
 }
 
-// SetData replaces the pasteboard's contents with data under media types. A
+// SetData replaces the pasteboard's contents with data under media types,
+// false when a type or the data is refused. A
 // text/uri-list of file URIs becomes one pasteboard item per file.
-func (pasteboard) SetData(sel int, items map[string][]byte) error {
+func (pasteboard) SetData(sel int, items map[string][]byte) bool {
 	if sel != 0 || !ns.IsMainThread() {
-		return errors.New("oneplatform: no such selection")
+		return false
 	}
-	var err error
+	ok := false
 	ns.Pool(func() {
 		first := ns.Send(ns.New("NSPasteboardItem"), "autorelease")
 		mimes := make([]string, 0, len(items))
@@ -155,7 +156,6 @@ func (pasteboard) SetData(sel int, items map[string][]byte) error {
 				continue
 			}
 			if !ns.Bool(first, "setData:forType:", ns.Data(items[m]), ns.String(pasteboardType(m))) {
-				err = errors.New("oneplatform: the pasteboard refused the type " + m)
 				return
 			}
 		}
@@ -176,15 +176,14 @@ func (pasteboard) SetData(sel int, items map[string][]byte) error {
 		}
 		p := board()
 		ns.Send(p, "clearContents")
-		if !ns.Bool(p, "writeObjects:", ns.Array(list...)) {
-			err = errors.New("oneplatform: the pasteboard refused the data")
-		}
+		ok = ns.Bool(p, "writeObjects:", ns.Array(list...))
 	})
-	return err
+	return ok
 }
 
-// Data returns the data of one media type, nil when the pasteboard has none.
-func (pasteboard) Data(sel int, mime string) ([]byte, error) {
+// GetData returns the data of one media type, nil when the pasteboard has
+// none.
+func (pasteboard) GetData(sel int, mime string) ([]byte, error) {
 	if sel != 0 || !ns.IsMainThread() {
 		return nil, nil
 	}

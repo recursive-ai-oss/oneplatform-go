@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
@@ -31,12 +32,13 @@ type macHotkey struct {
 	id     string
 	number uint32
 	ref    uintptr
+	on     func(ShortcutEvent)
 }
 
 // The hotkeys of the process, by the number Carbon reports, and the one event
 // handler. Main thread only.
 var (
-	hotkeyOwners  = map[uint32]*MacDesktop{}
+	hotkeyOwners  = map[uint32]*macDesktop{}
 	hotkeyNumber  uint32
 	hotkeyHandler bool
 )
@@ -57,7 +59,7 @@ func onHotkey(c *ns.Call) {
 	for _, h := range d.hotkeys {
 		if h.number == number {
 			pressed := uint32(ns.Func("GetEventKind", []uintptr{event})) == hotKeyPressed
-			d.shortcuts.push(ShortcutEvent{ID: h.id, Pressed: pressed, Timestamp: uint64(time.Now().UnixMilli())})
+			h.on(ShortcutEvent{ID: h.id, Pressed: pressed, Timestamp: uint64(time.Now().UnixMilli())})
 		}
 	}
 	c.Return(0)
@@ -99,12 +101,19 @@ func installHotkeyHandler() error {
 // punctuation mark, F1 to F24, an arrow, Space, Tab, Return or Escape. A
 // letter or mark names the key at its place on a US keyboard, whatever layout
 // is selected.
-// Presses and releases arrive on [MacDesktop.ShortcutEvents] while the
+// Presses and releases arrive on [macDesktop.ShortcutEvents] while the
 // program pumps events. An empty Trigger is [ErrInvalidShortcut]; a key this
 // system does not know, or a chord another program holds, is an
 // [*UnavailableError] (the former also matching ErrInvalidShortcut), and the
 // shortcuts of the same call bound before it are released again.
-func (d *MacDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([]BoundShortcut, error) {
+func (d *macDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([]BoundShortcut, error) {
+	bound, _, err := d.bind(ctx, shortcuts, d.shortcuts.push)
+	return bound, err
+}
+
+// bind registers shortcuts that report to on and returns the numbers Carbon
+// knows them by, for release.
+func (d *macDesktop) bind(ctx context.Context, shortcuts []Shortcut, on func(ShortcutEvent)) ([]BoundShortcut, []uint32, error) {
 	type parsed struct {
 		id, text string
 		code     int
@@ -113,20 +122,21 @@ func (d *MacDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([
 	var ps []parsed
 	for _, s := range shortcuts {
 		if s.ID == "" || s.Trigger == "" {
-			return nil, fmt.Errorf("%w: shortcut %q needs a trigger", ErrInvalidShortcut, s.ID)
+			return nil, nil, fmt.Errorf("%w: shortcut %q needs a trigger", ErrInvalidShortcut, s.ID)
 		}
 		c, err := macmenu.ParseChord(s.Trigger, false)
 		if err == nil && (c.Key == keys.KeyUnknown || c.Key.MacVK() < 0) {
 			err = errors.New("no such key")
 		}
 		if err != nil {
-			return nil, macUnavailable("Global hotkey "+s.Trigger, "a key this system knows", fmt.Errorf("%w: %v", ErrInvalidShortcut, err))
+			return nil, nil, macUnavailable("Global hotkey "+s.Trigger, "a key this system knows", fmt.Errorf("%w: %v", ErrInvalidShortcut, err))
 		}
 		ps = append(ps, parsed{s.ID, s.Trigger, c.Key.MacVK(), c.Mods.Carbon()})
 	}
 	var (
 		failed error
 		out    []BoundShortcut
+		nums   []uint32
 	)
 	err := d.do(ctx, func() {
 		if failed = installHotkeyHandler(); failed != nil {
@@ -149,11 +159,12 @@ func (d *MacDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([
 				if status == hotKeyInUse {
 					requirement = "a chord no other program holds"
 				}
-				failed, out = macUnavailable("Global hotkey "+p.text, requirement, nil), nil
+				failed, out, nums = macUnavailable("Global hotkey "+p.text, requirement, nil), nil, nil
 				return
 			}
 			hotkeyOwners[hotkeyNumber] = d
-			d.hotkeys = append(d.hotkeys, macHotkey{p.id, hotkeyNumber, uintptr(binary.LittleEndian.Uint64(ref[:]))})
+			d.hotkeys = append(d.hotkeys, macHotkey{p.id, hotkeyNumber, uintptr(binary.LittleEndian.Uint64(ref[:])), on})
+			nums = append(nums, hotkeyNumber)
 			out = append(out, BoundShortcut{ID: p.id, Trigger: p.text})
 		}
 	})
@@ -161,12 +172,12 @@ func (d *MacDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([
 		err = failed
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return out, nums, nil
 }
 
-func (d *MacDesktop) unbindFrom(n int) {
+func (d *macDesktop) unbindFrom(n int) {
 	for _, h := range d.hotkeys[n:] {
 		ns.Func("UnregisterEventHotKey", []uintptr{h.ref})
 		delete(hotkeyOwners, h.number)
@@ -174,18 +185,30 @@ func (d *MacDesktop) unbindFrom(n int) {
 	d.hotkeys = d.hotkeys[:n]
 }
 
-func (d *MacDesktop) unbindAll() { d.unbindFrom(0) }
+func (d *macDesktop) unbindAll() { d.unbindFrom(0) }
+
+// unbind releases the hotkeys with the given numbers. Main thread only.
+func (d *macDesktop) unbind(numbers []uint32) {
+	d.hotkeys = slices.DeleteFunc(d.hotkeys, func(h macHotkey) bool {
+		if !slices.Contains(numbers, h.number) {
+			return false
+		}
+		ns.Func("UnregisterEventHotKey", []uintptr{h.ref})
+		delete(hotkeyOwners, h.number)
+		return true
+	})
+}
 
 // UnbindShortcuts releases every hotkey bound so far.
-func (d *MacDesktop) UnbindShortcuts() { _ = d.soon(d.unbindAll) }
+func (d *macDesktop) UnbindShortcuts() { _ = d.soon(d.unbindAll) }
 
 // ShortcutEvents returns the channel of hotkey presses and releases.
-func (d *MacDesktop) ShortcutEvents() <-chan ShortcutEvent { return d.shortcuts.out }
+func (d *macDesktop) ShortcutEvents() <-chan ShortcutEvent { return d.shortcuts.out }
 
 // PressShortcut sends the system's own hotkey event for the shortcut bound as
 // id, exercising the registration and the handler without a keyboard, and
 // reports whether there is one.
-func (d *MacDesktop) PressShortcut(id string) bool {
+func (d *macDesktop) PressShortcut(id string) bool {
 	sent := false
 	_ = d.soon(func() {
 		for _, h := range d.hotkeys {

@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/portalreq"
 )
 
 const (
@@ -52,6 +54,11 @@ type Notification struct {
 	// DefaultAction is the action ID reported when the user clicks the
 	// notification itself; empty means clicking only dismisses it.
 	DefaultAction string
+	// HideInFront keeps the notification out of sight while the program is
+	// the one in front, on macOS: there is no banner or sound. The zero value
+	// shows it. Linux and Windows show a notification whatever the program is
+	// doing and ignore this.
+	HideInFront bool
 }
 
 // NotificationBackend says which service delivers notifications.
@@ -64,6 +71,8 @@ const (
 	// BackendFreedesktop is the older org.freedesktop.Notifications server
 	// used when the session has no portal.
 	BackendFreedesktop
+	// BackendNative is the system's own notifications, outside Linux.
+	BackendNative
 )
 
 // String returns "Portal" or "FreedesktopNotifications".
@@ -73,6 +82,8 @@ func (b NotificationBackend) String() string {
 		return "Portal"
 	case BackendFreedesktop:
 		return "FreedesktopNotifications"
+	case BackendNative:
+		return "Native"
 	}
 	return "unknown"
 }
@@ -121,30 +132,33 @@ type notifier struct {
 }
 
 // NotificationBackend returns which service notifications use on this
-// session, probing the portal on first use. appName is only used by the
-// freedesktop backend as the application name. It is the same answer for the
+// session, probing the portal on first use. It is the same answer for the
 // life of the Desktop.
-func (d *Desktop) NotificationBackend(ctx context.Context, appName string) (NotificationBackend, error) {
-	n, err := d.notifierFor(ctx, appName)
+func (d *Desktop) NotificationBackend(ctx context.Context) (NotificationBackend, error) {
+	if d.native != nil {
+		return BackendNative, nil
+	}
+	n, err := d.notifierFor(ctx)
 	if err != nil {
 		return 0, err
 	}
 	return n.backend, nil
 }
 
-func (d *Desktop) notifierFor(ctx context.Context, appName string) (*notifier, error) {
+func (d *Desktop) notifierFor(ctx context.Context) (*notifier, error) {
 	d.mu.Lock()
 	n := d.notifier
 	d.mu.Unlock()
 	if n != nil {
 		return n, nil
 	}
-	n = &notifier{d: d, app: appName, events: newQueue[NotificationEvent](), ids: map[string]uint32{}, names: map[uint32]string{}, defA: map[string]string{}}
+	n = &notifier{d: d, app: d.appName, events: d.noteQueue(), ids: map[string]uint32{}, names: map[uint32]string{}, defA: map[string]string{}}
 	d.conn.RegisterPortalApp(ctx)
 	// A portal without the Notification interface answers the version
 	// property with an error; a session without a portal has no owner.
 	_, err := d.conn.Object(portalService, portalPath).Call(ctx, "org.freedesktop.DBus.Properties.Get", portalNotifyIface, "version")
-	if err == nil {
+	noBackend := err == nil && portalreq.NoBackend(ctx, d.conn, portalNotifyIface)
+	if err == nil && !noBackend {
 		n.backend = BackendPortal
 		sub, err := d.conn.Subscribe(ctx, dbus.MatchRule{Interface: portalNotifyIface, Member: "ActionInvoked", Path: portalPath}, func(m *dbus.Message) {
 			var id, action string
@@ -157,7 +171,7 @@ func (d *Desktop) notifierFor(ctx context.Context, appName string) (*notifier, e
 			return nil, err
 		}
 		n.subs = append(n.subs, sub)
-	} else if missingService(err) || isPropertyMissing(err) {
+	} else if noBackend || missingService(err) || isPropertyMissing(err) {
 		has, herr := d.conn.NameHasOwner(ctx, legacyNotifyName)
 		if herr != nil || !has {
 			if _, aerr := d.conn.Object("org.freedesktop.DBus", "/org/freedesktop/DBus").Call(ctx, "org.freedesktop.DBus.StartServiceByName", legacyNotifyName, uint32(0)); aerr != nil {
@@ -192,14 +206,28 @@ func (d *Desktop) notifierFor(ctx context.Context, appName string) (*notifier, e
 
 func isPropertyMissing(err error) bool {
 	var e *dbus.Error
-	return asDBusError(err, &e) && e.Name == dbus.ErrNameUnknownProperty
+	return asDBusError(err, &e) && e.Name == dbus.ErrorNameUnknownProperty
 }
 
 func (n *notifier) stop(ctx context.Context) {
 	for _, s := range n.subs {
 		s.Close(ctx)
 	}
-	n.events.close()
+}
+
+// noteQueue is where notification events arrive, closed with d.
+func (d *Desktop) noteQueue() *queue[NotificationEvent] {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.notes == nil {
+		d.notes = newQueue[NotificationEvent]()
+		if d.closed {
+			d.notes.close()
+		} else {
+			d.closers = append(d.closers, d.notes.close)
+		}
+	}
+	return d.notes
 }
 
 func (n *notifier) legacySignal(member string, m *dbus.Message) {
@@ -240,23 +268,13 @@ func (n *notifier) legacySignal(member string, m *dbus.Message) {
 // Notify shows or replaces a notification. The first call probes the
 // session's services and fails with an [*UnavailableError] when it has none.
 func (d *Desktop) Notify(ctx context.Context, n Notification) error {
+	if d.native != nil {
+		return d.native.Notify(ctx, n)
+	}
 	if n.ID == "" {
 		return fmt.Errorf("shell: notification needs an ID")
 	}
-	nf, err := d.notifierFor(ctx, "")
-	if err != nil {
-		return err
-	}
-	return nf.show(ctx, n)
-}
-
-// NotifyAs is like [Desktop.Notify] but names the application for the
-// freedesktop backend, which shows it beside the title.
-func (d *Desktop) NotifyAs(ctx context.Context, appName string, n Notification) error {
-	if n.ID == "" {
-		return fmt.Errorf("shell: notification needs an ID")
-	}
-	nf, err := d.notifierFor(ctx, appName)
+	nf, err := d.notifierFor(ctx)
 	if err != nil {
 		return err
 	}
@@ -330,7 +348,10 @@ func (n *notifier) showLegacy(ctx context.Context, x Notification) error {
 // CloseNotification takes a notification off the screen. Closing one that is
 // not showing is not an error.
 func (d *Desktop) CloseNotification(ctx context.Context, id string) error {
-	nf, err := d.notifierFor(ctx, "")
+	if d.native != nil {
+		return d.native.CloseNotification(ctx, id)
+	}
+	nf, err := d.notifierFor(ctx)
 	if err != nil {
 		return err
 	}
@@ -349,23 +370,28 @@ func (d *Desktop) CloseNotification(ctx context.Context, id string) error {
 }
 
 // NotificationEvents returns the channel of what users do with this
-// program's notifications. It is closed when d closes. The first call probes
-// the session's services as [Desktop.NotificationBackend] does and fails the
-// same way.
-func (d *Desktop) NotificationEvents(ctx context.Context) (<-chan NotificationEvent, error) {
-	nf, err := d.notifierFor(ctx, "")
-	if err != nil {
-		return nil, err
+// program's notifications, closed when d closes. The first call asks the
+// session which service it has, for at most ten seconds; where there is none
+// the channel stays silent and [Desktop.Notify] says why.
+func (d *Desktop) NotificationEvents() <-chan NotificationEvent {
+	if d.native != nil {
+		return d.native.NotificationEvents()
 	}
-	return nf.events.out, nil
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, _ = d.notifierFor(ctx)
+	return d.noteQueue().out
 }
 
-// Capabilities lists what the freedesktop notification server supports, such
+// NotificationCapabilities lists what the freedesktop notification server supports, such
 // as "actions", "body" and "persistence" (Desktop Notifications
 // Specification, GetCapabilities). The portal has no equivalent, so with the
 // portal backend it returns nil.
-func (d *Desktop) Capabilities(ctx context.Context) ([]string, error) {
-	nf, err := d.notifierFor(ctx, "")
+func (d *Desktop) NotificationCapabilities(ctx context.Context) ([]string, error) {
+	if d.native != nil {
+		return nil, nil
+	}
+	nf, err := d.notifierFor(ctx)
 	if err != nil {
 		return nil, err
 	}

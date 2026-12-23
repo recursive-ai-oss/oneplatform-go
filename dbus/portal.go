@@ -27,6 +27,7 @@ const (
 	PortalFailed
 )
 
+// String returns the value's name.
 func (s PortalState) String() string {
 	return [...]string{"NotRequested", "Registered", "Unavailable", "Failed"}[s]
 }
@@ -112,8 +113,8 @@ func (c *Conn) RegisterPortalApp(ctx context.Context) PortalRegistration {
 	switch {
 	case err == nil:
 		p.reg = PortalRegistration{State: PortalRegistered}
-	case errors.As(err, &e) && (e.Name == ErrNameUnknownMethod || e.Name == ErrNameUnknownInterface ||
-		e.Name == ErrNameUnknownObject || e.Name == ErrNameServiceUnknown || e.Name == ErrNameNameHasNoOwner):
+	case errors.As(err, &e) && (e.Name == ErrorNameUnknownMethod || e.Name == ErrorNameUnknownInterface ||
+		e.Name == ErrorNameUnknownObject || e.Name == ErrorNameServiceUnknown || e.Name == ErrorNameNameHasNoOwner):
 		p.reg = PortalRegistration{State: PortalUnavailable}
 	default:
 		p.reg = PortalRegistration{State: PortalFailed, Note: err.Error()}

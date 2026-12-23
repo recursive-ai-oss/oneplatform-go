@@ -84,6 +84,19 @@ func (launchAgent) enable(a Autostart) error {
 			return err
 		}
 	}
+	if a.Exec == "" {
+		exe := a.Executable
+		if exe == "" {
+			var err error
+			if exe, err = os.Executable(); err != nil {
+				return err
+			}
+		}
+		a.Exec = execArg(exe)
+		for _, arg := range a.Args {
+			a.Exec += " " + execArg(arg)
+		}
+	}
 	args, err := execArgs(a.Exec)
 	if err != nil {
 		return err
@@ -121,27 +134,35 @@ func (launchAgent) disable(id string) error {
 	return nil
 }
 
-func (launchAgent) enabled(id string) (bool, error) {
+func (launchAgent) state(id string) (AutostartStatus, error) {
 	path, err := agentFile(id)
 	if err != nil {
-		return false, err
+		return AutostartOff, err
 	}
+	state := AutostartOff
 	if ns.Load() == nil {
-		on := false
 		ns.Pool(func() {
 			if s := appService(); s != 0 {
-				on = ns.Send(s, "status") == statusEnabled
+				switch ns.Send(s, "status") {
+				case statusEnabled:
+					state = AutostartOn
+				case statusRequiresApproval:
+					state = AutostartRequiresApproval
+				}
 			}
 		})
-		if on {
-			return true, nil
+		if state != AutostartOff {
+			return state, nil
 		}
 	}
 	_, err = os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return AutostartOff, nil
 	}
-	return err == nil, err
+	if err != nil {
+		return AutostartOff, err
+	}
+	return AutostartOn, nil
 }
 
 func agentPlist(label string, args []string) []byte {

@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	"sort"
+	"strconv"
 
-	"recursiveai.org/go/oneplatform/x11"
+	"recursiveai.org/go/oneplatform/internal/x11"
+	"recursiveai.org/go/oneplatform/placement"
 )
 
 // maxStrip bounds the pixels one GetImage asks for, so a reply stays small
@@ -36,7 +37,7 @@ func x11Displays(ctx context.Context, cfg config) ([]Display, error) {
 
 func listX(ctx context.Context, c *x11.Conn) ([]Display, error) {
 	scr := c.Screen(0)
-	whole := []Display{{ID: 0, Bounds: image.Rect(0, 0, int(scr.WidthPixels), int(scr.HeightPixels)), Scale: 1, Primary: true}}
+	whole := []Display{{ID: 0, Name: "Display 1", Bounds: placement.Rect{Width: int(scr.WidthPixels), Height: int(scr.HeightPixels)}, Scale: 1, Primary: true}}
 	rr, err := x11.InitRandR(ctx, c)
 	if err != nil {
 		if errors.Is(err, x11.ErrNoExtension) {
@@ -53,12 +54,15 @@ func listX(ctx context.Context, c *x11.Conn) ([]Display, error) {
 	for _, m := range mons {
 		name, _ := c.GetAtomName(ctx, m.Name)
 		out = append(out, Display{Name: name, Primary: m.Primary,
-			Bounds: image.Rect(int(m.X), int(m.Y), int(m.X)+int(m.Width), int(m.Y)+int(m.Height)), Scale: 1})
+			Bounds: placement.Rect{X: int(m.X), Y: int(m.Y), Width: int(m.Width), Height: int(m.Height)}, Scale: 1})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Primary && !out[j].Primary })
 	out[0].Primary = true
 	for i := range out {
 		out[i].ID = i
+		if out[i].Name == "" {
+			out[i].Name = "Display " + strconv.Itoa(i+1)
+		}
 	}
 	return out, nil
 }
@@ -77,7 +81,7 @@ func x11Capture(ctx context.Context, id int, cfg config) (*Image, error) {
 		return nil, fmt.Errorf("%w: %d (there are %d)", ErrNoSuchDisplay, id, len(ds))
 	}
 	r := ds[id].Bounds
-	w, h := r.Dx(), r.Dy()
+	w, h := r.Width, r.Height
 	if w <= 0 || h <= 0 || w > 1<<15 || h > 1<<15 || w*h > maxPixels {
 		return nil, fmt.Errorf("capture: display %d has an unusable size %dx%d", id, w, h)
 	}
@@ -102,7 +106,7 @@ func x11Capture(ctx context.Context, id int, cfg config) (*Image, error) {
 	}
 	for y := 0; y < h; y += rows {
 		n := min(rows, h-y)
-		im, err := c.GetImage(ctx, x11.ImageZPixmap, scr.Root.Drawable(), int16(r.Min.X), int16(r.Min.Y+y), uint16(w), uint16(n), 0xffffffff)
+		im, err := c.GetImage(ctx, x11.ImageZPixmap, scr.Root.Drawable(), int16(r.X), int16(r.Y+y), uint16(w), uint16(n), 0xffffffff)
 		if err != nil {
 			return nil, err
 		}

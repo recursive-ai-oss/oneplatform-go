@@ -7,6 +7,7 @@ import (
 
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/winshare"
 	"recursiveai.org/go/oneplatform/keys"
 
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
@@ -23,7 +24,17 @@ func (w *win) logical(v int) float32 { return float32(float64(v) / w.scale) }
 // proc is the window procedure of one window.
 func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 	b := w.b
+	if msg == b.buttonCreated && msg != 0 && w.taskbar.set {
+		_ = w.showTaskbar(w.taskbar) // the next call reports a shell that refuses
+		return 0
+	}
+	if msg == b.runOnWindow && msg != 0 {
+		winshare.Dispatch(wp)
+		return 0
+	}
 	switch msg {
+	case wmSettingChange, wmSysColorChange, wmThemeChanged, wmColorizationChange:
+		b.checkLook()
 	case wmGetObject:
 		if r, ok := w.getObject(wp, lp); ok {
 			return r
@@ -81,6 +92,7 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 			w32.SetWindowPos(w.hwnd, 0, r.Left, r.Top, int32(r.W()), int32(r.H()), w32.SWP_NOZORDER|w32.SWP_NOACTIVATE)
 			w.refreshGeometry()
 			b.emit(event.ScaleChanged{Target: w.target(), Scale: float32(w.scale)})
+			b.checkDisplays()
 		}
 		return 0
 	case w32.WM_CLOSE:
@@ -93,10 +105,11 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 	case w32.WM_DESTROY:
 		getObjectHooks.Delete(w.hwnd)
 		titles.Delete(w.hwnd)
+		winshare.Remove(w.hwnd)
 		w.onDestroy()
 		return 0
 	case w32.WM_ERASEBKGND:
-		if w.dib != nil {
+		if w.dib != nil || w.layered {
 			return 1
 		}
 	case w32.WM_PAINT:
@@ -149,8 +162,9 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case w32.WM_SYSCHAR:
 		// With a menu bar, DefWindowProc turns Alt+letter into SC_KEYMENU, which
-		// opens the menu whose mnemonic it is (WM_SYSCHAR documentation).
-		if w.bar != nil {
+		// opens the menu whose mnemonic it is (WM_SYSCHAR documentation). Alt+Space
+		// reaches the window menu the same way; other letters would only beep.
+		if w.bar != nil || wp == ' ' {
 			return w32.DefWindowProc(w.hwnd, msg, wp, lp)
 		}
 		return 0
@@ -177,35 +191,35 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case w32.WM_LBUTTONDOWN:
-		w.onButton(event.Left, true, lp)
+		w.onButton(event.ButtonLeft, true, lp)
 		return 0
 	case w32.WM_LBUTTONUP:
-		w.onButton(event.Left, false, lp)
+		w.onButton(event.ButtonLeft, false, lp)
 		return 0
 	case w32.WM_RBUTTONDOWN:
-		w.onButton(event.Right, true, lp)
+		w.onButton(event.ButtonRight, true, lp)
 		return 0
 	case w32.WM_RBUTTONUP:
-		w.onButton(event.Right, false, lp)
+		w.onButton(event.ButtonRight, false, lp)
 		return 0
 	case w32.WM_MBUTTONDOWN:
-		w.onButton(event.Middle, true, lp)
+		w.onButton(event.ButtonMiddle, true, lp)
 		return 0
 	case w32.WM_MBUTTONUP:
-		w.onButton(event.Middle, false, lp)
+		w.onButton(event.ButtonMiddle, false, lp)
 		return 0
 	case w32.WM_XBUTTONDOWN, w32.WM_XBUTTONUP:
-		btn := event.Back
+		btn := event.ButtonBack
 		if (wp>>16)&0xFFFF == 2 { // XBUTTON2
-			btn = event.Forward
+			btn = event.ButtonForward
 		}
 		w.onButton(btn, msg == w32.WM_XBUTTONDOWN, lp)
 		return 1 // TRUE: the message was handled (XBUTTON messages' documented result)
 	case w32.WM_MOUSEWHEEL:
-		b.emit(event.Scroll{Target: w.target(), DY: float32(int16(wp>>16)) / 120, Modifiers: w.modifiers()})
+		b.emit(event.Scroll{Target: w.target(), DY: float32(int16(wp>>16)) / 120, Modifiers: wheelModifiers(w.modifiers(), wp)})
 		return 0
 	case w32.WM_MOUSEHWHEEL:
-		b.emit(event.Scroll{Target: w.target(), DX: float32(int16(wp>>16)) / 120, Modifiers: w.modifiers()})
+		b.emit(event.Scroll{Target: w.target(), DX: float32(int16(wp>>16)) / 120, Modifiers: wheelModifiers(w.modifiers(), wp)})
 		return 0
 	case w32.WM_INPUT:
 		if w.locked {
@@ -226,23 +240,36 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 
 // minMax answers WM_GETMINMAXINFO with the content limits grown by the frame.
 func (w *win) minMax(lp uintptr) {
-	if w.minW == 0 && w.minH == 0 && w.maxW == 0 && w.maxH == 0 {
+	l := w.limits.Pixels(w.scale)
+	// Without the system's frame Windows maximizes over the whole monitor,
+	// taskbar included.
+	frameless := w.frame != backend.FrameServer && !w.fullscreen &&
+		(w.spec.Role == backend.Toplevel || w.spec.Role == backend.Dialog)
+	if !frameless && l.MinW == 0 && l.MinH == 0 && l.MaxW == 0 && l.MaxH == 0 {
 		return
 	}
 	dw, dh := w.frameSize()
 	mm := w32.Load[w32.MinMaxInfo](lp)
-	if w.minW > 0 {
-		mm.MinTrackSize.X = int32(w.ph(w.minW) + dw)
+	if frameless {
+		if mi, ok := w32.GetMonitorInfo(w32.MonitorFromWindow(w.hwnd, w32.MONITOR_DEFAULTTONEAREST)); ok {
+			// SM_CXSIZEFRAME, SM_CYSIZEFRAME, SM_CXPADDEDBORDER: the border
+			// WM_NCCALCSIZE takes back.
+			pad := int32(w32.GetSystemMetrics(92))
+			maximizedOnWork(&mm, mi, int32(w32.GetSystemMetrics(32))+pad, int32(w32.GetSystemMetrics(33))+pad)
+		}
 	}
-	if w.minH > 0 {
-		mm.MinTrackSize.Y = int32(w.ph(w.minH) + dh)
+	if l.MinW > 0 {
+		mm.MinTrackSize.X = int32(l.MinW + dw)
 	}
-	if w.maxW > 0 {
-		mm.MaxTrackSize.X = int32(w.ph(w.maxW) + dw)
+	if l.MinH > 0 {
+		mm.MinTrackSize.Y = int32(l.MinH + dh)
+	}
+	if l.MaxW > 0 {
+		mm.MaxTrackSize.X = int32(l.MaxW + dw)
 		mm.MaxSize.X = mm.MaxTrackSize.X
 	}
-	if w.maxH > 0 {
-		mm.MaxTrackSize.Y = int32(w.ph(w.maxH) + dh)
+	if l.MaxH > 0 {
+		mm.MaxTrackSize.Y = int32(l.MaxH + dh)
 		mm.MaxSize.Y = mm.MaxTrackSize.Y
 	}
 	w32.Store(lp, mm)
@@ -283,6 +310,8 @@ func (w *win) onDestroy() {
 		return
 	}
 	w.closed = true
+	w.destroyIcons()
+	w.dropDrags()
 	if w.locked {
 		w32.ClipCursor(nil)
 		w.locked = false
@@ -293,6 +322,11 @@ func (w *win) onDestroy() {
 		w32.ReleaseCapture()
 		if w.b.grabber == w {
 			w.b.grabber = nil
+			// A submenu closing leaves the menu it came from holding the grab.
+			if o := w.owner; o != nil && o.grab && !o.closed {
+				w.b.grabber = o
+				w32.SetCapture(o.hwnd)
+			}
 		}
 	}
 	if w.dib != nil {
@@ -323,6 +357,19 @@ func (w *win) onKillFocus() {
 	}
 	w.btnMask = 0
 	b.emit(event.Focus{Target: w.target(), Focused: false})
+}
+
+// wheelModifiers adds what the wheel message itself says is held (MK_SHIFT and
+// MK_CONTROL): a precision touchpad's pinch is a wheel turn with MK_CONTROL
+// and no key down.
+func wheelModifiers(m keys.Modifiers, wp uintptr) keys.Modifiers {
+	if wp&0x0004 != 0 {
+		m |= keys.Shift
+	}
+	if wp&0x0008 != 0 {
+		m |= keys.Control
+	}
+	return m
 }
 
 // modifiers returns the held modifiers plus the lock keys' toggles.
@@ -399,7 +446,12 @@ func (w *win) onIME(lp uintptr) uintptr {
 		if s != "" && lp&w32.GCS_CURSORPOS != 0 {
 			cur = w32.IMECursor(ctx)
 		}
-		w.b.emit(event.Composition{Target: w.target(), Text: s, CursorStart: cur, CursorEnd: cur})
+		end := cur
+		// A clause under conversion is reported as the cursor range.
+		if a, b, ok := w32.IMETargetClause(ctx); s != "" && ok {
+			cur, end = a, b
+		}
+		w.b.emit(event.Composition{Target: w.target(), Text: s, CursorStart: cur, CursorEnd: end})
 	}
 	return 0
 }
@@ -433,8 +485,15 @@ func (w *win) onButton(btn event.Button, down bool, lp uintptr) {
 		if t := w.b.windowAt(pt, w); t != nil {
 			w.b.forwardButton(t, btn, down, pt)
 		} else if down {
-			w.b.emit(event.PopupDismissed{Target: w.target()})
-			w32.DestroyWindow(w.hwnd)
+			// As when an xdg_popup grab ends: the popups holding it, innermost
+			// first.
+			for p := w; p != nil && p.grab && !p.closed; {
+				owner := p.owner
+				p.grab = false // nothing to hand back
+				w.b.emit(event.PopupDismissed{Target: p.target()})
+				w32.DestroyWindow(p.hwnd)
+				p = owner
+			}
 		}
 		return
 	}
@@ -545,19 +604,27 @@ func (b *be) windowAt(pt w32.Point, skip *win) *win {
 
 // forwardButton posts a button press or release at a screen point to t.
 func (b *be) forwardButton(t *win, btn event.Button, down bool, pt w32.Point) {
-	down4 := [...]uint32{event.Left: w32.WM_LBUTTONDOWN, event.Right: w32.WM_RBUTTONDOWN, event.Middle: w32.WM_MBUTTONDOWN,
-		event.Back: w32.WM_XBUTTONDOWN, event.Forward: w32.WM_XBUTTONDOWN}[btn]
+	down4 := [...]uint32{event.ButtonLeft: w32.WM_LBUTTONDOWN, event.ButtonRight: w32.WM_RBUTTONDOWN, event.ButtonMiddle: w32.WM_MBUTTONDOWN,
+		event.ButtonBack: w32.WM_XBUTTONDOWN, event.ButtonForward: w32.WM_XBUTTONDOWN}[btn]
 	msg := down4
 	if !down {
 		msg++ // each UP message follows its DOWN message by one
 	}
 	var wp uintptr
 	switch btn {
-	case event.Back:
+	case event.ButtonBack:
 		wp = 1 << 16
-	case event.Forward:
+	case event.ButtonForward:
 		wp = 2 << 16
 	}
 	c := w32.ScreenToClient(t.hwnd, pt)
 	w32.PostMessage(t.hwnd, msg, wp, uintptr(uint16(c.X))|uintptr(uint16(c.Y))<<16)
+}
+
+// maximizedOnWork places a maximized window on its monitor's work area, wider
+// on each side by the border that overhangs it. MINMAXINFO's position is
+// relative to the monitor.
+func maximizedOnWork(mm *w32.MinMaxInfo, mi w32.MonitorInfo, bx, by int32) {
+	mm.MaxPosition = w32.Point{X: mi.Work.Left - mi.Monitor.Left - bx, Y: mi.Work.Top - mi.Monitor.Top - by}
+	mm.MaxSize = w32.Point{X: int32(mi.Work.W()) + 2*bx, Y: int32(mi.Work.H()) + 2*by}
 }

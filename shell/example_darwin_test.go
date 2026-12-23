@@ -5,54 +5,60 @@ package shell_test
 import (
 	"context"
 	"log"
-	"sync/atomic"
 
 	"recursiveai.org/go/oneplatform"
+	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/menu"
 	"recursiveai.org/go/oneplatform/shell"
 )
 
 // A menu bar, a status item and a global hotkey on macOS.
-func ExampleOpenMac() {
+func Example_macos() {
 	err := oneplatform.Run(func(app *oneplatform.App) error {
-		d, err := shell.OpenMac()
+		ctx := context.Background()
+		d, err := shell.Open(ctx)
 		if err != nil {
 			return err
 		}
 		defer d.Close()
-		ctx := context.Background()
-		if err := d.SetMenuBar([]shell.Menu{{Title: "File", Items: []shell.MenuItem{{ID: "new", Label: "New", Shortcut: "Ctrl+N"}}}}); err != nil {
-			return err
-		}
-		tray, err := d.NewTray(ctx, shell.TrayOptions{Title: "Notes", Menu: []shell.MenuItem{{ID: "quit", Label: "Quit"}}})
+		win, err := app.NewWindow()
 		if err != nil {
 			return err
 		}
-		if _, err := d.BindShortcuts(ctx, []shell.Shortcut{{ID: "capture", Trigger: "CTRL+ALT+n"}}); err != nil {
+		if err := win.SetMenuBar([]menu.Menu{{Title: "File", Items: []menu.Item{{ID: "new", Label: "New", Shortcut: "Ctrl+N"}}}}); err != nil {
 			return err
 		}
-		// The main goroutine pumps; events are read on another.
-		var quit atomic.Bool
+		tray, err := d.NewTray(ctx, shell.TrayOptions{Title: "Notes", Menu: []menu.Item{{ID: "quit", Label: "Quit"}}})
+		if err != nil {
+			return err
+		}
+		hotkeys, err := d.NewShortcutSession(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := hotkeys.Bind(ctx, []shell.Shortcut{{ID: "capture", Trigger: "CTRL+ALT+n"}}); err != nil {
+			return err
+		}
+		// The main goroutine pumps; channels are read on others, which hand
+		// what arrives back with Post.
 		go func() {
-			for {
-				select {
-				case e := <-d.MenuEvents():
-					log.Println("menu", e.ItemID)
-				case e := <-tray.Events():
-					if e.ItemID == "quit" {
-						quit.Store(true)
-						app.Wake()
-						return
-					}
-				case e := <-d.ShortcutEvents():
-					log.Println("hotkey", e.ID, e.Pressed)
+			for e := range tray.Events() {
+				if e.ItemID == "quit" {
+					app.Post(app.RequestQuit)
 				}
 			}
 		}()
-		for !app.QuitRequested() && !quit.Load() {
-			if err := app.Pump(ctx, 0); err != nil {
-				return err
+		go func() {
+			for e := range hotkeys.Events() {
+				app.Post(func() { log.Println("hotkey", e.ID, e.Pressed) })
 			}
-			for _, ok := app.Next(); ok; _, ok = app.Next() {
+		}()
+		for ev := range app.Events(ctx) {
+			switch ev := ev.(type) {
+			case event.MenuChosen:
+				log.Println("menu", ev.ID)
+			case event.QuitRequested:
+				return nil
 			}
 		}
 		return nil

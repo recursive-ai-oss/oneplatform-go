@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"recursiveai.org/go/oneplatform/a11y"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 	"recursiveai.org/go/oneplatform/internal/nsaccess"
 
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
@@ -34,6 +35,8 @@ var (
 		"accessibilityRows", "accessibilityVisibleRows", "accessibilitySelectedRows", "accessibilityColumns",
 		"accessibilityRowCount", "accessibilityColumnCount", "accessibilityIndex", "accessibilityRowIndexRange",
 		"accessibilityColumnIndexRange", "accessibilitySelectedChildren", "accessibilityTabs", "accessibilityOrientation",
+		"accessibilityPlaceholderValue", "accessibilityTitleUIElement", "accessibilityLinkedUIElements",
+		"setAccessibilitySelectedChildren:", "setAccessibilitySelectedRows:",
 	}
 	refusedSelectors = []string{
 		"accessibilityPerformConfirm", "accessibilityPerformCancel", "accessibilityPerformShowMenu",
@@ -174,8 +177,8 @@ func setValue(t target, obj ns.ID) {
 	default:
 		return
 	}
-	if args.HasNumber && t.node.Minimum < t.node.Maximum {
-		args.Number = min(max(args.Number, t.node.Minimum), t.node.Maximum)
+	if args.HasNumber && span(&t.node).Min < span(&t.node).Max {
+		args.Number = min(max(args.Number, span(&t.node).Min), span(&t.node).Max)
 	}
 	t.perform(a11y.ActionSetValue, args)
 }
@@ -201,6 +204,10 @@ func sharedAccessibilityMethods() []ns.Method {
 		axString("accessibilityRole", func(t target) string { return t.role().Role }),
 		axString("accessibilitySubrole", func(t target) string { return t.role().Sub }),
 		ax("accessibilityRoleDescription", "@@:", func(t target, c *ns.Call) {
+			if t.col < 0 && t.node.RoleDescription != "" {
+				c.Return(ns.String(t.node.RoleDescription))
+				return
+			}
 			r := t.role()
 			var sub ns.ID
 			if r.Sub != "" {
@@ -231,8 +238,8 @@ func sharedAccessibilityMethods() []ns.Method {
 		}),
 		ax("setAccessibilityValue:", "v@:@", func(t target, c *ns.Call) { setValue(t, c.Int(0)) }),
 		axString("accessibilityValueDescription", func(t target) string { return t.node.Value }),
-		axNumber("accessibilityMinValue", func(t target) float64 { return t.node.Minimum }),
-		axNumber("accessibilityMaxValue", func(t target) float64 { return t.node.Maximum }),
+		axNumber("accessibilityMinValue", func(t target) float64 { return span(&t.node).Min }),
+		axNumber("accessibilityMaxValue", func(t target) float64 { return span(&t.node).Max }),
 		ax("accessibilityChildren", "@@:", func(t target, c *ns.Call) {
 			c.Return(t.br.objects(t.list("AXChildren"), 0, maxArray))
 		}),
@@ -294,11 +301,7 @@ func sharedAccessibilityMethods() []ns.Method {
 		axBool("isAccessibilityModal", func(t target) bool { return t.node.States.Has(a11y.StateModal) }),
 		axBool("isAccessibilityProtectedContent", func(t target) bool { return t.node.States.Has(a11y.StatePassword) }),
 		axInt("accessibilityOrientation", func(t target) int {
-			// NSAccessibilityOrientation: vertical 1, horizontal 2.
-			if t.node.Bounds.Width >= t.node.Bounds.Height {
-				return 2
-			}
-			return 1
+			return nsaccess.Orientation(&t.node)
 		}),
 
 		axInt("accessibilityNumberOfCharacters", func(t target) int { return nsaccess.Units(nsaccess.Text(&t.node)) }),
@@ -321,27 +324,46 @@ func sharedAccessibilityMethods() []ns.Method {
 		}),
 		axInt("accessibilityInsertionPointLineNumber", func(t target) int {
 			loc, _ := t.selection()
-			return nsaccess.LineForIndex(nsaccess.Text(&t.node), uint(loc))
+			return nsaccess.LineForIndex(nsaccess.Text(&t.node), uint(loc), a11ytree.LineStarts(&t.node)...)
 		}),
 		ax("accessibilityStringForRange:", "@@:"+encRange, func(t target, c *ns.Call) {
 			c.Return(ns.String(nsaccess.Substring(nsaccess.Text(&t.node), uint(c.Int(0)), uint(c.Int(1)))))
 		}),
 		ax("accessibilityLineForIndex:", "q@:q", func(t target, c *ns.Call) {
-			c.Return(uintptr(nsaccess.LineForIndex(nsaccess.Text(&t.node), uint(c.Int(0)))))
+			c.Return(uintptr(nsaccess.LineForIndex(nsaccess.Text(&t.node), uint(c.Int(0)), a11ytree.LineStarts(&t.node)...)))
 		}),
 		ax("accessibilityRangeForLine:", encRange+"@:q", func(t target, c *ns.Call) {
-			loc, n := nsaccess.RangeForLine(nsaccess.Text(&t.node), int(c.Int(0)))
+			loc, n := nsaccess.RangeForLine(nsaccess.Text(&t.node), int(c.Int(0)), a11ytree.LineStarts(&t.node)...)
 			c.ReturnRange(ns.Range{Location: uintptr(loc), Length: uintptr(n)})
 		}),
 		ax("accessibilityRangeForIndex:", encRange+"@:q", func(t target, c *ns.Call) {
 			loc, n := nsaccess.RangeForIndex(nsaccess.Text(&t.node), uint(c.Int(0)))
 			c.ReturnRange(ns.Range{Location: uintptr(loc), Length: uintptr(n)})
 		}),
-		// The provider gives no rectangles for characters: a range has the field's.
+		// A range has the rectangle of its characters where the node says where
+		// they are, else the node's.
 		ax("accessibilityFrameForRange:", encRect+"@:"+encRange, func(t target, c *ns.Call) {
-			c.ReturnRect(t.br.frame(t.node.Bounds))
+			start, end := nsaccess.Selection(nsaccess.Text(&t.node), uint(c.Int(0)), uint(c.Int(1)))
+			r := t.node.Bounds
+			if rects := a11ytree.RangeRects(&t.node, start, end); len(rects) > 0 {
+				r = rects[0]
+				for _, o := range rects[1:] {
+					x, y := min(r.X, o.X), min(r.Y, o.Y)
+					r = a11y.Rect{X: x, Y: y, Width: max(r.X+r.Width, o.X+o.Width) - x, Height: max(r.Y+r.Height, o.Y+o.Height) - y}
+				}
+			}
+			c.ReturnRect(t.br.frame(r))
 		}),
 
+		axString("accessibilityPlaceholderValue", func(t target) string { return t.node.Placeholder }),
+		ax("accessibilityTitleUIElement", "@@:", func(t target, c *ns.Call) {
+			if l := a11ytree.Targets(&t.node, a11y.RelationLabelledBy); len(l) > 0 {
+				c.Return(t.br.object(l[0]))
+			}
+		}),
+		ax("accessibilityLinkedUIElements", "@@:", func(t target, c *ns.Call) {
+			c.Return(t.br.objects(nsaccess.Linked(&t.node), 0, maxArray))
+		}),
 		axArray("accessibilityRows", "AXRows"),
 		axArray("accessibilityVisibleRows", "AXVisibleRows"),
 		axArray("accessibilitySelectedRows", "AXSelectedRows"),
@@ -358,23 +380,12 @@ func sharedAccessibilityMethods() []ns.Method {
 			return i
 		}),
 		axRange("accessibilityRowIndexRange", func(t target) (int, int) {
-			row, ok := t.br.p.Node(t.node.Parent)
-			if !ok {
-				return 0, 0
-			}
-			i, ok := t.br.rowIndex(row)
-			if !ok {
-				return 0, 0
-			}
-			return i, 1
+			c := t.br.cell(t.id)
+			return c.Row, c.RowSpan
 		}),
 		axRange("accessibilityColumnIndexRange", func(t target) (int, int) {
-			for i, id := range t.br.cells(t.node.Parent) {
-				if id == t.id {
-					return i, 1
-				}
-			}
-			return 0, 0
+			c := t.br.cell(t.id)
+			return c.Col, c.ColSpan
 		}),
 	}
 }
@@ -415,6 +426,7 @@ func accessibilityViewMethods() []ns.Method {
 		}
 	}
 	ms = append(append(ms, pressMethods()...), adjustMethods()...)
+	ms = append(append(ms, selectionMethods()...), informalMethods("NSView")...)
 	ms = append(ms, actionByName())
 	return append(ms, axBool("isAccessibilityElement", func(target) bool { return true }))
 }
@@ -437,6 +449,8 @@ func actionByName() ns.Method {
 			t.perform(a11y.ActionIncrement, a11y.ActionArgs{})
 		case "AXDecrement":
 			t.perform(a11y.ActionDecrement, a11y.ActionArgs{})
+		case "AXScrollToVisible":
+			t.perform(a11y.ActionScrollIntoView, a11y.ActionArgs{})
 		}
 	})
 }
@@ -470,7 +484,8 @@ func classFor(n *a11y.Node) string {
 }
 
 func elementMethods() []ns.Method {
-	return append(sharedAccessibilityMethods(),
+	ms := append(sharedAccessibilityMethods(), selectionMethods()...)
+	return append(append(ms, informalMethods("NSAccessibilityElement")...),
 		actionByName(),
 		axBool("isAccessibilityElement", func(target) bool { return true }),
 		ax("accessibilityParent", "@@:", func(t target, c *ns.Call) { c.Return(t.parentObject()) }),
@@ -490,4 +505,121 @@ func flusherMethods() []ns.Method {
 			br.flush()
 		}
 	}}}
+}
+
+// span is the node's range, zero for none.
+func span(n *a11y.Node) a11y.Range {
+	if n.Range == nil {
+		return a11y.Range{}
+	}
+	return *n.Range
+}
+
+// informalMethods are the older NSAccessibility protocol's, overridden for the
+// attributes and the action the current one has no place for. Everything else
+// is left to the class named, ours' superclass.
+func informalMethods(super string) []ns.Method {
+	extras := func(c *ns.Call) (target, []nsaccess.Extra, bool) {
+		t, ok := resolve(c.Self)
+		if !ok || t.col >= 0 {
+			return t, nil, false
+		}
+		return t, nsaccess.Extras(&t.node), true
+	}
+	// with appends names to what the superclass lists.
+	with := func(c *ns.Call, sel string, names []string) {
+		list := ns.ID(ns.SendSuper(c.Self, super, sel))
+		if len(names) == 0 {
+			c.Return(list)
+			return
+		}
+		add := make([]ns.ID, len(names))
+		for i, n := range names {
+			add[i] = ns.String(n)
+		}
+		if list == 0 {
+			c.Return(ns.Array(add...))
+			return
+		}
+		c.Return(ns.Send(list, "arrayByAddingObjectsFromArray:", ns.Array(add...)))
+	}
+	return []ns.Method{
+		{Sel: "accessibilityAttributeNames", Types: "@@:", Do: func(c *ns.Call) {
+			var names []string
+			if _, l, ok := extras(c); ok {
+				for _, x := range l {
+					names = append(names, x.Name)
+				}
+			}
+			with(c, "accessibilityAttributeNames", names)
+		}},
+		{Sel: "accessibilityAttributeValue:", Types: "@@:@", Do: func(c *ns.Call) {
+			if t, l, ok := extras(c); ok {
+				if name, err := ns.GoString(c.Int(0), 256); err == nil {
+					for _, x := range l {
+						if x.Name != name {
+							continue
+						}
+						switch {
+						case x.Elements != nil:
+							c.Return(t.br.objects(x.Elements, 0, maxArray))
+						case x.Value.Kind == nsaccess.String:
+							c.Return(ns.String(x.Value.Str))
+						default:
+							c.Return(integerNumber(int(x.Value.Num)))
+						}
+						return
+					}
+				}
+			}
+			c.Return(ns.ID(ns.SendSuper(c.Self, super, "accessibilityAttributeValue:", c.Int(0))))
+		}},
+		{Sel: "accessibilityActionNames", Types: "@@:", Do: func(c *ns.Call) {
+			var names []string
+			if t, ok := resolve(c.Self); ok && t.col < 0 && t.node.HasAction(a11y.ActionScrollIntoView) {
+				names = []string{"AXScrollToVisible"}
+			}
+			with(c, "accessibilityActionNames", names)
+		}},
+	}
+}
+
+// selectionMethods let a client choose what is selected in a container that
+// takes several: all of it, none or some.
+func selectionMethods() []ns.Method {
+	set := func(sel string) ns.Method {
+		return ax(sel, "v@:@", func(t target, c *ns.Call) {
+			if !a11ytree.Multiselectable(&t.node) {
+				return
+			}
+			list := ns.ID(c.Int(0))
+			want := map[a11y.NodeID]bool{}
+			for i := range min(int(ns.Send(list, "count")), maxArray) {
+				if e := elements[ns.ID(ns.Send(list, "objectAtIndex:", uintptr(i)))]; e != nil && e.br == t.br {
+					want[e.id] = true
+				}
+			}
+			have := map[a11y.NodeID]bool{}
+			for _, id := range a11ytree.Selected(t.br.p, t.id) {
+				have[id] = true
+				if !want[id] {
+					t.br.press(id)
+				}
+			}
+			for id := range want {
+				if !have[id] {
+					t.br.press(id)
+				}
+			}
+		})
+	}
+	return []ns.Method{set("setAccessibilitySelectedChildren:"), set("setAccessibilitySelectedRows:")}
+}
+
+// press asks the program to press a node that takes it, as a click toggles an
+// item of a list.
+func (br *a11yBridge) press(id a11y.NodeID) {
+	if n, ok := br.p.Node(id); ok && n.HasAction(a11y.ActionPress) {
+		br.p.Perform(id, a11y.ActionPress, a11y.ActionArgs{})
+	}
 }

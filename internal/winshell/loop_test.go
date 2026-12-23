@@ -142,8 +142,36 @@ func TestDialogOpensAndCancels(t *testing.T) {
 		}
 		seen <- out
 	}()
-	_, err := RunDialog(ctx, DialogSpec{Kind: OpenFile, Title: "Probe", CurrentFilter: -1})
+	err := cancelledDialog(t, ctx)
 	t.Logf("dialogs at 2s: %s; result: %v", <-seen, err)
+}
+
+// The context can end before the dialog has a window to close.
+func TestDialogCancelledBeforeItAppears(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+	defer cancel()
+	cancelledDialog(t, ctx)
+}
+
+// cancelledDialog runs an open dialog under ctx and requires it to end with
+// ctx's error. The limit is only there to fail rather than hang.
+func cancelledDialog(t *testing.T, ctx context.Context) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := RunDialog(ctx, DialogSpec{Kind: OpenFile, Title: "Probe", CurrentFilter: -1})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("RunDialog = %v, want the context's error", err)
+		}
+		return err
+	case <-time.After(time.Minute):
+		t.Fatal("the dialog did not close")
+		return nil
+	}
 }
 
 func topWindows() []uintptr {

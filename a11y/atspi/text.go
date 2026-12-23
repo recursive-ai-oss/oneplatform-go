@@ -1,8 +1,11 @@
 package atspi
 
 import (
+	"slices"
+
 	"recursiveai.org/go/oneplatform/a11y"
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 )
 
 // textIface builds org.a11y.atspi.Text over a node's Text. Offsets are
@@ -30,10 +33,11 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					return nil, badArg("%s: unknown boundary type", c.Member)
 				}
 			}
-			t, _, err := load()
+			t, n, err := load()
 			if err != nil {
 				return nil, err
 			}
+			textUnit := func(t []rune, off int, g uint32) (int, int, bool) { return nodeUnit(&n, t, off, g) }
 			s, e, ok := textUnit(t, int(off), g)
 			if ok && shift < 0 {
 				if s == 0 {
@@ -69,13 +73,23 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 	setSel := func(s, e int) bool {
 		return b.prov.Perform(id, a11y.ActionSetSelection, a11y.ActionArgs{Start: s, End: e})
 	}
-	extents := func(coord uint32) (dbus.Struct, error) {
+	// extents is where the characters from start to end are, the node's own
+	// rectangle where it does not say.
+	extents := func(coord uint32, start, end int) (dbus.Struct, error) {
 		n, ok := b.prov.Node(id)
 		if !ok {
 			return nil, errGone(id)
 		}
+		r := n.Bounds
+		if rects := a11ytree.RangeRects(&n, start, end); len(rects) > 0 {
+			r = rects[0]
+			for _, o := range rects[1:] {
+				x, y := min(r.X, o.X), min(r.Y, o.Y)
+				r = a11y.Rect{X: x, Y: y, Width: max(r.X+r.Width, o.X+o.Width) - x, Height: max(r.Y+r.Height, o.Y+o.Height) - y}
+			}
+		}
 		dx, dy := b.windowOrigin(coord)
-		e := rect32(n.Bounds, dx, dy)
+		e := rect32(r, dx, dy)
 		return dbus.Struct{e[0], e[1], e[2], e[3]}, nil
 	}
 	return dbus.Interface{
@@ -209,7 +223,7 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					if err := c.Store(&o, &t); err != nil {
 						return nil, badArg("GetCharacterExtents: %v", err)
 					}
-					e, err := extents(t)
+					e, err := extents(t, int(o), int(o)+1)
 					return []any{e}, err
 				}},
 			{Name: "GetRangeExtents", In: []dbus.Arg{arg("start", "i"), arg("end", "i"), arg("coord_type", "u")}, Out: []dbus.Arg{arg("", "(iiii)")},
@@ -219,7 +233,7 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					if err := c.Store(&s, &en, &t); err != nil {
 						return nil, badArg("GetRangeExtents: %v", err)
 					}
-					e, err := extents(t)
+					e, err := extents(t, int(s), int(en))
 					return []any{e}, err
 				}},
 			{Name: "GetOffsetAtPoint", In: []dbus.Arg{arg("x", "i"), arg("y", "i"), arg("coord_type", "u")}, Out: []dbus.Arg{arg("", "i")},
@@ -229,7 +243,12 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					if err := c.Store(&x, &y, &t); err != nil {
 						return nil, badArg("GetOffsetAtPoint: %v", err)
 					}
-					return []any{int32(-1)}, nil // the model has no glyph geometry
+					n, ok := b.prov.Node(id)
+					if !ok {
+						return nil, errGone(id)
+					}
+					dx, dy := b.windowOrigin(t)
+					return []any{int32(a11ytree.OffsetAt(&n, float64(x)-dx, float64(y)-dy))}, nil
 				}},
 			{Name: "GetAttributes", In: []dbus.Arg{arg("offset", "i")}, Out: []dbus.Arg{arg("", "(a{ss}ii)")},
 				Handler: func(c *dbus.Message) ([]any, error) {
@@ -237,8 +256,8 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					if err := c.Store(&o); err != nil {
 						return nil, badArg("GetAttributes: %v", err)
 					}
-					t, _, err := load()
-					return []any{dbus.Struct{map[string]string{}, int32(0), int32(len(t))}}, err
+					t, n, err := load()
+					return []any{dbus.Struct{textAttributes(&n), int32(0), int32(len(t))}}, err
 				}},
 			{Name: "GetAttributeRun", In: []dbus.Arg{arg("offset", "i"), arg("include_defaults", "b")}, Out: []dbus.Arg{arg("", "(a{ss}ii)")},
 				Handler: func(c *dbus.Message) ([]any, error) {
@@ -247,11 +266,12 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					if err := c.Store(&o, &d); err != nil {
 						return nil, badArg("GetAttributeRun: %v", err)
 					}
-					t, _, err := load()
-					return []any{dbus.Struct{map[string]string{}, int32(0), int32(len(t))}}, err
+					t, n, err := load()
+					return []any{dbus.Struct{textAttributes(&n), int32(0), int32(len(t))}}, err
 				}},
 			{Name: "GetDefaultAttributes", Out: []dbus.Arg{arg("", "a{ss}")}, Handler: func(*dbus.Message) ([]any, error) {
-				return []any{map[string]string{}}, nil
+				_, n, err := load()
+				return []any{textAttributes(&n)}, err
 			}},
 			{Name: "GetAttributeValue", In: []dbus.Arg{arg("offset", "i"), arg("name", "s")}, Out: []dbus.Arg{arg("", "s")},
 				Handler: func(c *dbus.Message) ([]any, error) {
@@ -260,7 +280,8 @@ func (b *Bridge) textIface(id a11y.NodeID) dbus.Interface {
 					if err := c.Store(&o, &name); err != nil {
 						return nil, badArg("GetAttributeValue: %v", err)
 					}
-					return []any{""}, nil
+					_, n, err := load()
+					return []any{textAttributes(&n)[name]}, err
 				}},
 		},
 	}
@@ -330,11 +351,76 @@ func (b *Bridge) editableIface(id a11y.NodeID) dbus.Interface {
 					return []any{ok}, err
 				}},
 			{Name: "CopyText", In: []dbus.Arg{arg("start", "i"), arg("end", "i")},
-				Handler: func(*dbus.Message) ([]any, error) { return nil, nil }},
+				Handler: func(c *dbus.Message) ([]any, error) {
+					var s, e int32
+					if err := c.Store(&s, &e); err != nil {
+						return nil, badArg("CopyText: %v", err)
+					}
+					if text, _, ok := b.clipText(id, s, e); ok {
+						b.clip.CopyToClipboard(text, func(bool) {})
+					}
+					return nil, nil
+				}},
 			{Name: "CutText", In: []dbus.Arg{arg("start", "i"), arg("end", "i")}, Out: []dbus.Arg{arg("", "b")},
-				Handler: func(*dbus.Message) ([]any, error) { return []any{false}, nil }},
+				Handler: func(c *dbus.Message) ([]any, error) {
+					var s, e int32
+					if err := c.Store(&s, &e); err != nil {
+						return nil, badArg("CutText: %v", err)
+					}
+					text, editable, ok := b.clipText(id, s, e)
+					if !ok || !editable {
+						return []any{false}, nil
+					}
+					// The text goes only once the clipboard holds it.
+					b.clip.CopyToClipboard(text, func(copied bool) {
+						if copied {
+							_, _ = edit(func(t []rune) ([]rune, bool) {
+								if int(e) > len(t) || string(t[s:e]) != text {
+									return nil, false
+								}
+								return slices.Concat(t[:s], t[e:]), true
+							})
+						}
+					})
+					return []any{true}, nil
+				}},
 			{Name: "PasteText", In: []dbus.Arg{arg("position", "i")}, Out: []dbus.Arg{arg("", "b")},
-				Handler: func(*dbus.Message) ([]any, error) { return []any{false}, nil }},
+				Handler: func(c *dbus.Message) ([]any, error) {
+					var p int32
+					if err := c.Store(&p); err != nil {
+						return nil, badArg("PasteText: %v", err)
+					}
+					n, ok := b.prov.Node(id)
+					if !ok {
+						return nil, errGone(id)
+					}
+					if b.clip == nil || !isEditable(&n) || p < 0 || int(p) > len([]rune(n.Text)) {
+						return []any{false}, nil
+					}
+					b.clip.PasteFromClipboard(func(text string, ok bool) {
+						if ok && text != "" {
+							_, _ = edit(func(t []rune) ([]rune, bool) {
+								at := min(int(p), len(t))
+								return slices.Concat(t[:at], []rune(text), t[at:]), true
+							})
+						}
+					})
+					return []any{true}, nil
+				}},
 		},
 	}
+}
+
+// clipText is the text of a node from start to end, when it may be copied: a
+// password is never handed out.
+func (b *Bridge) clipText(id a11y.NodeID, start, end int32) (text string, editable, ok bool) {
+	n, found := b.prov.Node(id)
+	if !found || b.clip == nil || n.States.Has(a11y.StatePassword) {
+		return "", false, false
+	}
+	t := []rune(n.Text)
+	if start < 0 || end <= start || int(end) > len(t) {
+		return "", false, false
+	}
+	return string(t[start:end]), isEditable(&n), true
 }

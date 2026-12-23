@@ -239,10 +239,26 @@ const (
 	KeyKeypadDivide Key = 116
 	// KeyKeypadEnter is the key whose DOM code is "NumpadEnter".
 	KeyKeypadEnter Key = 117
+	// KeyConvert is the Japanese or Korean layout key "Convert".
+	KeyConvert Key = 118
+	// KeyNonConvert is the Japanese or Korean layout key "NonConvert".
+	KeyNonConvert Key = 119
+	// KeyKanaMode is the Japanese or Korean layout key "KanaMode".
+	KeyKanaMode Key = 120
+	// KeyKanjiMode is the Japanese or Korean layout key "KanjiMode".
+	KeyKanjiMode Key = 121
+	// KeyLang1 is the Japanese or Korean layout key "Lang1".
+	KeyLang1 Key = 122
+	// KeyLang2 is the Japanese or Korean layout key "Lang2".
+	KeyLang2 Key = 123
+	// KeyIntlRo is the Japanese or Korean layout key "IntlRo".
+	KeyIntlRo Key = 124
+	// KeyIntlYen is the Japanese or Korean layout key "IntlYen".
+	KeyIntlYen Key = 125
 )
 
 // numKeys is one more than the last key, the size of per-key tables.
-const numKeys Key = 118
+const numKeys Key = 126
 
 var keyNames = [numKeys]string{0: "Unknown",
 	KeyA:              "A",
@@ -362,6 +378,14 @@ var keyNames = [numKeys]string{0: "Unknown",
 	KeyKeypadMultiply: "KeypadMultiply",
 	KeyKeypadDivide:   "KeypadDivide",
 	KeyKeypadEnter:    "KeypadEnter",
+	KeyConvert:        "Convert",
+	KeyNonConvert:     "NonConvert",
+	KeyKanaMode:       "KanaMode",
+	KeyKanjiMode:      "KanjiMode",
+	KeyLang1:          "Lang1",
+	KeyLang2:          "Lang2",
+	KeyIntlRo:         "IntlRo",
+	KeyIntlYen:        "IntlYen",
 }
 
 // evdevToKey maps Linux input event codes (linux/input-event-codes.h) to keys.
@@ -483,6 +507,13 @@ var evdevToKey = [256]Key{
 	192: KeyF22,
 	193: KeyF23,
 	194: KeyF24,
+	92:  KeyConvert,
+	94:  KeyNonConvert,
+	93:  KeyKanaMode,
+	122: KeyLang1,
+	123: KeyLang2,
+	89:  KeyIntlRo,
+	124: KeyIntlYen,
 }
 
 // windowsVKToKey maps Win32 virtual-key codes sent without a scan code.
@@ -591,6 +622,10 @@ var windowsVKToKey = [256]Key{
 	163: KeyRightControl,
 	164: KeyLeftAlt,
 	165: KeyRightAlt,
+	28:  KeyConvert,
+	29:  KeyNonConvert,
+	21:  KeyKanaMode,
+	25:  KeyKanjiMode,
 }
 
 // macToKey maps Apple HIToolbox kVK_ key codes (ANSI positions) to keys.
@@ -703,6 +738,10 @@ var macToKey = [128]Key{
 	124: KeyArrowRight,
 	125: KeyArrowDown,
 	126: KeyArrowUp,
+	104: KeyLang1,
+	102: KeyLang2,
+	94:  KeyIntlRo,
+	93:  KeyIntlYen,
 }
 
 // hidToKey maps USB HID keyboard-page usage ids to keys.
@@ -824,6 +863,13 @@ var hidToKey = [256]Key{
 	229: KeyRightShift,
 	230: KeyRightAlt,
 	231: KeyRightMeta,
+	138: KeyConvert,
+	139: KeyNonConvert,
+	136: KeyKanaMode,
+	144: KeyLang1,
+	145: KeyLang2,
+	135: KeyIntlRo,
+	137: KeyIntlYen,
 }
 
 // androidToKey maps android.view.KeyEvent key codes to keys.
@@ -932,6 +978,13 @@ var androidToKey = [512]Key{
 	157: KeyKeypadAdd,
 	158: KeyKeypadDecimal,
 	160: KeyKeypadEnter,
+	214: KeyConvert,
+	213: KeyNonConvert,
+	215: KeyKanaMode,
+	218: KeyLang1,
+	212: KeyLang2,
+	217: KeyIntlRo,
+	216: KeyIntlYen,
 }
 
 // windowsScanToKey maps set-1 make scan codes (unprefixed) to keys.
@@ -1034,6 +1087,11 @@ var windowsScanToKey = [128]Key{
 	109: KeyF22,
 	110: KeyF23,
 	118: KeyF24,
+	121: KeyConvert,
+	123: KeyNonConvert,
+	112: KeyKanaMode,
+	115: KeyIntlRo,
+	125: KeyIntlYen,
 }
 
 // windowsScanExtToKey maps set-1 make scan codes (E0-prefixed) to keys.
@@ -1177,6 +1235,13 @@ var keyToEvdev = [numKeys]int16{
 	KeyKeypadMultiply: 55,
 	KeyKeypadDivide:   98,
 	KeyKeypadEnter:    96,
+	KeyConvert:        92,
+	KeyNonConvert:     94,
+	KeyKanaMode:       93,
+	KeyLang1:          122,
+	KeyLang2:          123,
+	KeyIntlRo:         89,
+	KeyIntlYen:        124,
 }
 
 // keyToMac holds kVK_ codes plus one so that the zero value means "none" (kVK_ANSI_A is 0).
@@ -1289,6 +1354,10 @@ var keyToMac = [numKeys]uint8{
 	KeyKeypadMultiply: 68,
 	KeyKeypadDivide:   76,
 	KeyKeypadEnter:    77,
+	KeyLang1:          105,
+	KeyLang2:          103,
+	KeyIntlRo:         95,
+	KeyIntlYen:        94,
 }
 
 // keyToWindowsScan holds set-1 make codes with the extended flag in bit 8; zero means none.
@@ -1409,6 +1478,11 @@ var keyToWindowsScan = [numKeys]uint16{
 	KeyKeypadMultiply: 55,
 	KeyKeypadDivide:   0x100 | 53,
 	KeyKeypadEnter:    0x100 | 28,
+	KeyConvert:        121,
+	KeyNonConvert:     123,
+	KeyKanaMode:       112,
+	KeyIntlRo:         115,
+	KeyIntlYen:        125,
 }
 
 // keyToDOM maps keys to W3C UI Events KeyboardEvent.code values, with the Numpad prefix.
@@ -1530,4 +1604,11 @@ var keyToDOM = [numKeys]string{
 	KeyKeypadMultiply: "NumpadMultiply",
 	KeyKeypadDivide:   "NumpadDivide",
 	KeyKeypadEnter:    "NumpadEnter",
+	KeyConvert:        "Convert",
+	KeyNonConvert:     "NonConvert",
+	KeyKanaMode:       "KanaMode",
+	KeyLang1:          "Lang1",
+	KeyLang2:          "Lang2",
+	KeyIntlRo:         "IntlRo",
+	KeyIntlYen:        "IntlYen",
 }

@@ -43,6 +43,9 @@ func ValidateURL(address string) error {
 // [ErrInvalidURL] and nothing is sent; a session without the portal is an
 // [*UnavailableError].
 func (d *Desktop) OpenURL(ctx context.Context, address string) error {
+	if d.native != nil {
+		return d.native.OpenURL(ctx, address)
+	}
 	if err := ValidateURL(address); err != nil {
 		return err
 	}

@@ -22,7 +22,7 @@ package browser
 import "errors"
 
 // MaxClipboardText is the longest text the browser clipboard moves, in
-// bytes. oneplatform.Clipboard.SetText reports false for more.
+// bytes. oneplatform.Clipboard.SetText returns an error for more.
 const MaxClipboardText = 4 << 20
 
 // ErrNotOpen means a WebSocket is not open: it is still connecting, closing or

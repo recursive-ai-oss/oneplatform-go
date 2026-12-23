@@ -1,11 +1,11 @@
-// Package gamepad turns controller descriptions and reports into one standard
-// gamepad state, as pure data: it opens no device. Mapping strings in the
-// SDL_GameControllerDB text format become Mappings, a Database finds the one
-// for a device, and XInput and evdev reports decode into a State, with the
-// change events a program reacts to.
+// Package gamepad reads controllers and presents each in one standard layout.
+// [NewManager] finds a system's pads and follows their state: Linux's
+// /dev/input, XInput on Windows and the GameController framework on macOS.
 //
-// Reading /dev/input, XInput and the OS's own gamepad APIs is the job of the
-// platform backends; they hand raw values to this package.
+// The rest is pure data and builds everywhere: mapping strings in the
+// SDL_GameControllerDB text format become [Mapping]s, a [Database] finds the
+// one for a device, and XInput and evdev reports decode into a [State], with
+// the change events a program reacts to.
 package gamepad
 
 import (
@@ -190,6 +190,7 @@ func (k EventKind) String() string {
 
 // Event is one change of a pad. Pad is set by Pads; Diff leaves it zero.
 type Event struct {
+	// Kind says what changed.
 	Kind EventKind
 	// Pad is the pad's ID in the Pads that made the event.
 	Pad PadID

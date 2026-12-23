@@ -1,13 +1,15 @@
 package a11y
 
-import "errors"
+import (
+	"recursiveai.org/go/oneplatform/internal/errs"
+)
 
 // ErrUnsupported is returned where the platform has no accessibility bridge.
-var ErrUnsupported = errors.New("a11y: no accessibility bridge on this platform")
+var ErrUnsupported = errs.Unsupported("a11y: no accessibility bridge on this platform")
 
 // ErrUnavailable is returned when the platform's accessibility service cannot
 // be reached, for instance when there is no accessibility bus.
-var ErrUnavailable = errors.New("a11y: accessibility service unavailable")
+var ErrUnavailable = errs.Unsupported("a11y: accessibility service unavailable")
 
 // Provider serves an application's accessibility tree. A bridge calls it only
 // when an assistive technology is attached, from goroutines of its own or, on
@@ -59,12 +61,17 @@ const (
 	NotifyStructure
 	// NotifyAnnounce asks assistive technology to speak Text; the node is optional.
 	NotifyAnnounce
+	// NotifyLiveRegion says the content of a live region changed.
+	NotifyLiveRegion
+	// NotifyText reports that the node's text changed: at Offset (in runes)
+	// Removed was taken out and Text put in.
+	NotifyText
 )
 
-var kindNames = [...]string{"focus", "name", "value", "states", "selection", "structure", "announce"}
+var kindNames = [...]string{"focus", "name", "value", "states", "selection", "structure", "announce", "live-region", "text"}
 
-// String returns "focus", "name", "value", "states", "selection", "structure"
-// or "announce".
+// String returns "focus", "name", "value", "states", "selection", "structure",
+// "announce", "live-region" or "text".
 func (k NotificationKind) String() string {
 	if int(k) < len(kindNames) {
 		return kindNames[k]
@@ -110,8 +117,12 @@ type Notification struct {
 	Kind NotificationKind
 	// Node is the node concerned; 0 for an announcement not tied to a node.
 	Node NodeID
-	// Text is the announcement's text for [NotifyAnnounce].
+	// Text is the announcement's text for [NotifyAnnounce] and the inserted
+	// text for [NotifyText].
 	Text string
+	// Offset and Removed describe a [NotifyText] change.
+	Offset  int
+	Removed string
 	// Priority is the announcement's urgency.
 	Priority Priority
 }

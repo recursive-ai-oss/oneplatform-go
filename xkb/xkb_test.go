@@ -221,8 +221,6 @@ func TestMalformed(t *testing.T) {
 		"nosyms":    "xkb_keymap { xkb_keycodes { <A>=9; }; };",
 		"include":   "xkb_keymap { xkb_keycodes { include \"x\" }; };",
 		"badnumber": "xkb_keymap { xkb_keycodes { <A>=99999999999999; }; xkb_symbols { }; };",
-		"unknownsym": `xkb_keymap { xkb_keycodes { <A>=9; }; xkb_types { }; xkb_compat { };
-		  xkb_symbols { key <A> { [ NoSuchSym ] }; }; };`,
 		"unknowntype": `xkb_keymap { xkb_keycodes { <A>=9; }; xkb_types { }; xkb_compat { };
 		  xkb_symbols { key <A> { type="NOPE", [ a ] }; }; };`,
 		"unterminated": `xkb_keymap { xkb_keycodes { <A>=9; }; xkb_symbols { name[Group1] = "abc`,
@@ -385,5 +383,51 @@ func BenchmarkUpdateKey(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; b.Loop(); i++ {
 		s.UpdateKey(kLShift, i&1 == 0)
+	}
+}
+
+// The shape of the keymap KWin sends: XF86 keysyms under their full names, in
+// symbols and in an interpretation, beside names this table does not have.
+func TestCompositorKeymapNames(t *testing.T) {
+	const src = `xkb_keymap {
+ xkb_keycodes { minimum=8; maximum=255; <ESC>=9; <FK01>=67; <MENU>=135; <NEW>=200; };
+ xkb_types { type "ONE_LEVEL" { modifiers=none; map[none]=Level1; }; type "TWO_LEVEL" { modifiers=Shift; map[Shift]=Level2; }; };
+ xkb_compat {
+  interpret XF86Switch_VT_1+AnyOfOrNone(all) { action= SwitchScreen(screen=1,!same); };
+  interpret XF86NotYetDefined+AnyOfOrNone(all) { action= NoAction(); };
+ };
+ xkb_symbols {
+  key <ESC> { [ Escape ] };
+  key <FK01> { [ F1, XF86Switch_VT_1 ] };
+  key <MENU> { [ Menu ] };
+  key <NEW> { [ XF86NotYetDefined, a ] };
+ };
+};`
+	km, err := Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := km.NewState()
+	for code, want := range map[uint32]Keysym{9: 0xff1b, 67: 0xffbe, 135: 0xff67, 200: NoSymbol} {
+		var got Keysym
+		if syms := st.Keysyms(code); len(syms) > 0 {
+			got = syms[0]
+		}
+		if got != want {
+			t.Errorf("key %d = %v, want %v", code, got, want)
+		}
+	}
+	st.UpdateMask(Mask{Depressed: 1})
+	for code, want := range map[uint32]Keysym{67: 0x1008fe01, 200: 'a'} {
+		if syms := st.Keysyms(code); len(syms) != 1 || syms[0] != want {
+			t.Errorf("shifted key %d = %v, want %v", code, syms, want)
+		}
+	}
+	for name, want := range map[string]Keysym{
+		"XF86Switch_VT_1": 0x1008fe01, "XF86AudioMute": 0x1008ff12, "XF86MediaPlayPause": 0x100810a4,
+	} {
+		if got, ok := ParseKeysym(name); !ok || got != want || got.String() != name {
+			t.Errorf("ParseKeysym(%q) = %#x (%v), %v", name, got, got, ok)
+		}
 	}
 }

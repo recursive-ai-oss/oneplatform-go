@@ -17,6 +17,7 @@ const (
 	TypeSignal       MessageType = 4
 )
 
+// String returns the value's name.
 func (t MessageType) String() string {
 	switch t {
 	case TypeMethodCall:
@@ -127,6 +128,14 @@ func (m *Message) NewError(name, text string) *Message {
 	}
 	return r
 }
+
+// MaxFiles is the most file descriptors one message sends; bus daemons refuse
+// more by default.
+const MaxFiles = 16
+
+// FDCount returns the number of file descriptors the message carries: for one
+// parsed from bytes, the number its header announces.
+func (m *Message) FDCount() int { return max(m.nfds, len(m.Files)) }
 
 // AddFile appends f to m.Files and returns the [UnixFD] index to put in the
 // body. The caller keeps ownership of f; sending duplicates the descriptor.

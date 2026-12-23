@@ -16,6 +16,7 @@ func CombineInsets(safe Insets, keyboardHeight int) Insets {
 
 // RemainingArea returns the part of a width by height window the insets leave,
 // never with a negative size.
+// It is a layout helper, mostly for phones.
 func RemainingArea(width, height int, in Insets) placement.Rect {
 	return placement.Rect{X: in.Left, Y: in.Top, Width: max(width-in.Left-in.Right, 0), Height: max(height-in.Top-in.Bottom, 0)}
 }

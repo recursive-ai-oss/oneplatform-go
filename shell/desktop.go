@@ -5,11 +5,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/portalreq"
 )
 
 const (
@@ -19,9 +22,12 @@ const (
 )
 
 type config struct {
+	parent  Parent
+	appName string
 	address string
 	conn    *dbus.Conn
 	app     dbus.PortalApp
+	standIn *StandIn
 }
 
 // Option configures [Open].
@@ -41,12 +47,24 @@ func WithConn(conn *dbus.Conn) Option { return func(c *config) { c.conn = conn }
 // id need no declaration.
 func WithPortalApp(app dbus.PortalApp) Option { return func(c *config) { c.app = app } }
 
+// WithParent sets the parent of the dialogs that name none. The default is no
+// parent.
+func WithParent(p Parent) Option { return func(c *config) { c.parent = p } }
+
+// WithAppName names the application where a service shows a name of its own:
+// the freedesktop notification server, beside each title. The default is none.
+func WithAppName(name string) Option { return func(c *config) { c.appName = name } }
+
 // Desktop is a connection to the session bus and the desktop services on it.
 // It is safe for concurrent use.
 type Desktop struct {
+	parent  Parent
+	appName string
+	notes   *queue[NotificationEvent]
 	conn    *dbus.Conn
 	ownConn bool
-	addr    string // the bus address dialled, empty over WithConn
+	addr    string        // the bus address dialled, empty over WithConn
+	native  nativeDesktop // set where the services are not on a bus
 	tokens  atomic.Uint64
 	salt    string
 
@@ -55,16 +73,32 @@ type Desktop struct {
 	closed   bool
 	notifier *notifier
 	trays    int
+	shown    []*Tray // every icon made, for Trays
 }
 
-// Open connects to the session bus (or the one [WithBusAddress] names) and
-// returns a Desktop. It fails with the dial error when there is no bus.
+// Open returns the desktop's services. On Linux it connects to the session bus
+// (or the one [WithBusAddress] names) and fails with the dial error when there
+// is no bus. On Windows, unless a bus is named, the services are those of the
+// Win32 shell; [Desktop.Conn] is then nil.
 func Open(ctx context.Context, opts ...Option) (*Desktop, error) {
 	var cfg config
 	for _, o := range opts {
 		o(&cfg)
 	}
-	d := &Desktop{conn: cfg.conn}
+	if cfg.standIn != nil {
+		return &Desktop{parent: cfg.parent, appName: cfg.appName, native: cfg.standIn.open()}, nil
+	}
+	d := &Desktop{conn: cfg.conn, parent: cfg.parent, appName: cfg.appName}
+	if cfg.conn == nil && cfg.address == "" {
+		n, err := openNative()
+		if err != nil {
+			return nil, err
+		}
+		if n != nil {
+			d.native = n
+			return d, nil
+		}
+	}
 	var b [4]byte
 	_, _ = rand.Read(b[:])
 	d.salt = hex.EncodeToString(b[:])
@@ -88,7 +122,8 @@ func Open(ctx context.Context, opts ...Option) (*Desktop, error) {
 	return d, nil
 }
 
-// Conn returns the bus connection, for calls the services do not wrap.
+// Conn returns the bus connection, for calls the services do not wrap, or nil
+// where the services are not on a bus.
 func (d *Desktop) Conn() *dbus.Conn { return d.conn }
 
 // Close stops every service opened from d (tray icons, shortcut sessions,
@@ -106,6 +141,9 @@ func (d *Desktop) Close() error {
 	d.mu.Unlock()
 	for i := len(cl) - 1; i >= 0; i-- {
 		cl[i]()
+	}
+	if d.native != nil {
+		return d.native.Close()
 	}
 	if d.ownConn {
 		return d.conn.Close()
@@ -126,7 +164,12 @@ func (d *Desktop) onClose(f func()) bool {
 
 // PortalRegistration reports how declaring the application id to the portal
 // went; it is the zero value until a portal call needed it.
-func (d *Desktop) PortalRegistration() dbus.PortalRegistration { return d.conn.PortalRegistration() }
+func (d *Desktop) PortalRegistration() dbus.PortalRegistration {
+	if d.conn == nil {
+		return dbus.PortalRegistration{}
+	}
+	return d.conn.PortalRegistration()
+}
 
 func (d *Desktop) token() string {
 	return "oneplatform_" + d.salt + "_" + hex.EncodeToString([]byte{byte(d.tokens.Add(1))})
@@ -178,9 +221,37 @@ func (d *Desktop) portalRequest(ctx context.Context, iface, method string, opts 
 		defer cancel()
 		sub.Close(cctx)
 	}()
-	body := append(append([]any{}, args...), opts)
-	reply, err := d.conn.Call(ctx, dbus.NewMethodCall(portalService, portalPath, iface, method, body...))
+	// A file argument travels as a descriptor beside the message.
+	call := dbus.NewMethodCall(portalService, portalPath, iface, method)
+	for _, a := range args {
+		if f, ok := a.(*os.File); ok {
+			a = call.AddFile(f)
+		}
+		call.Body = append(call.Body, a)
+	}
+	call.Body = append(call.Body, opts)
+	if portalreq.NoBackend(ctx, d.conn, iface) {
+		return nil, &UnavailableError{Service: iface, Interface: iface, BusName: portalService, Requirement: portalreq.MissingBackend}
+	}
+	// The portal answers a request at once with its handle, however long the
+	// user then takes; one that does not is not there.
+	ack, cancel := context.WithTimeout(ctx, portalAckTimeout)
+	defer cancel()
+	// Closing a request dismisses its dialog. Sent behind the call on the same
+	// connection, it finds the request also when the handle is not yet known.
+	dismiss := func(handle dbus.ObjectPath) {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2e9)
+		defer cancel()
+		d.conn.Call(cctx, dbus.NewMethodCall(portalService, handle, requestIface, "Close"))
+	}
+	reply, err := d.conn.Call(ack, call)
 	if err != nil {
+		if ack.Err() != nil {
+			dismiss(path)
+		}
+		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+			return nil, &UnavailableError{Service: iface, Interface: iface, BusName: portalService, Requirement: "an XDG desktop portal that answers", Err: err}
+		}
 		return nil, err
 	}
 	var handle dbus.ObjectPath
@@ -207,9 +278,7 @@ func (d *Desktop) portalRequest(ctx context.Context, iface, method string, opts 
 		return &r, nil
 	case <-ctx.Done():
 		if handle != "" {
-			cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2e9)
-			defer cancel()
-			d.conn.Call(cctx, dbus.NewMethodCall(portalService, handle, requestIface, "Close"))
+			dismiss(handle)
 		}
 		return nil, ctx.Err()
 	case <-d.conn.Done():
@@ -218,13 +287,13 @@ func (d *Desktop) portalRequest(ctx context.Context, iface, method string, opts 
 }
 
 // responseError turns a response code into the error a caller sees: nil for
-// success, [ErrCancelled] for the user's refusal, a [*PortalError] otherwise.
+// success, [ErrCanceled] for the user's refusal, a [*PortalError] otherwise.
 func responseError(service string, code uint32) error {
 	switch code {
 	case 0:
 		return nil
 	case 1:
-		return ErrCancelled
+		return ErrCanceled
 	}
 	return &PortalError{Service: service, Response: code}
 }
@@ -232,3 +301,28 @@ func responseError(service string, code uint32) error {
 // strVariant and friends build option values.
 func sv(s string) dbus.Variant { return dbus.Variant{Sig: "s", Value: s} }
 func bv(b bool) dbus.Variant   { return dbus.Variant{Sig: "b", Value: b} }
+
+const portalAckTimeout = 10 * time.Second
+
+// Portal names one of the desktop portal's services.
+type Portal string
+
+// The portals [Desktop.PortalAvailable] is usually asked about.
+const (
+	FileChooserPortal     Portal = "org.freedesktop.portal.FileChooser"
+	ScreenshotPortal      Portal = "org.freedesktop.portal.Screenshot"
+	GlobalShortcutsPortal Portal = "org.freedesktop.portal.GlobalShortcuts"
+)
+
+// PortalAvailable reports whether the desktop portal offers the service: its
+// version property answers within five seconds.
+func (d *Desktop) PortalAvailable(ctx context.Context, p Portal) bool {
+	if d.native != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	reply, err := d.conn.Object(portalService, portalPath).Call(ctx, "org.freedesktop.DBus.Properties.Get", string(p), "version")
+	var v dbus.Variant
+	return err == nil && reply.Store(&v) == nil && !portalreq.NoBackend(ctx, d.conn, string(p))
+}

@@ -6,8 +6,7 @@ import (
 	"context"
 
 	"recursiveai.org/go/oneplatform/a11y"
-	"recursiveai.org/go/oneplatform/a11y/atspi"
-	"recursiveai.org/go/oneplatform/a11y/uia"
+	"recursiveai.org/go/oneplatform/internal/uia"
 )
 
 // uiaWindow is what a Windows window offers a UI Automation bridge.
@@ -17,12 +16,17 @@ type uiaWindow interface {
 	OnThread(f func()) bool
 }
 
-func attachAccessibility(_ context.Context, w *Window, p a11y.Provider, _ []atspi.Option) (a11y.Bridge, error) {
+func attachAccessibility(_ context.Context, w *Window, p a11y.Provider, set a11y.Settings) (a11y.Bridge, error) {
 	uw, ok := w.impl.(uiaWindow)
 	if !ok {
 		return nil, a11y.ErrUnsupported
 	}
-	b, err := uia.Attach(uia.Host{HWND: uintptr(w.NativeHandle().Window), Title: uw.UIATitle, SetHook: uw.SetGetObject, OnThread: uw.OnThread}, p)
+	title := uw.UIATitle
+	if set.Title != "" {
+		title = func() string { return set.Title }
+	}
+	b, err := uia.Attach(uia.Host{HWND: uintptr(w.NativeHandle().Window), Title: title, SetHook: uw.SetGetObject, OnThread: uw.OnThread,
+		OnActive: activation(set)}, p)
 	if err != nil {
 		return nil, err
 	}

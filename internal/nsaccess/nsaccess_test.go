@@ -26,8 +26,8 @@ func TestValueAndRole(t *testing.T) {
 		{a11y.Node{Role: a11y.RoleSwitch, States: a11y.StateChecked}, Role{"AXCheckBox", "AXSwitch"}, Value{Kind: Integer, Num: 1}},
 		{a11y.Node{Role: a11y.RoleTextField, States: a11y.StatePassword, Text: "héllo"}, Role{"AXTextField", "AXSecureTextField"}, Value{Kind: String, Str: "•••••"}},
 		{a11y.Node{Role: a11y.RoleTextField, States: a11y.StateMultiline, Text: "a"}, Role{"AXTextArea", ""}, Value{Kind: String, Str: "a"}},
-		{a11y.Node{Role: a11y.RoleSlider, Number: a11y.Float(5)}, Role{"AXSlider", ""}, Value{Kind: Number, Num: 5}},
-		{a11y.Node{Role: a11y.RoleSlider, Number: a11y.Float(math.NaN())}, Role{"AXSlider", ""}, Value{}},
+		{a11y.Node{Role: a11y.RoleSlider, Range: &a11y.Range{Value: 5}}, Role{"AXSlider", ""}, Value{Kind: Number, Num: 5}},
+		{a11y.Node{Role: a11y.RoleSlider, Range: &a11y.Range{Value: math.NaN()}}, Role{"AXSlider", ""}, Value{}},
 		{a11y.Node{Role: a11y.RoleStaticText, Name: "hi"}, Role{"AXStaticText", ""}, Value{Kind: String, Str: "hi"}},
 		{a11y.Node{Role: a11y.RoleHeading, Level: 3}, Role{"AXHeading", ""}, Value{Kind: Integer, Num: 3}},
 	} {
@@ -130,4 +130,57 @@ func FuzzText(f *testing.F) {
 			t.Errorf("line range %d %d of %d", l, m, Units(s))
 		}
 	})
+}
+
+// A combo box with no text of its own is a drop-down list: a pop-up button
+// whose value is what is chosen. One with text is typed into.
+func TestComboBoxWithoutTextIsAPopUp(t *testing.T) {
+	pop := a11y.Node{Role: a11y.RoleComboBox, Name: "Size", Value: "Large"}
+	if r := RoleOf(&pop); r.Role != "AXPopUpButton" || IsText(&pop) {
+		t.Errorf("without text: %v, text %v", r, IsText(&pop))
+	}
+	if v := ValueOf(&pop); v.Str != "Large" {
+		t.Errorf("value %+v", v)
+	}
+	typed := a11y.Node{Role: a11y.RoleComboBox, Text: "Lar"}
+	if r := RoleOf(&typed); r.Role != "AXComboBox" || !IsText(&typed) {
+		t.Errorf("with text: %v, text %v", r, IsText(&typed))
+	}
+}
+
+// NSAccessibility has no live regions: a change of one is announced, and two
+// different changes before a flush are both said.
+func TestLiveRegionsAreAnnounced(t *testing.T) {
+	region := &a11y.Node{Role: a11y.RoleGroup, Live: a11y.LivePolite, Text: "all of it"}
+	saved := a11y.Notification{Kind: a11y.NotifyLiveRegion, Node: 2, Text: "saved"}
+	if text, p, ok := Announcement(saved, region); !ok || text != "saved" || p != a11y.PriorityPolite {
+		t.Errorf("%q %v %v", text, p, ok)
+	}
+	alert := &a11y.Node{Role: a11y.RoleAlert, Text: "failed"}
+	if text, p, ok := Announcement(a11y.Notification{Kind: a11y.NotifyLiveRegion, Node: 2}, alert); !ok || text != "failed" || p != a11y.PriorityAssertive {
+		t.Errorf("%q %v %v", text, p, ok)
+	}
+	for _, n := range []*a11y.Node{nil, {Live: a11y.LiveOff}} {
+		if _, _, ok := Announcement(saved, n); ok {
+			t.Errorf("announced for %+v", n)
+		}
+	}
+	var q []a11y.Notification
+	for _, s := range []string{"one", "two", "two"} {
+		q = Add(q, a11y.Notification{Kind: a11y.NotifyLiveRegion, Node: 2, Text: s})
+	}
+	if len(q) != 2 {
+		t.Errorf("queued %+v", q)
+	}
+}
+
+// HTML-AAM gives the summary of a details element a role of its own on macOS.
+func TestSummaryIsADisclosureTriangle(t *testing.T) {
+	n := &a11y.Node{Role: a11y.RoleButton, Attributes: map[string]string{"tag": "summary"}}
+	if got := RoleOf(n); got.Role != "AXDisclosureTriangle" {
+		t.Errorf("summary: %+v", got)
+	}
+	if got := RoleOf(&a11y.Node{Role: a11y.RoleButton}); got.Role != "AXButton" {
+		t.Errorf("button: %+v", got)
+	}
 }

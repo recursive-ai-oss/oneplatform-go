@@ -8,6 +8,7 @@ package jsbackend
 
 import (
 	"math"
+	"strings"
 
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/gamepad"
@@ -31,15 +32,15 @@ const (
 func pointerButton(b int) (event.Button, bool) {
 	switch b {
 	case 0:
-		return event.Left, true
+		return event.ButtonLeft, true
 	case 1:
-		return event.Middle, true
+		return event.ButtonMiddle, true
 	case 2:
-		return event.Right, true
+		return event.ButtonRight, true
 	case 3:
-		return event.Back, true
+		return event.ButtonBack, true
 	case 4:
-		return event.Forward, true
+		return event.ButtonForward, true
 	}
 	return 0, false
 }
@@ -247,7 +248,7 @@ func (ps *padSet) poll(snaps []padSnapshot) []event.Event {
 		id, known := ps.byIdx[s.Index]
 		if known && ps.last[s.Index] != s.ID {
 			// A different device took the slot between two polls.
-			out = ps.append(out, mustEvents(ps.pads.Disconnect(id)), s.Index)
+			out = ps.append(out, mustEvents(ps.pads.Disconnect(id)), gamepad.PadID(s.Index))
 			delete(ps.byIdx, s.Index)
 			known = false
 		}
@@ -258,17 +259,17 @@ func (ps *padSet) poll(snaps []padSnapshot) []event.Event {
 				continue
 			}
 			ps.byIdx[s.Index], ps.last[s.Index] = nid, s.ID
-			out = ps.append(out, evs, s.Index)
+			out = ps.append(out, evs, gamepad.PadID(s.Index))
 			id = nid
 		}
 		evs, err := ps.pads.Update(id, s.state(ps.dz))
 		if err == nil {
-			out = ps.append(out, evs, s.Index)
+			out = ps.append(out, evs, gamepad.PadID(s.Index))
 		}
 	}
 	for idx, id := range ps.byIdx {
 		if !seen[idx] {
-			out = ps.append(out, mustEvents(ps.pads.Disconnect(id)), idx)
+			out = ps.append(out, mustEvents(ps.pads.Disconnect(id)), gamepad.PadID(idx))
 			delete(ps.byIdx, idx)
 			delete(ps.last, idx)
 		}
@@ -280,7 +281,7 @@ func mustEvents(e []gamepad.Event, _ error) []gamepad.Event { return e }
 
 // append converts pad events to window events; pad is the slot index, which
 // is the number programs see.
-func (ps *padSet) append(out []event.Event, evs []gamepad.Event, pad int) []event.Event {
+func (ps *padSet) append(out []event.Event, evs []gamepad.Event, pad gamepad.PadID) []event.Event {
 	for _, e := range evs {
 		switch e.Kind {
 		case gamepad.Connected:
@@ -292,9 +293,9 @@ func (ps *padSet) append(out []event.Event, evs []gamepad.Event, pad int) []even
 		case gamepad.Disconnected:
 			out = append(out, event.GamepadDisconnected{Pad: pad})
 		case gamepad.ButtonDown, gamepad.ButtonUp:
-			out = append(out, event.GamepadButton{Pad: pad, Button: int(e.Button), Down: e.Kind == gamepad.ButtonDown})
+			out = append(out, event.GamepadButton{Pad: pad, Button: e.Button, Down: e.Kind == gamepad.ButtonDown})
 		case gamepad.AxisMoved:
-			out = append(out, event.GamepadAxis{Pad: pad, Axis: int(e.Axis), Value: float32(e.Value)})
+			out = append(out, event.GamepadAxis{Pad: pad, Axis: e.Axis, Value: float32(e.Value)})
 		}
 	}
 	return out
@@ -348,7 +349,7 @@ func rgbaFromBGRA(dst []byte, f backend.Frame, r rect) []byte {
 	}
 	o := 0
 	for y := r.y; y < r.y+r.h; y++ {
-		row := f.Pixels[y*stride+r.x*4 : y*stride+(r.x+r.w)*4]
+		row := f.Pix[y*stride+r.x*4 : y*stride+(r.x+r.w)*4]
 		for i := 0; i < len(row); i += 4 {
 			b, g, rr, a := row[i], row[i+1], row[i+2], row[i+3]
 			if a != 255 {
@@ -371,4 +372,37 @@ func unpremul(c, a byte) byte {
 		v = 255
 	}
 	return byte(v)
+}
+
+// allowedActions reads DataTransfer.effectAllowed (HTML, drag and drop).
+func allowedActions(s string) event.DragAction {
+	switch s {
+	case "none":
+		return event.DragNone
+	case "copy":
+		return event.DragCopy
+	case "move":
+		return event.DragMove
+	case "link":
+		return event.DragLink
+	case "copyMove":
+		return event.DragCopy | event.DragMove
+	case "copyLink":
+		return event.DragCopy | event.DragLink
+	case "linkMove":
+		return event.DragLink | event.DragMove
+	}
+	return event.DragCopy | event.DragMove | event.DragLink
+}
+
+// withoutFiles drops the file: addresses of a text/uri-list: a page has no
+// files by path, and another page's text must not pass for them.
+func withoutFiles(list string) string {
+	var kept []string
+	for _, line := range strings.Split(list, "\n") {
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "file:") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
 }

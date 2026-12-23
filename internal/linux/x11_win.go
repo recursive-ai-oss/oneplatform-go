@@ -7,15 +7,20 @@ import (
 	"os"
 	"time"
 
+	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/x11"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/x11"
 )
 
 // x11Win is one X window.
 type x11Win struct {
+	acceptDrops bool
+	drag        *x11Drag // the drag over the window
+	rotation    float64  // of the pinch in progress, in degrees
+
 	b      *x11Backend
-	id     int
+	id     event.WindowID
 	xid    x11.Window
 	spec   backend.WindowSpec
 	parent *x11Win
@@ -24,6 +29,7 @@ type x11Win struct {
 	// Geometry of the content in pixels, relative to the root.
 	x, y, pw, ph int
 	scale        float32
+	limits       backend.Limits
 	title        string
 
 	focused, maximized, minimized, fullscreen, keepAbove bool
@@ -34,21 +40,18 @@ type x11Win struct {
 	textActive                                           bool
 	textArea                                             placement.Rect
 	closed                                               bool
+	hidden                                               bool
 	mapped                                               bool
 	pointerIn                                            bool
 	px, py                                               float32
-	lastX, lastY                                         float32
 	posInParent                                          [2]int
 	overrideRedirect                                     bool
 	wantPos                                              bool
 	fixPos                                               *[2]int // content position to restore once the frame's extents are known
 	cursor                                               x11.Cursor
-	blank                                                x11.Cursor
 	pres                                                 *presenter
 	dma                                                  *dmaPresenter
-	pendingMin                                           bool
 	decor                                                backend.Decorations
-	resizing                                             bool
 }
 
 const baseEvents = x11.MaskKeyPress | x11.MaskKeyRelease | x11.MaskButtonPress | x11.MaskButtonRelease |
@@ -56,13 +59,13 @@ const baseEvents = x11.MaskKeyPress | x11.MaskKeyRelease | x11.MaskButtonPress |
 	x11.MaskStructureNotify | x11.MaskFocusChange | x11.MaskPropertyChange | x11.MaskVisibilityChange
 
 func (b *x11Backend) NewWindow(s backend.WindowSpec) (backend.Window, error) {
-	w := &x11Win{b: b, id: s.ID, spec: s, scale: b.scale, title: s.Title, decor: s.Decorations}
+	w := &x11Win{b: b, id: s.ID, spec: s, scale: b.scale, title: s.Title, decor: s.Decorations, limits: s.Limits()}
 	if p, ok := s.Parent.(*x11Win); ok {
 		w.parent = p
 	}
 	sc := float64(w.scale)
 	pw, ph := s.Width, s.Height
-	if s.Logical {
+	if !s.Pixels {
 		pw, ph = int(float64(pw)*sc+0.5), int(float64(ph)*sc+0.5)
 	}
 	pw, ph = max(pw, 1), max(ph, 1)
@@ -112,8 +115,27 @@ func (w *x11Win) create() error {
 		w.wantPos = true
 	}
 	w.x, w.y = x, y
-	if err := b.c.CreateWindow(id, x11.CreateWindowParams{Parent: parent, X: int16(x), Y: int16(y),
-		Width: uint16(w.pw), Height: uint16(w.ph), Class: x11.InputOutput, Attrs: attrs}); err != nil {
+	params := x11.CreateWindowParams{Parent: parent, X: int16(x), Y: int16(y),
+		Width: uint16(w.pw), Height: uint16(w.ph), Class: x11.InputOutput}
+	if s.Transparent {
+		visual, err := b.argbVisual()
+		if err != nil {
+			return err
+		}
+		cmap, err := b.c.NewColormapID()
+		if err != nil {
+			return err
+		}
+		if err := b.c.CreateColormap(cmap, 0, b.root, visual); err != nil {
+			return err
+		}
+		defer func() { _ = b.c.FreeColormap(cmap) }() // the window keeps what it needs
+		// A depth other than the parent's needs a border pixel and a colormap.
+		attrs.Mask |= x11.CWColormap | x11.CWBorderPixel
+		attrs.Colormap, attrs.BackPixel, params.Depth, params.Visual = cmap, 0, 32, visual
+	}
+	params.Attrs = attrs
+	if err := b.c.CreateWindow(id, params); err != nil {
 		return err
 	}
 	b.wins[w.xid] = w
@@ -134,6 +156,11 @@ func (w *x11Win) create() error {
 	}
 	if s.Role == backend.Overlay && s.Overlay != nil && s.Overlay.ClickThrough {
 		_ = w.SetClickThrough(true) // before mapping, so the window manager sees the shape when it frames the window
+	}
+	// A window manager that reads no _NET_WM_ICON when it first manages a window
+	// may write its own default, so the icon goes on before the window is mapped.
+	if len(s.Icons) > 0 {
+		w.SetIcon(s.Icons, s.AppID)
 	}
 	_ = b.c.MapWindow(id)
 	w.mapped = true
@@ -161,6 +188,10 @@ func (w *x11Win) afterMap() {
 func (w *x11Win) selectXI() {
 	b := w.b
 	mask := x11.XIMask(x11.XITouchBegin, x11.XITouchUpdate, x11.XITouchEnd)
+	if w.Gestures() != 0 {
+		mask |= x11.XIMask(x11.XIGesturePinchBegin, x11.XIGesturePinchUpdate, x11.XIGesturePinchEnd,
+			x11.XIGestureSwipeBegin, x11.XIGestureSwipeUpdate, x11.XIGestureSwipeEnd)
+	}
 	_ = b.xi.SelectEvents(w.xid, x11.XIEventMask{Device: x11.XIAllMasterDevices, Mask: mask})
 }
 
@@ -180,7 +211,7 @@ func (w *x11Win) setHints() {
 	b.setCard32(w.xid, b.atom("_NET_WM_PID"), x11.AtomCardinal, uint32(os.Getpid()))
 	b.setCard32(w.xid, b.atom("WM_PROTOCOLS"), x11.AtomAtom, uint32(b.atom("WM_DELETE_WINDOW")), uint32(b.atom("_NET_WM_PING")))
 	b.setCard32(w.xid, x11.AtomWMHints, x11.AtomWMHints, 1, 1, 1, 0, 0, 0, 0, 0, 0) // InputHint: input true, NormalState
-	w.setSizeHints(s.MinW, s.MinH, s.MaxW, s.MaxH)
+	w.setSizeHints(w.limits)
 	typ := "_NET_WM_WINDOW_TYPE_NORMAL"
 	var state []uint32
 	switch s.Role {
@@ -214,7 +245,7 @@ func (w *x11Win) setHints() {
 	if len(state) > 0 {
 		b.setCard32(w.xid, b.atom("_NET_WM_STATE"), x11.AtomAtom, state...)
 	}
-	if s.Decorations != backend.DecorAuto || !b.cfg.ServerDecorations {
+	if s.Decorations != backend.DecorAuto {
 		// Motif hints: flags=decorations, decorations=0 asks for no frame.
 		b.setCard32(w.xid, b.atom("_MOTIF_WM_HINTS"), b.atom("_MOTIF_WM_HINTS"), 2, 0, 0, 0, 0)
 	}
@@ -232,7 +263,12 @@ func (w *x11Win) setTitle(t string) {
 
 // setSizeHints writes WM_NORMAL_HINTS. Zero limits are none; a window that is
 // not resizable gets equal minimum and maximum.
-func (w *x11Win) setSizeHints(minW, minH, maxW, maxH int) {
+func (w *x11Win) setSizeHints(limits backend.Limits) {
+	w.b.setCard32(w.xid, x11.AtomWMNormalHints, x11.AtomWMSizeHints, w.sizeHints(limits)...)
+}
+
+// sizeHints is the content of WM_NORMAL_HINTS, in the server's pixels.
+func (w *x11Win) sizeHints(limits backend.Limits) []uint32 {
 	const (
 		pMin = 1 << 4
 		pMax = 1 << 5
@@ -243,20 +279,19 @@ func (w *x11Win) setSizeHints(minW, minH, maxW, maxH int) {
 	if w.wantPos {
 		flags |= 1 // USPosition
 	}
-	sc := float64(w.scale)
-	phys := func(v int) uint32 { return uint32(float64(v)*sc + 0.5) }
+	l := limits.Pixels(float64(w.scale))
 	var mn, mx [2]uint32
-	if minW > 0 || minH > 0 {
+	if l.MinW > 0 || l.MinH > 0 {
 		flags |= pMin
-		mn = [2]uint32{phys(max(minW, 1)), phys(max(minH, 1))}
+		mn = [2]uint32{uint32(max(l.MinW, 1)), uint32(max(l.MinH, 1))}
 	}
-	if maxW > 0 || maxH > 0 {
+	if l.MaxW > 0 || l.MaxH > 0 {
 		flags |= pMax
-		mx = [2]uint32{phys(maxW), phys(maxH)}
-		if maxW <= 0 {
+		mx = [2]uint32{uint32(max(l.MaxW, 0)), uint32(max(l.MaxH, 0))}
+		if l.MaxW <= 0 {
 			mx[0] = 32767
 		}
-		if maxH <= 0 {
+		if l.MaxH <= 0 {
 			mx[1] = 32767
 		}
 	}
@@ -264,8 +299,8 @@ func (w *x11Win) setSizeHints(minW, minH, maxW, maxH int) {
 		flags |= pMin | pMax
 		mn, mx = [2]uint32{uint32(w.pw), uint32(w.ph)}, [2]uint32{uint32(w.pw), uint32(w.ph)}
 	}
-	w.b.setCard32(w.xid, x11.AtomWMNormalHints, x11.AtomWMSizeHints, flags, uint32(int32(w.x)), uint32(int32(w.y)), uint32(w.pw), uint32(w.ph),
-		mn[0], mn[1], mx[0], mx[1], 0, 0, 0, 0, 0, 0, uint32(w.pw), uint32(w.ph), 1)
+	return []uint32{flags, uint32(int32(w.x)), uint32(int32(w.y)), uint32(w.pw), uint32(w.ph),
+		mn[0], mn[1], mx[0], mx[1], 0, 0, 0, 0, 0, 0, uint32(w.pw), uint32(w.ph), 1}
 }
 
 func (w *x11Win) Close() error {
@@ -274,6 +309,12 @@ func (w *x11Win) Close() error {
 	}
 	w.closed = true
 	b := w.b
+	if g := w.drag; g != nil && g.offer != nil {
+		// A source waiting on a dropped drag is told it failed.
+		g.finish(g.offer.Dropped(), event.DragNone)
+		g.offer.End()
+		w.drag = nil
+	}
 	if b.grab == w {
 		b.grab = nil
 		_ = b.c.UngrabPointer(x11.CurrentTime)
@@ -307,7 +348,7 @@ func (w *x11Win) Snapshot() backend.State {
 		Scale: sc, DensityDPI: b.dpi, Focused: w.focused, Maximized: w.maximized, Minimized: w.minimized, Fullscreen: w.fullscreen,
 		KeepAbove: w.keepAbove, CanKeepAbove: b.wmSupports("_NET_WM_STATE_ABOVE"), CanPlace: true, CanPresentPixels: true,
 		ClickThrough: w.clickThrough, CursorHidden: w.cursorHidden, CursorLocked: w.cursorLocked, TextInputActive: w.textActive,
-		Closed: w.closed, PosInParentX: w.posInParent[0], PosInParentY: w.posInParent[1]}
+		Closed: w.closed, Hidden: w.hidden, Transparent: w.spec.Transparent, PosInParentX: w.posInParent[0], PosInParentY: w.posInParent[1]}
 	switch {
 	case w.decor == backend.DecorNone || w.spec.Role == backend.Popup:
 		st.Decoration = backend.FrameNone
@@ -353,7 +394,7 @@ func (b *x11Backend) flush() {
 	_ = b.c.Sync(ctx)
 }
 
-func (w *x11Win) RequestSize(lw, lh int) {
+func (w *x11Win) Resize(lw, lh int) {
 	pw, ph := int(float32(lw)*w.scale+0.5), int(float32(lh)*w.scale+0.5)
 	w.configure(x11.WindowConfig{Mask: x11.ConfigWidth | x11.ConfigHeight, Width: uint32(max(pw, 1)), Height: uint32(max(ph, 1))})
 }
@@ -364,8 +405,8 @@ func (w *x11Win) configure(cfg x11.WindowConfig) {
 }
 
 func (w *x11Win) SetSizeLimits(minW, minH, maxW, maxH int) {
-	w.spec.MinW, w.spec.MinH, w.spec.MaxW, w.spec.MaxH = minW, minH, maxW, maxH
-	w.setSizeHints(minW, minH, maxW, maxH)
+	w.limits = backend.Limits{MinW: minW, MinH: minH, MaxW: maxW, MaxH: maxH}
+	w.setSizeHints(w.limits)
 	w.b.flush()
 }
 
@@ -526,6 +567,12 @@ func (w *x11Win) beginDrag(dir uint32) {
 	_ = b.c.SendClientMessage(b.root, x11.MaskSubstructureRedirect|x11.MaskSubstructureNotify, w.xid, b.atom("_NET_WM_MOVERESIZE"),
 		uint32(int32(ps.RootX)), uint32(int32(ps.RootY)), dir, btn, 1)
 	b.flush()
+}
+
+// WindowMenuSupported is true under a window manager that offers its menu to
+// programs.
+func (w *x11Win) WindowMenuSupported() bool {
+	return !w.overrideRedirect && w.b.wmSupports("_GTK_SHOW_WINDOW_MENU")
 }
 
 func (w *x11Win) ShowWindowMenu(x, y int) {

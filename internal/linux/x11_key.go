@@ -8,8 +8,8 @@ import (
 	"unicode"
 
 	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/internal/x11"
 	"recursiveai.org/go/oneplatform/keys"
-	"recursiveai.org/go/oneplatform/x11"
 	"recursiveai.org/go/oneplatform/xkb"
 )
 

@@ -163,4 +163,5 @@ func alignOf(c byte) int {
 	return 4
 }
 
+// String returns the signature as written on the wire.
 func (s Signature) String() string { return string(s) }

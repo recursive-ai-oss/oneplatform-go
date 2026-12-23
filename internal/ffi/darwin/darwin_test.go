@@ -37,6 +37,23 @@ func onMain(f func()) {
 	<-done
 }
 
+// An unset address is reported in words; jumping to it would end the process.
+func TestCallOfNothingPanics(t *testing.T) {
+	for name, call := range map[string]func(){
+		"plain":  func() { plain(0, nil) },
+		"invoke": func() { invoke(0, nil, nil) },
+	} {
+		func() {
+			defer func() {
+				if s, _ := recover().(string); !strings.HasPrefix(s, "darwin: call of a function") {
+					t.Errorf("%s: recovered %q", name, s)
+				}
+			}()
+			call()
+		}()
+	}
+}
+
 func TestCalls(t *testing.T) {
 	onMain(func() {
 		if !IsMainThread() {

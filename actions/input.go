@@ -2,6 +2,7 @@ package actions
 
 import (
 	"math"
+	"recursiveai.org/go/oneplatform/event"
 
 	"recursiveai.org/go/oneplatform/gamepad"
 	"recursiveai.org/go/oneplatform/keys"
@@ -40,16 +41,16 @@ type Event struct {
 	// Key is the key of an EventKey.
 	Key keys.Key
 	// Mouse is the button of an EventMouseButton.
-	Mouse MouseButton
+	Mouse event.Button
 	// DX and DY are the notches of an EventWheel, positive away from the user
 	// (up and right).
 	DX, DY float64
 	// Touch identifies the finger of an EventTouch; X and Y are its position
-	// in window pixels.
+	// in the window, in logical pixels.
 	Touch int
 	X, Y  float64
 	// Pad identifies the gamepad of the pad events.
-	Pad int
+	Pad gamepad.PadID
 	// Button is the button of an EventPadButton, Axis and Value the axis and
 	// position of an EventPadAxis.
 	Button gamepad.Button
@@ -61,33 +62,35 @@ type Event struct {
 func KeyEvent(k keys.Key, down bool) Event { return Event{Kind: EventKey, Key: k, Down: down} }
 
 // MouseButtonEvent reports a mouse button going down or up.
-func MouseButtonEvent(b MouseButton, down bool) Event {
+func MouseButtonEvent(b event.Button, down bool) Event {
 	return Event{Kind: EventMouseButton, Mouse: b, Down: down}
 }
 
 // WheelEvent reports a wheel turn in notches, positive up and right.
 func WheelEvent(dx, dy float64) Event { return Event{Kind: EventWheel, DX: dx, DY: dy} }
 
-// TouchEvent reports a finger at (x, y) in window pixels going down (down is
-// true) or up.
+// TouchEvent reports a finger at (x, y) in the window, in logical pixels, going
+// down (down is true) or up.
 func TouchEvent(id int, x, y float64, down bool) Event {
 	return Event{Kind: EventTouch, Touch: id, X: x, Y: y, Down: down}
 }
 
 // PadConnectedEvent reports gamepad pad appearing.
-func PadConnectedEvent(pad int) Event { return Event{Kind: EventPadConnected, Pad: pad} }
+func PadConnectedEvent(pad gamepad.PadID) Event { return Event{Kind: EventPadConnected, Pad: pad} }
 
 // PadDisconnectedEvent reports gamepad pad going away.
-func PadDisconnectedEvent(pad int) Event { return Event{Kind: EventPadDisconnected, Pad: pad} }
+func PadDisconnectedEvent(pad gamepad.PadID) Event {
+	return Event{Kind: EventPadDisconnected, Pad: pad}
+}
 
 // PadButtonEvent reports a gamepad button going down or up.
-func PadButtonEvent(pad int, b gamepad.Button, down bool) Event {
+func PadButtonEvent(pad gamepad.PadID, b gamepad.Button, down bool) Event {
 	return Event{Kind: EventPadButton, Pad: pad, Button: b, Down: down}
 }
 
 // PadAxisEvent reports a gamepad axis moving to v (sticks -1 to 1, down and
 // right positive; triggers 0 to 1).
-func PadAxisEvent(pad int, a gamepad.Axis, v float64) Event {
+func PadAxisEvent(pad gamepad.PadID, a gamepad.Axis, v float64) Event {
 	return Event{Kind: EventPadAxis, Pad: pad, Axis: a, Value: v}
 }
 
@@ -107,14 +110,14 @@ type devices struct {
 	keyDown, keyLatch [256]bool
 	mouseDown         [numMouseButtons]bool
 	mouseLatch        [numMouseButtons]bool
-	pads              map[int]*padDev
+	pads              map[gamepad.PadID]*padDev
 	touches           map[int]touchPoint
 	wheelPending      [2]float64 // summed since the last Update: y, x
 	wheel             [2]float64 // the frame being computed
 }
 
 func (d *devices) init() {
-	d.pads = map[int]*padDev{}
+	d.pads = map[gamepad.PadID]*padDev{}
 	d.touches = map[int]touchPoint{}
 }
 

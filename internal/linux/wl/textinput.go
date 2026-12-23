@@ -5,7 +5,7 @@ package wl
 import (
 	"unicode/utf8"
 
-	"recursiveai.org/go/oneplatform/wayland"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 )
 
 // maxIMEString bounds one string from the input method (preedit or commit).
@@ -23,16 +23,23 @@ type textInput struct {
 
 	entered bool
 	enabled bool
+	sent    [4]int32 // the cursor rectangle last committed
 
 	preedit      string
 	preBegin     int32
 	preEnd       int32
 	commit       string
+	shown        CompositionEvent // the pre-edit last delivered
 	hasCommit    bool
 	hasPreedit   bool
 	deleteBefore uint32
 	deleteAfter  uint32
 	composing    bool
+
+	// roundtrip calls fn once the compositor has sent everything it already
+	// had for us (wl_display.sync).
+	roundtrip func(fn func())
+	dones     uint // counts done events, to drop an end that was overtaken
 }
 
 func (s *Seat) initTextInput() {
@@ -47,6 +54,7 @@ func (s *Seat) initTextInput() {
 	t := &s.ti
 	t.s = s
 	t.ti = m.GetTextInput(s.proxy)
+	t.roundtrip = func(fn func()) { s.d.conn.Display().Sync().OnDone(func(uint32) { fn() }) }
 	t.ti.OnEnter(func(*wayland.Surface) { t.entered = true; t.sync() })
 	t.ti.OnLeave(func(*wayland.Surface) {
 		t.entered, t.enabled = false, false
@@ -79,8 +87,31 @@ func (t *textInput) done() {
 		t.reset()
 		return
 	}
-	if t.composing && (t.hasCommit || t.hasPreedit) {
-		// the previous preedit is replaced by whatever follows
+	// Some compositors send the pre-edit again unchanged.
+	b, e := clampCursor(t.preBegin, len(t.preedit)), clampCursor(t.preEnd, len(t.preedit))
+	shown := CompositionEvent{Text: t.preedit, CursorStart: b, CursorEnd: e}
+	if t.composing && !t.hasCommit && t.hasPreedit && shown == t.shown {
+		t.dones++
+		t.reset()
+		return
+	}
+	// text-input-v3 done: the pending state replaces the current one, so a
+	// done without preedit_string removes the pre-edit. Compositors that
+	// bridge an older input-method protocol send that done just before the
+	// one carrying the committed text, and the two must reach the program
+	// together: the end waits until the compositor has nothing more queued.
+	t.dones++
+	if t.composing && !t.hasCommit && !(t.hasPreedit && t.preedit != "") {
+		n := t.dones
+		t.reset()
+		t.roundtrip(func() {
+			if t.dones == n {
+				t.endComposition()
+			}
+		})
+		return
+	}
+	if t.composing {
 		t.composing = false
 		w.emit(CompositionEvent{})
 	}
@@ -89,8 +120,8 @@ func (t *textInput) done() {
 	}
 	if t.hasPreedit && t.preedit != "" {
 		t.composing = true
-		b, e := clampCursor(t.preBegin, len(t.preedit)), clampCursor(t.preEnd, len(t.preedit))
-		w.emit(CompositionEvent{Text: t.preedit, CursorStart: b, CursorEnd: e})
+		t.shown = shown
+		w.emit(shown)
 	}
 	t.reset()
 }
@@ -136,8 +167,16 @@ func (t *textInput) sync() {
 		return
 	}
 	if t.want != nil && t.entered {
-		t.ti.Enable()
-		t.ti.SetContentType(wayland.ZwpTextInputV3ContentHintNone, wayland.ZwpTextInputV3ContentPurposeNormal)
+		// text-input-v3: enable resets the input method's state, so it is
+		// sent once, and then only what changed.
+		if t.enabled && t.sent == t.rect {
+			return
+		}
+		if !t.enabled {
+			t.ti.Enable()
+			t.ti.SetContentType(wayland.ZwpTextInputV3ContentHintNone, wayland.ZwpTextInputV3ContentPurposeNormal)
+		}
+		t.sent = t.rect
 		t.ti.SetCursorRectangle(t.rect[0], t.rect[1], t.rect[2], t.rect[3])
 		t.ti.Commit()
 		t.enabled = true

@@ -7,10 +7,11 @@
 //   - Every DLL entry point is a lazily bound procedure called through
 //     syscall.SyscallN; a missing optional entry point is reported as an
 //     error value by [Proc.Available], never a panic.
-//   - A pointer to Go memory is converted to uintptr inside the argument list
-//     of the call, so it stays valid for the call's duration. Memory the
-//     system keeps after a call returns (a window class name, a clipboard
-//     block) is allocated by the system.
+//   - A call that passes Go memory takes the pointer itself and pins it, and
+//     what it points at, until the system returns (call.go). No other code
+//     makes an address out of a Go pointer, which safety_test.go enforces.
+//     Memory the system keeps after a call returns (a clipboard block, a COM
+//     object, a method table) is allocated by the system.
 //   - Sizes and counts are validated before they reach the system.
 //   - Strings are UTF-16 without allocation beyond the conversion.
 //

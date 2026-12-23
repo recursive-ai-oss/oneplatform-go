@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/menu"
 	"recursiveai.org/go/oneplatform/shell"
 )
 
@@ -49,6 +50,46 @@ func TestTrayWithoutWatcherIsUnavailable(t *testing.T) {
 	}
 }
 
+// Choose runs a menu item by its labels, as a click at the host would, and
+// refuses what a person could not click.
+func TestTrayChoose(t *testing.T) {
+	addr := startBus(t)
+	fakeWatcher(t, addr)
+	d, err := shell.Open(ctx5(t), shell.WithBusAddress(addr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	tr, err := d.NewTray(ctx5(t), shell.TrayOptions{ID: "app", Menu: []menu.Item{{ID: "off", Label: "Off", Disabled: true},
+		{ID: "sub", Label: "More", Children: []menu.Item{{ID: "kid", Label: "Kid & co"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range [][]string{{"Off"}, {"More"}, {"Missing"}, {"More", "Kid"}} {
+		if tr.Choose(path...) {
+			t.Errorf("Choose(%q) = true", path)
+		}
+	}
+	if !tr.Choose("More", "Kid & co") {
+		t.Fatal("the submenu item was not chosen")
+	}
+	select {
+	case ev := <-tr.Events():
+		if ev.Kind != shell.TrayEventMenuItem || ev.ItemID != "kid" {
+			t.Errorf("event %+v", ev)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no event")
+	}
+	if got := d.Trays(); len(got) != 1 || got[0] != tr || tr.Closed() {
+		t.Errorf("Trays = %v", got)
+	}
+	tr.Close()
+	if !tr.Closed() || tr.Choose("More", "Kid & co") {
+		t.Error("a closed tray still answers")
+	}
+}
+
 func TestTrayItemMenuAndEvents(t *testing.T) {
 	addr := startBus(t)
 	reg := fakeWatcher(t, addr)
@@ -61,9 +102,9 @@ func TestTrayItemMenuAndEvents(t *testing.T) {
 	icon.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 128})
 	tr, err := d.NewTray(ctx5(t), shell.TrayOptions{ID: "app", Title: "App", IconName: "dialog-information", Icons: []image.Image{icon},
 		Tooltip: shell.Tooltip{Title: "T", Text: "B"},
-		Menu: []shell.MenuItem{{ID: "a", Label: "snake_case"}, {Kind: shell.MenuSeparator},
-			{ID: "c", Label: "Check", Kind: shell.MenuCheck, Checked: true, Shortcut: "Ctrl+Shift+S"},
-			{ID: "sub", Label: "Sub", Children: []shell.MenuItem{{ID: "kid", Label: "Kid"}}}}})
+		Menu: []menu.Item{{ID: "a", Label: "snake_case"}, {Kind: menu.Separator},
+			{ID: "c", Label: "Check", Kind: menu.Check, Checked: true, Shortcut: "Ctrl+Shift+S"},
+			{ID: "sub", Label: "Sub", Children: []menu.Item{{ID: "kid", Label: "Kid"}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

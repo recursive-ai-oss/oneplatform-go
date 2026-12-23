@@ -5,9 +5,9 @@ package capture
 import (
 	"context"
 	"fmt"
-	"image"
 
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
+	"recursiveai.org/go/oneplatform/placement"
 )
 
 func winDisplays(ctx context.Context) ([]Display, error) {
@@ -18,7 +18,7 @@ func winDisplays(ctx context.Context) ([]Display, error) {
 	}
 	out := make([]Display, len(ms))
 	for i, m := range ms {
-		out[i] = Display{ID: i, Name: m.Name, Bounds: image.Rect(int(m.Bounds.Left), int(m.Bounds.Top), int(m.Bounds.Right), int(m.Bounds.Bottom)),
+		out[i] = Display{ID: i, Name: m.Name, Bounds: placement.Rect{X: int(m.Bounds.Left), Y: int(m.Bounds.Top), Width: m.Bounds.W(), Height: m.Bounds.H()},
 			Scale: float64(m.DPI) / 96, Primary: m.Primary}
 	}
 	return out, nil
@@ -36,7 +36,7 @@ func winCapture(ctx context.Context, display int) (*Image, error) {
 		return nil, fmt.Errorf("%w: %d", ErrNoSuchDisplay, display)
 	}
 	b := ds[display].Bounds
-	w, h := b.Dx(), b.Dy()
+	w, h := b.Width, b.Height
 	dib, err := w32.NewDIB(w, h)
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func winCapture(ctx context.Context, display int) (*Image, error) {
 	defer dib.Close()
 	screen := w32.GetDC(0)
 	defer w32.ReleaseDC(0, screen)
-	if !w32.BitBltCapture(dib.DC, 0, 0, w, h, screen, b.Min.X, b.Min.Y) {
+	if !w32.BitBltCapture(dib.DC, 0, 0, w, h, screen, b.X, b.Y) {
 		return nil, &PermissionError{Permission: "Screen capture", Detail: "BitBlt from the screen failed: the desktop is locked or not interactive"}
 	}
 	w32.GdiFlush()

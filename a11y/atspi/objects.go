@@ -7,15 +7,16 @@ import (
 
 	"recursiveai.org/go/oneplatform/a11y"
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 )
 
 // errGone is the reply for a node the provider no longer has.
 func errGone(id a11y.NodeID) error {
-	return &dbus.Error{Name: dbus.ErrNameUnknownObject, Text: fmt.Sprintf("node %d no longer exists", id)}
+	return &dbus.Error{Name: dbus.ErrorNameUnknownObject, Text: fmt.Sprintf("node %d no longer exists", id)}
 }
 
 func badArg(format string, a ...any) error {
-	return &dbus.Error{Name: dbus.ErrNameInvalidArgs, Text: fmt.Sprintf(format, a...)}
+	return &dbus.Error{Name: dbus.ErrorNameInvalidArgs, Text: fmt.Sprintf(format, a...)}
 }
 
 // obj is what the Accessible and Component interfaces need of an object: the
@@ -37,6 +38,10 @@ type obj struct {
 	contains func(x, y int32, coord uint32) bool
 	at       func(x, y int32, coord uint32) ref
 	focus    func() bool
+	// Set for nodes only.
+	scroll    func() bool
+	relations func() []dbus.Struct
+	locale    func() string
 }
 
 var nullRef = ref{"", pathNull}
@@ -65,7 +70,12 @@ func (b *Bridge) accessible(o *obj) dbus.Interface {
 			{Name: "Description", Signature: "s", Get: func() (any, error) { return o.desc(), nil }},
 			{Name: "Parent", Signature: "(so)", Get: func() (any, error) { return o.parent().wire(), nil }},
 			{Name: "ChildCount", Signature: "i", Get: func() (any, error) { return int32(len(o.children())), nil }},
-			{Name: "Locale", Signature: "s", Get: func() (any, error) { return "", nil }},
+			{Name: "Locale", Signature: "s", Get: func() (any, error) {
+				if o.locale != nil {
+					return o.locale(), nil
+				}
+				return "", nil
+			}},
 			{Name: "AccessibleId", Signature: "s", Get: func() (any, error) { return o.id, nil }},
 			{Name: "HelpText", Signature: "s", Get: func() (any, error) { return "", nil }},
 		},
@@ -89,6 +99,9 @@ func (b *Bridge) accessible(o *obj) dbus.Interface {
 				return []any{o.index()}, nil
 			}},
 			{Name: "GetRelationSet", Out: []dbus.Arg{arg("", "a(ua(so))")}, Handler: func(*dbus.Message) ([]any, error) {
+				if o.relations != nil {
+					return []any{o.relations()}, nil
+				}
 				return []any{[]dbus.Struct{}}, nil
 			}},
 			{Name: "GetRole", Out: []dbus.Arg{arg("", "u")}, Handler: func(*dbus.Message) ([]any, error) {
@@ -191,7 +204,7 @@ func (b *Bridge) component(o *obj) dbus.Interface {
 			{Name: "SetSize", In: []dbus.Arg{arg("w", "i"), arg("h", "i")}, Out: []dbus.Arg{arg("", "b")},
 				Handler: func(*dbus.Message) ([]any, error) { return []any{false}, nil }},
 			{Name: "ScrollTo", In: []dbus.Arg{arg("type", "u")}, Out: []dbus.Arg{arg("", "b")},
-				Handler: func(*dbus.Message) ([]any, error) { return []any{false}, nil }},
+				Handler: func(*dbus.Message) ([]any, error) { return []any{o.scroll != nil && o.scroll()}, nil }},
 		},
 	}
 }
@@ -250,7 +263,11 @@ func (b *Bridge) exportFixed() error {
 		desc: func() string { return "" },
 		role: func() (uint32, string) { return roleFrame, "frame" },
 		states: func() uint64 {
-			return bit(stEnabled) | bit(stSensitive) | bit(stShowing) | bit(stVisible) | bit(stActive) | bit(stResizable) | bit(stFocusable)
+			s := bit(stEnabled) | bit(stSensitive) | bit(stShowing) | bit(stVisible) | bit(stResizable) | bit(stFocusable)
+			if !b.inactive.Load() {
+				s |= bit(stActive)
+			}
+			return s
 		},
 		parent:   func() ref { return ref{b.conn.UniqueName(), pathRoot} },
 		children: func() []ref { return []ref{b.refOf(b.prov.Root())} },
@@ -345,7 +362,7 @@ func (b *Bridge) export(id a11y.NodeID) {
 	b.exported[id] = struct{}{}
 	b.mu.Unlock()
 	o := b.nodeObj(id)
-	ifs := []dbus.Interface{b.accessible(o), b.component(o), b.actionIface(id), b.valueIface(id), b.textIface(id), b.editableIface(id)}
+	ifs := []dbus.Interface{b.accessible(o), b.component(o), b.actionIface(id), b.valueIface(id), b.textIface(id), b.editableIface(id), b.tableIface(id), b.cellIface(id), b.selectionIface(id), b.imageIface(id)}
 	if err := b.conn.Export(nodePath(id), ifs...); err != nil {
 		b.mu.Lock()
 		delete(b.exported, id)
@@ -410,6 +427,25 @@ func (b *Bridge) nodeObj(id a11y.NodeID) *obj {
 		if n.Level > 0 {
 			m["level"] = fmt.Sprint(n.Level)
 		}
+		if n.Placeholder != "" {
+			m["placeholder-text"] = n.Placeholder
+		}
+		if n.Live != a11y.LiveDefault {
+			m["live"] = strings.ToLower(n.Live.String())
+			m["container-live"] = m["live"]
+		}
+		if t := n.Table; t != nil {
+			// Counted from 1, as ARIA's aria-rowindex and its siblings are.
+			for name, v := range map[string]int{"rowcount": t.RowCount, "colcount": t.ColumnCount, "rowindex": t.RowIndex + 1, "colindex": t.ColumnIndex + 1} {
+				if v > 0 {
+					m[name] = fmt.Sprint(v)
+				}
+			}
+		}
+		objectAttributes(&n, m)
+		for k, v := range n.Attributes {
+			m[k] = v
+		}
 		return m
 	}
 	o.ifaces = func() []string {
@@ -454,6 +490,12 @@ func (b *Bridge) nodeObj(id a11y.NodeID) *obj {
 		return b.refOf(hit)
 	}
 	o.focus = func() bool { return b.prov.Perform(id, a11y.ActionFocus, a11y.ActionArgs{}) }
+	o.scroll = func() bool {
+		n, ok := get()
+		return ok && n.HasAction(a11y.ActionScrollIntoView) && b.prov.Perform(id, a11y.ActionScrollIntoView, a11y.ActionArgs{})
+	}
+	o.relations = func() []dbus.Struct { return b.relationSet(id) }
+	o.locale = func() string { n, _ := get(); return locale(n.Language) }
 	return o
 }
 
@@ -471,6 +513,18 @@ func nodeInterfaces(n *a11y.Node) []string {
 		if isEditable(n) {
 			l = append(l, ifEditable)
 		}
+	}
+	if n.Role == a11y.RoleTable {
+		l = append(l, ifTable)
+	}
+	if a11ytree.IsCell(n.Role) {
+		l = append(l, ifTableCell)
+	}
+	if a11ytree.IsSelectionContainer(n.Role) && n.Role != a11y.RoleTable {
+		l = append(l, ifSelection)
+	}
+	if n.Role == a11y.RoleImage {
+		l = append(l, ifImage)
 	}
 	return l
 }
@@ -555,8 +609,12 @@ func (b *Bridge) actionIface(id a11y.NodeID) dbus.Interface {
 				return []any{""}, err
 			}},
 			{Name: "GetKeyBinding", In: []dbus.Arg{arg("index", "i")}, Out: []dbus.Arg{arg("", "s")}, Handler: func(c *dbus.Message) ([]any, error) {
-				_, err := pick(c)
-				return []any{""}, err
+				x, err := pick(c)
+				n, _ := b.prov.Node(id)
+				if x != a11y.ActionPress && x != a11y.ActionFocus {
+					n.Shortcut = ""
+				}
+				return []any{n.Shortcut}, err
 			}},
 			{Name: "GetActions", Out: []dbus.Arg{arg("", "a(sss)")}, Handler: func(*dbus.Message) ([]any, error) {
 				l, err := acts()
@@ -590,17 +648,17 @@ func (b *Bridge) valueIface(id a11y.NodeID) dbus.Interface {
 	return dbus.Interface{
 		Name: ifValue,
 		Properties: []dbus.Property{
-			{Name: "MinimumValue", Signature: "d", Get: f(func(n *a11y.Node) float64 { return n.Minimum })},
-			{Name: "MaximumValue", Signature: "d", Get: f(func(n *a11y.Node) float64 { return n.Maximum })},
-			{Name: "MinimumIncrement", Signature: "d", Get: f(func(n *a11y.Node) float64 { return (n.Maximum - n.Minimum) / 100 })},
-			{Name: "CurrentValue", Signature: "d", Access: dbus.AccessReadWrite, Get: f(func(n *a11y.Node) float64 { return *n.Number }),
+			{Name: "MinimumValue", Signature: "d", Get: f(func(n *a11y.Node) float64 { return span(n).Min })},
+			{Name: "MaximumValue", Signature: "d", Get: f(func(n *a11y.Node) float64 { return span(n).Max })},
+			{Name: "MinimumIncrement", Signature: "d", Get: f(func(n *a11y.Node) float64 { return (span(n).Max - span(n).Min) / 100 })},
+			{Name: "CurrentValue", Signature: "d", Access: dbus.AccessReadWrite, Get: f(func(n *a11y.Node) float64 { return span(n).Value }),
 				Set: func(v dbus.Variant) error {
 					x, ok := v.Value.(float64)
 					if !ok || math.IsNaN(x) || math.IsInf(x, 0) {
 						return badArg("CurrentValue is a finite double")
 					}
 					if !b.prov.Perform(id, a11y.ActionSetValue, a11y.ActionArgs{Number: x, HasNumber: true}) {
-						return &dbus.Error{Name: dbus.ErrNameFailed, Text: "the application refused the value"}
+						return &dbus.Error{Name: dbus.ErrorNameFailed, Text: "the application refused the value"}
 					}
 					return nil
 				}},
@@ -613,4 +671,12 @@ func (b *Bridge) valueIface(id a11y.NodeID) dbus.Interface {
 			}},
 		},
 	}
+}
+
+// span is the node's range, zero for none.
+func span(n *a11y.Node) a11y.Range {
+	if n.Range == nil {
+		return a11y.Range{}
+	}
+	return *n.Range
 }

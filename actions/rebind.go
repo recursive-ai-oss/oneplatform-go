@@ -166,9 +166,9 @@ type RebindResult struct {
 	Slot int
 	// Source is the captured source, or the empty source when cancelled.
 	Source Source
-	// Cancelled is true when the player cancelled (Escape) and nothing
+	// Canceled is true when the player canceled (Escape) and nothing
 	// changed.
-	Cancelled bool
+	Canceled bool
 	// Conflicts are the other actions in the same context that already used
 	// the source, before the policy was applied.
 	Conflicts []string
@@ -280,7 +280,7 @@ func (m *Map) finishRebind(src Source, cancelled bool) {
 	a := m.byName[rq.Action]
 	if cancelled || a == nil {
 		m.rebind = nil
-		m.notifyRebind(RebindResult{Action: rq.Action, Slot: rq.Slot, Cancelled: true})
+		m.notifyRebind(RebindResult{Action: rq.Action, Slot: rq.Slot, Canceled: true})
 		return
 	}
 	var nb Binding
@@ -299,7 +299,7 @@ func (m *Map) finishRebind(src Source, cancelled bool) {
 	// policy takes the source away.
 	conflicts := m.conflicts(a, []Source{src})
 	if _, err := m.SetBinding(rq.Action, rq.Slot, nb, policy); err != nil {
-		m.notifyRebind(RebindResult{Action: rq.Action, Slot: rq.Slot, Cancelled: true})
+		m.notifyRebind(RebindResult{Action: rq.Action, Slot: rq.Slot, Canceled: true})
 		return
 	}
 	m.notifyRebind(RebindResult{Action: rq.Action, Slot: rq.Slot, Source: src, Conflicts: conflicts})

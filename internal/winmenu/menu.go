@@ -7,6 +7,7 @@ package winmenu
 import (
 	"strings"
 
+	"recursiveai.org/go/oneplatform/internal/accel"
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
 )
 
@@ -126,29 +127,24 @@ type Accelerator struct {
 // ParseAccelerator reads "Ctrl+Shift+S" style text.
 func ParseAccelerator(s string) (Accelerator, bool) {
 	var a Accelerator
-	parts := strings.Split(s, "+")
-	for i, p := range parts {
-		p = strings.TrimSpace(p)
-		if i == len(parts)-1 {
-			vk, ok := VirtualKey(p)
-			if !ok {
-				return a, false
-			}
-			a.VK = vk
-			return a, true
-		}
-		switch strings.ToLower(p) {
-		case "ctrl", "control":
+	mods, key, ok := accel.Split(s)
+	if !ok {
+		return a, false
+	}
+	for _, m := range mods {
+		switch m {
+		case accel.Ctrl:
 			a.Ctrl = true
-		case "alt":
+		case accel.Alt:
 			a.Alt = true
-		case "shift":
+		case accel.Shift:
 			a.Shift = true
 		default:
 			return a, false
 		}
 	}
-	return a, false
+	a.VK, ok = VirtualKey(key)
+	return a, ok
 }
 
 // VirtualKey maps a key name (a letter, a digit, F1 to F24 or a common named

@@ -1,11 +1,7 @@
 package atspi
 
 import (
-	"bufio"
 	"context"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +9,7 @@ import (
 
 	"recursiveai.org/go/oneplatform/a11y"
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/testbus"
 )
 
 // fakeProvider is a small mutable tree.
@@ -50,7 +47,7 @@ func newProvider() *fakeProvider {
 	return &fakeProvider{nodes: map[a11y.NodeID]a11y.Node{
 		1: {ID: 1, Role: a11y.RoleGroup, Children: []a11y.NodeID{2, 3, 4}, Bounds: a11y.Rect{Width: 400, Height: 300}},
 		2: {ID: 2, Parent: 1, Role: a11y.RoleButton, Name: "OK", Actions: []a11y.Action{a11y.ActionPress}, Bounds: a11y.Rect{Width: 80, Height: 24}},
-		3: {ID: 3, Parent: 1, Role: a11y.RoleSlider, Name: "Volume", Number: a11y.Float(5), Maximum: 10},
+		3: {ID: 3, Parent: 1, Role: a11y.RoleSlider, Name: "Volume", Range: &a11y.Range{Value: 5, Max: 10}},
 		4: {ID: 4, Parent: 1, Role: a11y.RoleTextField, Name: "Name", Text: "hello world. Bye", SelectionStart: 0, SelectionEnd: 5},
 	}}
 }
@@ -63,32 +60,7 @@ type busFixture struct {
 
 func startBus(t testing.TB) *busFixture {
 	t.Helper()
-	path, err := exec.LookPath("dbus-daemon")
-	if err != nil {
-		t.Skip("dbus-daemon not installed")
-	}
-	dir := t.TempDir()
-	cfg := filepath.Join(dir, "bus.conf")
-	sock := filepath.Join(dir, "bus.sock")
-	conf := `<busconfig><type>session</type><listen>unix:path=` + sock + `</listen><auth>EXTERNAL</auth>` +
-		`<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>`
-	if err := os.WriteFile(cfg, []byte(conf), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(path, "--config-file="+cfg, "--print-address")
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	addr, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr = strings.TrimSpace(addr)
+	addr := testbus.Start(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	reg, err := dbus.Dial(ctx, addr)
@@ -127,7 +99,7 @@ func call(t testing.TB, c *dbus.Conn, r ref, method string, args ...any) *dbus.M
 
 func attach(t *testing.T, f *busFixture, p a11y.Provider) *Bridge {
 	t.Helper()
-	b, err := Attach(context.Background(), p, WithBusAddress(f.addr), WithTitle("Test"), WithAlwaysRegister())
+	b, err := Attach(context.Background(), p, WithBusAddress(f.addr), With(a11y.WithTitle("Test")), With(a11y.WithAlwaysRegister(true)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +293,7 @@ func BenchmarkTreeExport1000(b *testing.B) {
 		p.nodes[a11y.NodeID(i)] = a11y.Node{ID: a11y.NodeID(i), Parent: 1, Role: a11y.RoleButton, Name: "b", Actions: []a11y.Action{a11y.ActionPress}}
 	}
 	p.nodes[1] = a11y.Node{ID: 1, Role: a11y.RoleGroup, Children: kids}
-	br, err := Attach(context.Background(), p, WithBusAddress(f.addr), WithAlwaysRegister())
+	br, err := Attach(context.Background(), p, WithBusAddress(f.addr), With(a11y.WithAlwaysRegister(true)))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -342,7 +314,7 @@ func BenchmarkTreeExport1000(b *testing.B) {
 
 func BenchmarkNotify(b *testing.B) {
 	f := startBus(b)
-	br, err := Attach(context.Background(), newProvider(), WithBusAddress(f.addr), WithAlwaysRegister())
+	br, err := Attach(context.Background(), newProvider(), WithBusAddress(f.addr), With(a11y.WithAlwaysRegister(true)))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -372,7 +344,7 @@ func FuzzTextUnit(f *testing.F) {
 // error reply, never a panic or hang.
 func FuzzCallArguments(f *testing.F) {
 	fix := startBus(f)
-	b, err := Attach(context.Background(), newProvider(), WithBusAddress(fix.addr), WithAlwaysRegister())
+	b, err := Attach(context.Background(), newProvider(), WithBusAddress(fix.addr), With(a11y.WithAlwaysRegister(true)))
 	if err != nil {
 		f.Fatal(err)
 	}

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/wayland"
 )
 
 func benchDisplay(b *testing.B) *Display {

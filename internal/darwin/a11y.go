@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 
 	"recursiveai.org/go/oneplatform/a11y"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/internal/nsaccess"
 
@@ -40,6 +41,7 @@ type a11yBridge struct {
 	p a11y.Provider
 
 	closed, active atomic.Bool
+	onActive       func() // main thread; told at the first question
 
 	mu        sync.Mutex
 	pending   []a11y.Notification
@@ -47,8 +49,9 @@ type a11yBridge struct {
 	flusher   ns.ID // receives the flush on the main thread; 0 once torn down
 
 	// Main thread only.
-	nodes map[a11y.NodeID]*element
-	cols  map[column]*element
+	nodes   map[a11y.NodeID]*element
+	cols    map[column]*element
+	layouts map[a11y.NodeID]*a11ytree.Layout
 }
 
 type column struct {
@@ -74,7 +77,7 @@ var (
 
 // Accessibility serves p's tree as the accessibility tree of the window's
 // content. A second call replaces the first bridge. Main thread only.
-func (w *win) Accessibility(p a11y.Provider) (a11y.Bridge, error) {
+func (w *win) Accessibility(p a11y.Provider, onActive func()) (a11y.Bridge, error) {
 	if !ns.IsMainThread() {
 		return nil, errors.New("darwin: accessibility must be attached on the main goroutine")
 	}
@@ -84,7 +87,7 @@ func (w *win) Accessibility(p a11y.Provider) (a11y.Bridge, error) {
 	if w.a11y != nil {
 		w.a11y.Close()
 	}
-	br := &a11yBridge{w: w, p: p, nodes: map[a11y.NodeID]*element{}, cols: map[column]*element{}}
+	br := &a11yBridge{w: w, p: p, onActive: onActive, nodes: map[a11y.NodeID]*element{}, cols: map[column]*element{}}
 	ns.Pool(func() { br.flusher = ns.New(flusherClass) })
 	flushers[br.flusher] = br
 	w.a11y = br
@@ -185,6 +188,9 @@ func (br *a11yBridge) flush() {
 	q := br.pending
 	br.pending, br.scheduled = nil, false
 	br.mu.Unlock()
+	if len(q) > 0 {
+		br.layouts = nil
+	}
 	q = nsaccess.Merge(q, func(id a11y.NodeID) a11y.NodeID {
 		n, _ := br.p.Node(id)
 		return n.Parent
@@ -221,10 +227,18 @@ func (br *a11yBridge) prune() {
 }
 
 func (br *a11yBridge) post(n a11y.Notification) {
-	if n.Kind == a11y.NotifyAnnounce {
+	if n.Kind == a11y.NotifyAnnounce || n.Kind == a11y.NotifyLiveRegion {
+		var region *a11y.Node
+		if v, ok := br.p.Node(n.Node); ok {
+			region = &v
+		}
+		text, priority, ok := nsaccess.Announcement(n, region)
+		if !ok {
+			return
+		}
 		keys := ns.Array(ns.Constant("NSAccessibilityAnnouncementKey"), ns.Constant("NSAccessibilityPriorityKey"))
-		vals := ns.Array(ns.String(n.Text),
-			ns.Send(ns.Class("NSNumber"), "numberWithInteger:", uintptr(nsaccess.AnnouncementPriority(n.Priority))))
+		vals := ns.Array(ns.String(text),
+			ns.Send(ns.Class("NSNumber"), "numberWithInteger:", uintptr(nsaccess.AnnouncementPriority(priority))))
 		info := ns.Send(ns.Class("NSDictionary"), "dictionaryWithObjects:forKeys:", vals, keys)
 		ns.PostAccessibilityNotification(br.w.win, "AXAnnouncementRequested", info)
 		return
@@ -364,7 +378,9 @@ func resolve(self ns.ID) (t target, ok bool) {
 	if t.br.closed.Load() || t.br.w.closed {
 		return t, false
 	}
-	t.br.active.Store(true)
+	if !t.br.active.Swap(true) && t.br.onActive != nil {
+		t.br.onActive()
+	}
 	t.node, ok = t.br.p.Node(t.id)
 	if t.col >= 0 {
 		// A column is its own thing: only its place in the table is shared.
@@ -375,7 +391,10 @@ func resolve(self ns.ID) (t target, ok bool) {
 
 // perform asks the program to act, if the node accepts the action.
 func (t target) perform(a a11y.Action, args a11y.ActionArgs) bool {
-	return t.col < 0 && t.node.HasAction(a) && t.br.p.Perform(t.id, a, args)
+	// A node that can take focus is given it, whatever actions it lists: a
+	// button lists press alone.
+	asked := t.node.HasAction(a) || a == a11y.ActionFocus && t.node.States.Has(a11y.StateFocusable)
+	return t.col < 0 && asked && t.br.p.Perform(t.id, a, args)
 }
 
 // maxArray is the most elements a whole-array answer holds; a client reads
@@ -440,7 +459,7 @@ func (br *a11yBridge) rows(n *a11y.Node, limit int) []a11y.NodeID {
 			if isRow {
 				out = append(out, c)
 			}
-			through := !isRow && (k.Role == a11y.RoleGroup || k.Role == a11y.RoleGeneric)
+			through := !isRow && (k.Role == a11y.RoleRowGroup || k.Role == a11y.RoleGroup || k.Role == a11y.RoleGeneric)
 			open := want == a11y.RoleTreeItem && isRow &&
 				(!k.States.Has(a11y.StateExpandable) || k.States.Has(a11y.StateExpanded))
 			if (through || open) && depth < maxNest {
@@ -466,19 +485,39 @@ func (br *a11yBridge) cells(row a11y.NodeID) []a11y.NodeID {
 	return out
 }
 
-func (br *a11yBridge) columnCount(table *a11y.Node) int {
-	n := 0
-	for _, r := range br.rows(table, columnProbe) {
-		n = max(n, len(br.cells(r)))
+// layout returns a table's rows, cells and spans, read once until the
+// application reports a change.
+func (br *a11yBridge) layout(table a11y.NodeID) *a11ytree.Layout {
+	if l := br.layouts[table]; l != nil {
+		return l
 	}
-	return min(n, maxArray)
+	if br.layouts == nil {
+		br.layouts = map[a11y.NodeID]*a11ytree.Layout{}
+	}
+	l := a11ytree.Of(br.p, table)
+	br.layouts[table] = l
+	return l
 }
 
+// cell is a cell's place in its table; a node that is not one has no extent.
+func (br *a11yBridge) cell(id a11y.NodeID) a11ytree.Cell {
+	if table, ok := a11ytree.TableOf(br.p, id); ok {
+		c, _ := br.layout(table).Cell(id)
+		return c
+	}
+	return a11ytree.Cell{}
+}
+
+func (br *a11yBridge) columnCount(table *a11y.Node) int {
+	return min(br.layout(table.ID).Cols, maxArray)
+}
+
+// columnCells lists the cells over a column, spanning ones included.
 func (br *a11yBridge) columnCells(table *a11y.Node, index, limit int) []a11y.NodeID {
 	var out []a11y.NodeID
-	for _, r := range br.rows(table, limit) {
-		if c := br.cells(r); index < len(c) {
-			out = append(out, c[index])
+	for _, c := range br.layout(table.ID).Cells {
+		if index >= c.Col && index < c.Col+c.ColSpan && len(out) < limit {
+			out = append(out, c.ID)
 		}
 	}
 	return out
@@ -597,6 +636,12 @@ func (t target) identifier() string {
 func (t target) role() nsaccess.Role {
 	if t.col >= 0 {
 		return nsaccess.Role{Role: "AXColumn"}
+	}
+	// The options of a drop-down list are the items of its menu.
+	if t.node.Role == a11y.RoleOption {
+		if c, ok := t.br.above(t.node, a11y.RoleComboBox); ok && nsaccess.IsPopUp(&c) {
+			return nsaccess.Role{Role: "AXMenuItem"}
+		}
 	}
 	return nsaccess.RoleOf(&t.node)
 }

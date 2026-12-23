@@ -41,6 +41,7 @@ const EvdevRecordSize = 24
 // EvdevEvent is one input_event: a type (EV_KEY 1, EV_ABS 3, EV_SYN 0), a code
 // and a value. The timestamp is not needed to decode a gamepad.
 type EvdevEvent struct {
+	// Type, Code and Value are those of the kernel's input_event.
 	Type, Code uint16
 	Value      int32
 }
@@ -72,6 +73,7 @@ func ParseEvdevEvents(b []byte) ([]EvdevEvent, error) {
 // EvdevAxis describes one absolute axis of a device: its code (ABS_*), the
 // range the kernel reports for it and its value when the device was opened.
 type EvdevAxis struct {
+	// Code is the ABS_* code; Min and Max are the range the kernel reports.
 	Code     uint16
 	Min, Max int32
 	// Value is the axis's current value at open time; it is clamped into
@@ -82,6 +84,7 @@ type EvdevAxis struct {
 // EvdevInfo is what a platform backend reads about a device: its identity,
 // the key codes and absolute axes it has, and whether it can rumble.
 type EvdevInfo struct {
+	// Name is the device's name; Bus, Vendor, Product and Version identify it.
 	Name                          string
 	Bus, Vendor, Product, Version uint16
 	// Keys lists the EV_KEY codes the device has, in any order.

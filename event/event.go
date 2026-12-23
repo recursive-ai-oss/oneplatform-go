@@ -9,7 +9,12 @@
 // concrete type.
 package event
 
-import "recursiveai.org/go/oneplatform/keys"
+import (
+	"time"
+
+	"recursiveai.org/go/oneplatform/gamepad"
+	"recursiveai.org/go/oneplatform/keys"
+)
 
 // Event is one thing that happened. The concrete types of this package
 // implement it.
@@ -18,17 +23,21 @@ type Event interface {
 	Kind() string
 	// WindowID returns the window the event is for, or 0 for an event of the
 	// whole application.
-	WindowID() int
+	WindowID() WindowID
 }
+
+// WindowID names a window of an app: the number oneplatform.Window.ID returns,
+// from 1 up and never reused. 0 is no window.
+type WindowID int
 
 // Target is embedded in every event type to carry its window.
 type Target struct {
 	// Window is the ID of the window the event is for; 0 for the application.
-	Window int
+	Window WindowID
 }
 
 // WindowID returns the window the event is for.
-func (t Target) WindowID() int { return t.Window }
+func (t Target) WindowID() WindowID { return t.Window }
 
 // PointerKind says what produced a pointer or touch event.
 type PointerKind uint8
@@ -59,21 +68,21 @@ type Button uint8
 
 // The mouse buttons.
 const (
-	// Left is the primary button.
-	Left Button = iota
-	// Right is the secondary button.
-	Right
-	// Middle is the wheel button.
-	Middle
-	// Back is the first side button.
-	Back
-	// Forward is the second side button.
-	Forward
+	// ButtonLeft is the primary button.
+	ButtonLeft Button = iota
+	// ButtonRight is the secondary button.
+	ButtonRight
+	// ButtonMiddle is the wheel button.
+	ButtonMiddle
+	// ButtonBack is the first side button.
+	ButtonBack
+	// ButtonForward is the second side button.
+	ButtonForward
 )
 
 // String returns the button's lower-case name.
 func (b Button) String() string {
-	return [...]string{"left", "right", "middle", "back", "forward"}[min(b, Forward)]
+	return [...]string{"left", "right", "middle", "back", "forward"}[min(b, ButtonForward)]
 }
 
 // Key is a key press or release. Modifiers are those held after the key took
@@ -101,7 +110,8 @@ func (Text) Kind() string { return "text" }
 
 // Composition is the input method's pre-edit string. An empty Text ends the
 // composition. CursorStart and CursorEnd are UTF-16 offsets into Text, or -1
-// when the input method shows no cursor.
+// when the input method shows no cursor. When they differ, the text between
+// them is the clause the input method is converting.
 type Composition struct {
 	Target
 	Text                   string
@@ -119,6 +129,9 @@ type PointerMove struct {
 	Pointer      PointerKind
 	// Modifiers are the keyboard modifiers held when the event happened.
 	Modifiers keys.Modifiers
+	// At is when the event was received, on a monotonic clock that starts with
+	// the program: compare two events to time a long press or a fling.
+	At time.Duration
 }
 
 // Kind returns "pointer-move".
@@ -133,6 +146,9 @@ type PointerButton struct {
 	Pointer PointerKind // PointerTouch or PointerPen when a touch contact emulates the button
 	// Modifiers are the keyboard modifiers held when the event happened.
 	Modifiers keys.Modifiers
+	// At is when the event was received, on a monotonic clock that starts with
+	// the program: compare two events to time a long press or a fling.
+	At time.Duration
 }
 
 // Kind returns "pointer-button".
@@ -205,6 +221,9 @@ type Touch struct {
 	// Modifiers are the keyboard modifiers held when the event happened.
 	Modifiers keys.Modifiers
 	Primary   bool
+	// At is when the event was received, on a monotonic clock that starts with
+	// the program: compare two events to time a long press or a fling.
+	At time.Duration
 }
 
 // Kind returns "touch".
@@ -236,8 +255,8 @@ type ScaleChanged struct {
 	Scale float32
 }
 
-// Kind returns "scale".
-func (ScaleChanged) Kind() string { return "scale" }
+// Kind returns "scale-changed".
+func (ScaleChanged) Kind() string { return "scale-changed" }
 
 // Focus is the window gaining or losing keyboard focus.
 type Focus struct {
@@ -255,8 +274,8 @@ type StateChanged struct {
 	Maximized, Minimized, Fullscreen bool
 }
 
-// Kind returns "state".
-func (StateChanged) Kind() string { return "state" }
+// Kind returns "state-changed".
+func (StateChanged) Kind() string { return "state-changed" }
 
 // CloseRequested is the user or the window system asking the window to close.
 // The window stays open until the program calls Close.
@@ -279,8 +298,8 @@ type InsetsChanged struct {
 	Left, Top, Right, Bottom int
 }
 
-// Kind returns "insets".
-func (InsetsChanged) Kind() string { return "insets" }
+// Kind returns "insets-changed".
+func (InsetsChanged) Kind() string { return "insets-changed" }
 
 // KeyboardChanged is the on-screen keyboard showing (Height > 0) or hiding.
 type KeyboardChanged struct {
@@ -288,8 +307,8 @@ type KeyboardChanged struct {
 	Height int
 }
 
-// Kind returns "keyboard".
-func (KeyboardChanged) Kind() string { return "keyboard" }
+// Kind returns "keyboard-changed".
+func (KeyboardChanged) Kind() string { return "keyboard-changed" }
 
 // QuitRequested is the system asking the whole application to quit.
 type QuitRequested struct{ Target }
@@ -313,8 +332,8 @@ func (SurfaceCreated) Kind() string { return "surface-created" }
 // BackRequested is the system back gesture or button.
 type BackRequested struct{ Target }
 
-// Kind returns "back".
-func (BackRequested) Kind() string { return "back" }
+// Kind returns "back-requested".
+func (BackRequested) Kind() string { return "back-requested" }
 
 // Lifecycle is the application moving between running and paused (mobile).
 type Lifecycle struct {
@@ -333,6 +352,9 @@ const (
 	Paused
 	// LowMemory is the system asking programs to release memory.
 	LowMemory
+	// SessionEnding is the user logging out or the machine shutting down: save
+	// state now, there is only what time the system allows.
+	SessionEnding
 )
 
 // Kind returns "lifecycle".
@@ -341,7 +363,7 @@ func (Lifecycle) Kind() string { return "lifecycle" }
 // GamepadConnected is a gamepad appearing; Name is its reported name.
 type GamepadConnected struct {
 	Target
-	Pad  int
+	Pad  gamepad.PadID
 	Name string
 }
 
@@ -351,18 +373,17 @@ func (GamepadConnected) Kind() string { return "gamepad-connected" }
 // GamepadDisconnected is a gamepad going away.
 type GamepadDisconnected struct {
 	Target
-	Pad int
+	Pad gamepad.PadID
 }
 
 // Kind returns "gamepad-disconnected".
 func (GamepadDisconnected) Kind() string { return "gamepad-disconnected" }
 
-// GamepadButton is a gamepad button changing; Button is the index of the
-// standard layout (south, east, west, north, shoulders, back, start, ...).
+// GamepadButton is a button of the standard layout changing on the gamepad Pad.
 type GamepadButton struct {
 	Target
-	Pad    int
-	Button int
+	Pad    gamepad.PadID
+	Button gamepad.Button
 	Down   bool
 }
 
@@ -374,15 +395,37 @@ func (e GamepadButton) Kind() string {
 	return "gamepad-button-up"
 }
 
-// GamepadAxis is a gamepad axis moving; Axis is the index of the standard
-// layout (left x, left y, right x, right y, left trigger, right trigger) and
+// GamepadAxis is an axis of the standard layout moving on the gamepad Pad.
 // Value is -1 to 1 (0 to 1 for triggers) after dead zones.
 type GamepadAxis struct {
 	Target
-	Pad   int
-	Axis  int
+	Pad   gamepad.PadID
+	Axis  gamepad.Axis
 	Value float32
 }
 
-// Kind returns "gamepad-axis-moved".
-func (GamepadAxis) Kind() string { return "gamepad-axis-moved" }
+// Kind returns "gamepad-axis".
+func (GamepadAxis) Kind() string { return "gamepad-axis" }
+
+// MenuChosen is a pick from the window's menu bar, by click, mnemonic or
+// shortcut.
+type MenuChosen struct {
+	Target
+	// ID is the chosen item's.
+	ID string
+}
+
+// Kind returns "menu-chosen".
+func (MenuChosen) Kind() string { return "menu-chosen" }
+
+// MenuHostChanged reports, on Linux, that a program showing global menus has
+// started, stopped or been replaced, once the program has asked about or set a
+// menu bar. Menu bars have been withdrawn: set them again.
+type MenuHostChanged struct {
+	Target
+	// Available is true when there is such a program now.
+	Available bool
+}
+
+// Kind returns "menu-host-changed".
+func (MenuHostChanged) Kind() string { return "menu-host-changed" }

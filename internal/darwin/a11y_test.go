@@ -77,7 +77,7 @@ func TestAccessibility(t *testing.T) {
 	onMain(func() {
 		b, _ := start(t)
 		defer b.Close()
-		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "a11y", Width: 400, Height: 300, Logical: true})
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "a11y", Width: 400, Height: 300})
 		if err != nil {
 			panic(err)
 		}
@@ -99,15 +99,16 @@ func TestAccessibility(t *testing.T) {
 					Bounds: a11y.Rect{X: float64(c) * 100, Y: 100 + float64(r)*30, Width: 100, Height: 30}})
 			}
 		}
-		p.add(5, 1, a11y.Node{Role: a11y.RoleSlider, Number: a11y.Float(1), Maximum: 10,
+		p.add(5, 1, a11y.Node{Role: a11y.RoleSlider, Range: &a11y.Range{Value: 1, Max: 10},
 			Actions: []a11y.Action{a11y.ActionSetValue, a11y.ActionIncrement}})
 		p.add(6, 1, a11y.Node{Role: a11y.RoleTextField, Text: "hunter2", States: a11y.StatePassword})
 
-		br, err := w.Accessibility(p)
+		br, err := w.Accessibility(p, nil)
 		if err != nil {
 			panic(err)
 		}
-		if br.Active() || br.Activations() != 0 {
+		asked := br.(interface{ Activations() int })
+		if br.Active() || asked.Activations() != 0 {
 			t.Log("asked before the test asked: the system reads new windows")
 		}
 		ns.Pool(func() {
@@ -116,7 +117,7 @@ func TestAccessibility(t *testing.T) {
 				str(root, "accessibilitySubrole") != "AXApplicationGroup" || str(root, "accessibilityIdentifier") != "oneplatform-1" {
 				t.Error("root")
 			}
-			if !br.Active() || br.Activations() != 1 {
+			if !br.Active() || asked.Activations() != 1 {
 				t.Error("not active after a question")
 			}
 			kids := items(ns.Send(root, "accessibilityChildren"))
@@ -296,7 +297,7 @@ func TestAccessibility(t *testing.T) {
 		})
 
 		// The window takes its bridge with it.
-		br, err = w.Accessibility(p)
+		br, err = w.Accessibility(p, nil)
 		if err != nil {
 			panic(err)
 		}

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"recursiveai.org/go/oneplatform/wayland"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 )
 
 // ErrBusy is returned by Present when the compositor still holds every

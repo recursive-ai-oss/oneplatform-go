@@ -13,7 +13,8 @@ func TestTablesRoundTrip(t *testing.T) {
 		if got, ok := ParseKey(k.String()); !ok || got != k {
 			t.Errorf("ParseKey(%q) = %v, %v", k.String(), got, ok)
 		}
-		if k.DOMCode() == "" || FromDOMCode(k.DOMCode()) != k {
+		// KanjiMode has no KeyboardEvent.code value.
+		if k != KeyKanjiMode && (k.DOMCode() == "" || FromDOMCode(k.DOMCode()) != k) {
 			t.Errorf("DOM code of %v does not round-trip: %q", k, k.DOMCode())
 		}
 		if c := k.Evdev(); c >= 0 && FromEvdev(c) != k {
@@ -26,8 +27,8 @@ func TestTablesRoundTrip(t *testing.T) {
 			t.Errorf("scan of %v does not round-trip: %d %v", k, c, ext)
 		}
 	}
-	if n != 117 {
-		t.Errorf("%d keys, want 117", n)
+	if n != 125 {
+		t.Errorf("%d keys, want 125", n)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/winshare"
 	"recursiveai.org/go/oneplatform/placement"
 
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
@@ -22,12 +23,16 @@ const useDefault int32 = -1 << 31
 // win is one top-level, dialog, overlay or popup window. Fields are used only
 // on the loop thread.
 type win struct {
-	bar   *menuBar // native menu bar, nil when none; see menubar.go
-	b     *be
-	hwnd  uintptr
-	id    int
-	spec  backend.WindowSpec
-	owner *win
+	taskbar taskbarStatus
+	// layered is a window blended with what is behind it, pixel by pixel.
+	layered   bool
+	popupMenu *contextMenu // the context menu being tracked
+	bar       *menuBar     // native menu bar, nil when none; see menubar.go
+	b         *be
+	hwnd      uintptr
+	id        event.WindowID
+	spec      backend.WindowSpec
+	owner     *win
 
 	scale float64
 	dpi   uint32
@@ -38,7 +43,7 @@ type win struct {
 	frame     backend.DecorationKind
 	style, ex uint32
 
-	minW, minH, maxW, maxH int // logical content pixels, 0 for none
+	limits backend.Limits
 
 	cw, ch  int // client size in physical pixels
 	x, y    int // client origin on the desktop
@@ -70,6 +75,18 @@ type win struct {
 	composing        bool
 
 	dib *w32.DIB
+
+	revokeDrop func()      // set while the window takes drops
+	source     *dragSource // the drag this window started
+
+	iconSmall, iconBig uintptr // set by SetIcon, destroyed with the window
+
+	// A hidden window is left hidden by the calls that change its state:
+	// ShowWindow and fullscreen would put it on the screen, so what was asked
+	// for waits here for Show.
+	hidden   bool
+	showCmd  int   // SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE or 0
+	wantFull *bool // fullscreen asked for while hidden
 }
 
 func (b *be) NewWindow(s backend.WindowSpec) (backend.Window, error) {
@@ -94,10 +111,10 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 		w.dpi = p.dpi
 	}
 	w.scale = float64(w.dpi) / 96
-	w.minW, w.minH, w.maxW, w.maxH = s.MinW, s.MinH, s.MaxW, s.MaxH
+	w.limits = s.Limits()
 
 	pw, ph := s.Width, s.Height
-	if s.Logical {
+	if !s.Pixels {
 		pw, ph = w.ph(pw), w.ph(ph)
 	}
 	if s.Placement != nil && s.Placement.Width > 0 && s.Placement.Height > 0 {
@@ -106,6 +123,9 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	pw, ph = min(max(pw, 1), maxWindowDim), min(max(ph, 1), maxWindowDim)
 
 	w.chooseStyle(s)
+	if s.Transparent {
+		w.blend()
+	}
 	x, y := useDefault, useDefault
 	var ownerH uintptr
 	if w.owner != nil {
@@ -127,6 +147,16 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	} else if x != useDefault || y != useDefault {
 		x, y = x+outer.Left, y+outer.Top
 	}
+	// A dialog with no saved place opens over the middle of its owner.
+	if s.Role == backend.Dialog && w.owner != nil && (s.Placement == nil || !s.Placement.HasPosition) {
+		if r, ok := w32.GetWindowRect(ownerH); ok && !w32.IsIconic(ownerH) {
+			mi, found := w32.GetMonitorInfo(w32.MonitorFromWindow(ownerH, w32.MONITOR_DEFAULTTONEAREST))
+			if !found {
+				mi.Work = r
+			}
+			x, y = centreOver(r, mi.Work, int32(outer.W()), int32(outer.H()))
+		}
+	}
 	cls := w32.UTF16(windowClass)
 	title := w32.UTF16(s.Title)
 	registry.mu.Lock()
@@ -146,10 +176,21 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	}
 	w.hwnd = h
 	b.wins[h] = w
+	if s.Role == backend.Toplevel || s.Role == backend.Dialog {
+		winshare.Add(h)
+	}
 	if d := w32.GetDpiForWindow(h); d != 0 && d != w.dpi {
 		w.dpi, w.scale = d, float64(d)/96
 		if s.Role == backend.Toplevel || s.Role == backend.Dialog {
-			w.setClientSize(w.ph(int(float64(pw)/(float64(b.dpi)/96))), w.ph(int(float64(ph)/(float64(b.dpi)/96))))
+			// A size in pixels stays; a logical one is worked out again. Either
+			// way the frame around it is this monitor's.
+			if !s.Pixels {
+				pw, ph = w.ph(s.Width), w.ph(s.Height)
+			}
+			if s.Placement != nil && s.Placement.Width > 0 && s.Placement.Height > 0 {
+				pw, ph = w.ph(s.Placement.Width), w.ph(s.Placement.Height)
+			}
+			w.setClientSize(min(max(pw, 1), maxWindowDim), min(max(ph, 1), maxWindowDim))
 		}
 	}
 	w.refreshGeometry()
@@ -188,7 +229,7 @@ func (w *win) chooseStyle(s backend.WindowSpec) {
 	default:
 		w.ex = w32.WS_EX_APPWINDOW
 		switch {
-		case w.decor == backend.DecorAuto && w.b.cfg.ServerDecorations:
+		case w.decor == backend.DecorAuto:
 			w.style = w32.WS_OVERLAPPEDWINDOW
 			w.frame = backend.FrameServer
 			if !resizable {
@@ -204,6 +245,22 @@ func (w *win) chooseStyle(s backend.WindowSpec) {
 			w.frame = backend.FrameNone
 		}
 	}
+}
+
+// blend makes the window a layered one, whose picture is all there is of it:
+// the system cannot draw a frame there, so a window that would have had the
+// system's draws its own.
+func (w *win) blend() {
+	if w.frame == backend.FrameServer {
+		resizable := w.spec.Resizable
+		w.style = w32.WS_POPUP | w32.WS_THICKFRAME | w32.WS_MINIMIZEBOX | w32.WS_MAXIMIZEBOX
+		if !resizable {
+			w.style &^= w32.WS_THICKFRAME | w32.WS_MAXIMIZEBOX
+		}
+		w.frame = backend.FrameClient
+	}
+	w.layered = true
+	w.ex |= w32.WS_EX_LAYERED
 }
 
 // show maps the window without taking the focus when the role asks for that.
@@ -300,7 +357,16 @@ func (w *win) popupGeometry(pw, ph int) (x, y, ow, oh int) {
 		Anchor: ps.AnchorEdge, Gravity: ps.Gravity, Offset: ps.Offset, Adjust: ps.Adjust, Constraint: &con}
 	r := p.Solve()
 	w.posInParent = [2]int{r.X, r.Y}
-	return par.x + w.ph(r.X), par.y + w.ph(r.Y), max(w.ph(r.Width), 1), max(w.ph(r.Height), 1)
+	ow, oh = w.ph(r.Width), w.ph(r.Height)
+	// A size the solver left alone is the one asked for, not its rounding
+	// through logical units (100 pixels at 150% would come back as 101).
+	if r.Width == p.Size.Width {
+		ow = pw
+	}
+	if r.Height == p.Size.Height {
+		oh = ph
+	}
+	return par.x + w.ph(r.X), par.y + w.ph(r.Y), max(ow, 1), max(oh, 1)
 }
 
 // frameSize returns the width and height the frame adds around a client area
@@ -358,12 +424,21 @@ func (w *win) snapshot() backend.State {
 	sc := float32(w.scale)
 	st := backend.State{Title: w.title, Scale: sc, DensityDPI: float32(w.dpi), Focused: w.focused, KeepAbove: w.keepAbove,
 		CanKeepAbove: true, CanPlace: true, CanPresentPixels: true, ClickThrough: w.clickThrough,
-		CursorHidden: w.cursorHidden || w.locked, CursorLocked: w.locked, TextInputActive: w.textActive,
+		Transparent: w.layered, CursorHidden: w.cursorHidden || w.locked, CursorLocked: w.locked, TextInputActive: w.textActive,
 		Closed: w.closed, PosInParentX: w.posInParent[0], PosInParentY: w.posInParent[1], Decoration: w.frame}
 	if w.closed {
 		return st
 	}
 	st.Maximized, st.Minimized, st.Fullscreen = w.isMaximized(), w.isMinimized(), w.fullscreen
+	if st.Hidden = w.hidden; st.Hidden {
+		// What Show will bring back.
+		if w.showCmd != 0 {
+			st.Maximized, st.Minimized = w.showCmd == w32.SW_MAXIMIZE, w.showCmd == w32.SW_MINIMIZE
+		}
+		if w.wantFull != nil {
+			st.Fullscreen = *w.wantFull
+		}
+	}
 	st.X, st.Y = w.x, w.y
 	st.Width, st.Height = int(math.Round(w.lg(w.cw))), int(math.Round(w.lg(w.ch)))
 	// Insets stay zero: the frame is reported as Decoration, and the client
@@ -391,12 +466,73 @@ func (w *win) SetTitle(t string) {
 	})
 }
 
-// SetIcon applies no icon: the window keeps the class icon and the call
-// reports false.
-func (w *win) SetIcon(icons []backend.Icon, name string) bool { return false }
+// SetIcon gives the window its own title bar and task switcher icons from the
+// pictures; it reports false when there is none to use. A theme name has no
+// meaning here.
+func (w *win) SetIcon(icons []backend.Icon, name string) (ok bool) {
+	w.b.do(func() {
+		if w.closed {
+			return
+		}
+		// SM_CXSMICON and SM_CXICON: the title bar's and the task switcher's.
+		small := makeIcon(icons, int(w32.GetSystemMetrics(49)))
+		big := makeIcon(icons, int(w32.GetSystemMetrics(11)))
+		// https://learn.microsoft.com/windows/win32/winmsg/wm-seticon
+		const wmSetIcon, iconSmall, iconBig = 0x80, 0, 1
+		w32.SendMessage(w.hwnd, wmSetIcon, iconSmall, small)
+		w32.SendMessage(w.hwnd, wmSetIcon, iconBig, big)
+		w.destroyIcons()
+		w.iconSmall, w.iconBig = small, big
+		ok = small != 0 || big != 0
+	})
+	return ok
+}
 
-// RequestSize resizes the content area to w x h logical pixels.
-func (w *win) RequestSize(cw, chh int) {
+func (w *win) destroyIcons() {
+	for _, h := range []uintptr{w.iconSmall, w.iconBig} {
+		if h != 0 {
+			w32.DestroyIcon(h)
+		}
+	}
+	w.iconSmall, w.iconBig = 0, 0
+}
+
+// makeIcon builds a size x size icon from the smallest picture at least that
+// big, or the biggest there is; 0 when none is usable.
+func makeIcon(icons []backend.Icon, size int) uintptr {
+	if size <= 0 {
+		size = 16
+	}
+	var best *backend.Icon
+	for i := range icons {
+		c := &icons[i]
+		if c.Width <= 0 || c.Height <= 0 || c.Width > 4096 || c.Height > 4096 || len(c.RGBA) < c.Width*c.Height*4 {
+			continue
+		}
+		if best == nil || (best.Width < size && c.Width > best.Width) || (c.Width >= size && c.Width < best.Width) {
+			best = c
+		}
+	}
+	if best == nil {
+		return 0
+	}
+	bgra := make([]byte, size*size*4)
+	for y := range size {
+		for x := range size {
+			src := best.RGBA[((y*best.Height/size)*best.Width+x*best.Width/size)*4:]
+			dst := bgra[(y*size+x)*4:]
+			dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]
+		}
+	}
+	h, err := w32.CreateIcon(size, size, bgra)
+	if err != nil {
+		return 0
+	}
+	return h
+}
+
+// Resize resizes the content area to w x h logical pixels.
+func (w *win) Resize(cw, chh int) {
 	w.b.do(func() {
 		if w.closed || w.fullscreen || w.isMaximized() {
 			return
@@ -408,13 +544,68 @@ func (w *win) RequestSize(cw, chh int) {
 // SetSizeLimits sets the content size limits in logical pixels; zero is none.
 func (w *win) SetSizeLimits(minW, minH, maxW, maxH int) {
 	w.b.do(func() {
-		w.minW, w.minH, w.maxW, w.maxH = minW, minH, maxW, maxH
+		w.limits = backend.Limits{MinW: minW, MinH: minH, MaxW: maxW, MaxH: maxH}
 		if w.closed || w.fullscreen || w.isMaximized() || w.isMinimized() {
 			return
 		}
 		// Re-apply the size so the new limits clamp it (WM_GETMINMAXINFO runs on a size change).
 		w.setClientSize(w.cw, w.ch)
 	})
+}
+
+// showState applies a show state now, or at the next Show of a hidden window.
+func (w *win) showState(cmd int) {
+	if w.hidden {
+		w.showCmd = cmd
+		return
+	}
+	w32.ShowWindow(w.hwnd, cmd)
+}
+
+var _ backend.Hider = (*win)(nil)
+
+// SetVisible implements [backend.Hider] with ShowWindow
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-showwindow).
+// Owned windows stay as they are.
+func (w *win) SetVisible(on bool) error {
+	var err error
+	if !w.b.do(func() {
+		if w.closed {
+			err = backend.ErrClosed
+			return
+		}
+		w.setVisible(on)
+	}) {
+		return backend.ErrClosed
+	}
+	return err
+}
+
+// setVisible runs on the window's thread.
+func (w *win) setVisible(on bool) {
+	if w.hidden == !on {
+		return
+	}
+	if !on {
+		w.hidden = true
+		w32.ShowWindow(w.hwnd, w32.SW_HIDE)
+		return
+	}
+	w.hidden = false
+	cmd := w.showCmd
+	switch {
+	case cmd != 0:
+	case w.ex&w32.WS_EX_NOACTIVATE != 0:
+		cmd = w32.SW_SHOWNA
+	default:
+		cmd = w32.SW_SHOW
+	}
+	full := w.wantFull
+	w.showCmd, w.wantFull = 0, nil
+	w32.ShowWindow(w.hwnd, cmd)
+	if full != nil {
+		w.setFullscreen(*full)
+	}
 }
 
 // MoveTo places the client area's top left corner at x, y on the desktop.
@@ -435,10 +626,10 @@ func (w *win) Maximize() {
 		if w.closed {
 			return
 		}
-		if w.fullscreen {
+		if w.fullscreen || w.hidden {
 			w.setFullscreen(false)
 		}
-		w32.ShowWindow(w.hwnd, w32.SW_MAXIMIZE)
+		w.showState(w32.SW_MAXIMIZE)
 	})
 }
 
@@ -446,7 +637,7 @@ func (w *win) Maximize() {
 func (w *win) Minimize() {
 	w.b.do(func() {
 		if !w.closed {
-			w32.ShowWindow(w.hwnd, w32.SW_MINIMIZE)
+			w.showState(w32.SW_MINIMIZE)
 		}
 	})
 }
@@ -457,11 +648,11 @@ func (w *win) Restore() {
 		if w.closed {
 			return
 		}
-		if w.fullscreen {
+		if w.fullscreen || w.hidden {
 			w.setFullscreen(false)
 		}
-		if w32.IsIconic(w.hwnd) || w32.IsZoomed(w.hwnd) {
-			w32.ShowWindow(w.hwnd, w32.SW_RESTORE)
+		if w.hidden || w32.IsIconic(w.hwnd) || w32.IsZoomed(w.hwnd) {
+			w.showState(w32.SW_RESTORE)
 		}
 	})
 }
@@ -476,7 +667,14 @@ func (w *win) SetFullscreen(on bool) {
 }
 
 func (w *win) setFullscreen(on bool) {
-	if on == w.fullscreen || w.spec.Role == backend.Popup || w.spec.Role == backend.Overlay {
+	if w.spec.Role == backend.Popup || w.spec.Role == backend.Overlay {
+		return
+	}
+	if w.hidden {
+		w.wantFull = &on
+		return
+	}
+	if on == w.fullscreen {
 		return
 	}
 	if on {
@@ -533,6 +731,7 @@ func (w *win) Activate(token string) error {
 			err = backend.ErrClosed
 			return
 		}
+		w.setVisible(true)
 		if w32.IsIconic(w.hwnd) {
 			w32.ShowWindow(w.hwnd, w32.SW_RESTORE)
 		}
@@ -561,7 +760,30 @@ func (w *win) Activate(token string) error {
 var cursorIDs = [...]uintptr{backend.CursorDefault: w32.IDC_ARROW, backend.CursorText: w32.IDC_IBEAM, backend.CursorPointer: w32.IDC_HAND,
 	backend.CursorCrosshair: w32.IDC_CROSS, backend.CursorMove: w32.IDC_SIZEALL, backend.CursorWait: w32.IDC_WAIT,
 	backend.CursorNotAllowed: w32.IDC_NO, backend.CursorResizeEW: w32.IDC_SIZEWE, backend.CursorResizeNS: w32.IDC_SIZENS,
-	backend.CursorResizeNESW: w32.IDC_SIZENESW, backend.CursorResizeNWSE: w32.IDC_SIZENWSE}
+	backend.CursorResizeNESW: w32.IDC_SIZENESW, backend.CursorResizeNWSE: w32.IDC_SIZENWSE,
+	backend.CursorContextMenu:  w32.IDC_ARROW,
+	backend.CursorHelp:         w32.IDC_HELP,
+	backend.CursorProgress:     w32.IDC_APPSTARTING,
+	backend.CursorCell:         w32.IDC_CROSS,
+	backend.CursorVerticalText: w32.IDC_IBEAM,
+	backend.CursorAlias:        w32.IDC_ARROW,
+	backend.CursorCopy:         w32.IDC_ARROW,
+	backend.CursorNoDrop:       w32.IDC_NO,
+	backend.CursorGrab:         w32.IDC_HAND,
+	backend.CursorGrabbing:     w32.IDC_SIZEALL,
+	backend.CursorAllScroll:    w32.IDC_SIZEALL,
+	backend.CursorColResize:    w32.IDC_SIZEWE,
+	backend.CursorRowResize:    w32.IDC_SIZENS,
+	backend.CursorResizeN:      w32.IDC_SIZENS,
+	backend.CursorResizeE:      w32.IDC_SIZEWE,
+	backend.CursorResizeS:      w32.IDC_SIZENS,
+	backend.CursorResizeW:      w32.IDC_SIZEWE,
+	backend.CursorResizeNE:     w32.IDC_SIZENESW,
+	backend.CursorResizeNW:     w32.IDC_SIZENWSE,
+	backend.CursorResizeSE:     w32.IDC_SIZENWSE,
+	backend.CursorResizeSW:     w32.IDC_SIZENESW,
+	backend.CursorZoomIn:       w32.IDC_ARROW,
+	backend.CursorZoomOut:      w32.IDC_ARROW}
 
 // SetCursor sets the pointer shape over the window.
 func (w *win) SetCursor(c backend.Cursor) {
@@ -659,7 +881,8 @@ func (w *win) setClickThrough(on bool) {
 			ex &^= w32.WS_EX_TRANSPARENT
 		}
 		w32.SetWindowLongPtr(w.hwnd, w32.GWL_EXSTYLE, uintptr(ex))
-		if on {
+		// Never on a transparent window: UpdateLayeredWindow fails after it.
+		if on && !w.layered {
 			w32.SetLayeredAlpha(w.hwnd, 255)
 		}
 		w.ex = ex
@@ -697,11 +920,13 @@ func (w *win) ApplyPlacement(p placement.Window) {
 		if w.closed {
 			return
 		}
-		if w.fullscreen {
+		if w.fullscreen || w.hidden {
 			w.setFullscreen(false)
 		}
 		if w32.IsZoomed(w.hwnd) || w32.IsIconic(w.hwnd) {
-			w32.ShowWindow(w.hwnd, w32.SW_RESTORE)
+			w.showState(w32.SW_RESTORE)
+		} else {
+			w.showCmd = 0
 		}
 		if p.Width > 0 && p.Height > 0 {
 			w.setClientSize(w.ph(p.Width), w.ph(p.Height))
@@ -712,7 +937,7 @@ func (w *win) ApplyPlacement(p placement.Window) {
 		}
 		switch p.State {
 		case placement.Maximized:
-			w32.ShowWindow(w.hwnd, w32.SW_MAXIMIZE)
+			w.showState(w32.SW_MAXIMIZE)
 		case placement.Fullscreen:
 			w.setFullscreen(true)
 		}
@@ -767,4 +992,13 @@ func (w *win) emitState() {
 	}
 	w.lastState = st
 	w.b.emit(event.StateChanged{Target: event.Target{Window: w.id}, Maximized: st[0], Minimized: st[1], Fullscreen: st[2]})
+}
+
+// centreOver is where a frame of the given size sits over the middle of owner,
+// kept inside work; one too large for it starts at its top left, where the
+// title bar is.
+func centreOver(owner, work w32.Rect, width, height int32) (x, y int32) {
+	x = owner.Left + (int32(owner.W())-width)/2
+	y = owner.Top + (int32(owner.H())-height)/2
+	return max(min(x, work.Right-width), work.Left), max(min(y, work.Bottom-height), work.Top)
 }

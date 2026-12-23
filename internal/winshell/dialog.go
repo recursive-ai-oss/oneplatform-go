@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
 )
@@ -86,15 +87,20 @@ func RunDialog(ctx context.Context, s DialogSpec) ([]string, error) {
 	case r := <-out:
 		return r.paths, r.err
 	case <-ctx.Done():
-		w32.EnumThreadWindows(t, func(h uintptr) bool {
-			if w32.ClassName(h) == "#32770" { // the dialog box class
-				w32.PostMessage(h, wmClose, 0, 0)
-				return false
+		// The window may not be there yet, so ask until the dialog is gone.
+		for {
+			w32.EnumThreadWindows(t, func(h uintptr) bool {
+				if w32.ClassName(h) == "#32770" { // the dialog box class
+					w32.PostMessage(h, wmClose, 0, 0)
+				}
+				return true
+			})
+			select {
+			case <-out:
+				return nil, ctx.Err()
+			case <-time.After(100 * time.Millisecond):
 			}
-			return true
-		})
-		<-out
-		return nil, ctx.Err()
+		}
 	}
 }
 

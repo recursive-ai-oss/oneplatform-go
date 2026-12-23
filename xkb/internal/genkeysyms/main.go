@@ -20,9 +20,14 @@ import (
 )
 
 var (
-	define = regexp.MustCompile(`^#define\s+(?:XF86XK_|XK_)(\w+)\s+0x([0-9a-fA-F]+)\s*(?:/\*(.*?)\*/)?`)
+	// XF86keysym.h gives a value as a number or as _EVDEVK(n), its macro for
+	// keysyms that stand for Linux event codes.
+	define = regexp.MustCompile(`^#define\s+(XF86XK_|XK_)(\w+)\s+(?:0x([0-9a-fA-F]+)|_EVDEVK\(0x([0-9a-fA-F]+)\))\s*(?:/\*(.*?)\*/)?`)
 	uni    = regexp.MustCompile(`^[\s(<]*U\+([0-9A-Fa-f]{4,6})`)
 )
+
+// evdevBase is what _EVDEVK adds to an event code.
+const evdevBase = 0x10081000
 
 type entry struct {
 	name string
@@ -45,12 +50,22 @@ func main() {
 			if m == nil {
 				continue
 			}
-			v, err := strconv.ParseUint(m[2], 16, 32)
+			// The name of XF86XK_Foo is "XF86Foo"; that of XK_Foo is "Foo".
+			name, base := m[2], uint64(0)
+			if m[1] == "XF86XK_" {
+				name = "XF86" + name
+			}
+			digits := m[3]
+			if digits == "" {
+				digits, base = m[4], evdevBase
+			}
+			v, err := strconv.ParseUint(digits, 16, 32)
 			if err != nil {
 				log.Fatal(err)
 			}
-			names = append(names, entry{m[1], uint32(v)})
-			if u := uni.FindStringSubmatch(m[3]); u != nil {
+			v += base
+			names = append(names, entry{name, uint32(v)})
+			if u := uni.FindStringSubmatch(m[5]); u != nil {
 				r, _ := strconv.ParseUint(u[1], 16, 32)
 				// Latin-1 and the 0x01000000 plane convert arithmetically.
 				if v >= 0x100 && v < 0x01000000 {

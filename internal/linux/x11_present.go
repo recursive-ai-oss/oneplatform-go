@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/x11"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/x11"
 )
 
 // presenter draws CPU frames into a window. With MIT-SHM it keeps one shared
@@ -136,12 +136,12 @@ func (p *presenter) present(f backend.Frame) error {
 			continue
 		}
 		for y := r.Y; y < r.Y+r.Height; y++ {
-			copy(p.mem[(y*f.Width+r.X)*4:(y*f.Width+r.X+r.Width)*4], f.Pixels[y*f.Stride+r.X*4:y*f.Stride+(r.X+r.Width)*4])
+			copy(p.mem[(y*f.Width+r.X)*4:(y*f.Width+r.X+r.Width)*4], f.Pix[y*f.Stride+r.X*4:y*f.Stride+(r.X+r.Width)*4])
 		}
 		err := b.shm.PutImage(x11.SHMPutImageParams{Drawable: x11.Drawable(w.xid), GC: w.gc,
 			TotalWidth: uint16(f.Width), TotalHeight: uint16(f.Height), SrcX: uint16(r.X), SrcY: uint16(r.Y),
 			SrcWidth: uint16(r.Width), SrcHeight: uint16(r.Height), DstX: int16(r.X), DstY: int16(r.Y),
-			Depth: 24, Format: 2, SendEvent: true, Seg: p.seg, Offset: 0})
+			Depth: w.depth(), Format: 2, SendEvent: true, Seg: p.seg, Offset: 0})
 		if err != nil {
 			return err
 		}
@@ -167,9 +167,9 @@ func (p *presenter) putImage(f backend.Frame, damage []placement.Rect) error {
 			n := min(rows, r.Y+r.Height-y)
 			buf := make([]byte, 0, r.Width*n*4)
 			for yy := y; yy < y+n; yy++ {
-				buf = append(buf, f.Pixels[yy*f.Stride+r.X*4:yy*f.Stride+(r.X+r.Width)*4]...)
+				buf = append(buf, f.Pix[yy*f.Stride+r.X*4:yy*f.Stride+(r.X+r.Width)*4]...)
 			}
-			if err := b.c.PutImage(2, x11.Drawable(w.xid), w.gc, uint16(r.Width), uint16(n), int16(r.X), int16(y), 0, 24, buf); err != nil {
+			if err := b.c.PutImage(2, x11.Drawable(w.xid), w.gc, uint16(r.Width), uint16(n), int16(r.X), int16(y), 0, w.depth(), buf); err != nil {
 				return err
 			}
 		}
@@ -202,7 +202,7 @@ func (p *presenter) expose(x, y, w, h int) {
 	if err := b.shm.PutImage(x11.SHMPutImageParams{Drawable: x11.Drawable(p.w.xid), GC: p.w.gc,
 		TotalWidth: uint16(p.bw), TotalHeight: uint16(p.bh), SrcX: uint16(r.X), SrcY: uint16(r.Y),
 		SrcWidth: uint16(r.Width), SrcHeight: uint16(r.Height), DstX: int16(r.X), DstY: int16(r.Y),
-		Depth: 24, Format: 2, SendEvent: true, Seg: p.seg}); err == nil {
+		Depth: p.w.depth(), Format: 2, SendEvent: true, Seg: p.seg}); err == nil {
 		p.pending++
 		p.busy = true
 	}

@@ -3,10 +3,11 @@
 package darwin
 
 import (
+	"recursiveai.org/go/oneplatform/internal/accel"
 	"recursiveai.org/go/oneplatform/internal/backend"
-	"recursiveai.org/go/oneplatform/internal/macmenu"
-
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
+	"recursiveai.org/go/oneplatform/internal/macmenu"
+	"recursiveai.org/go/oneplatform/menu"
 )
 
 // macOS has one menu bar for the application. It shows the menus of the
@@ -16,11 +17,11 @@ var (
 	programMenus []macmenu.Item
 )
 
-func barItems(items []backend.MenuBarItem, fire func(string)) []macmenu.Item {
+func barItems(items []menu.Item, fire func(string)) []macmenu.Item {
 	out := make([]macmenu.Item, len(items))
 	for i, it := range items {
-		out[i] = macmenu.Item{Label: macmenu.Mnemonic(it.Label), Shortcut: it.Shortcut, Separator: it.Separator,
-			Check: it.Check, Checked: it.Checked, Disabled: it.Disabled, Children: barItems(it.Children, fire)}
+		out[i] = macmenu.Item{Label: accel.PlainLabel(it.Label), Shortcut: it.Shortcut, Separator: it.Kind == menu.Separator,
+			Check: it.Kind == menu.Check || it.Kind == menu.Radio, Checked: it.Checked, Disabled: it.Disabled, Hidden: it.Hidden, Icon: it.Icon, Children: barItems(it.Children, fire)}
 		if it.ID != "" && fire != nil {
 			id := it.ID
 			out[i].Do = func() { fire(id) }
@@ -31,10 +32,10 @@ func barItems(items []backend.MenuBarItem, fire func(string)) []macmenu.Item {
 
 // BarItems converts a menu bar to the items [SetProgramMenus] and the windows
 // take; fire receives the ID of a chosen item on the main thread.
-func BarItems(menus []backend.MenuBarMenu, fire func(string)) []macmenu.Item {
+func BarItems(menus []menu.Menu, fire func(string)) []macmenu.Item {
 	out := make([]macmenu.Item, len(menus))
 	for i, m := range menus {
-		out[i] = macmenu.Item{Label: macmenu.Mnemonic(m.Title), Children: barItems(m.Items, fire)}
+		out[i] = macmenu.Item{Label: accel.PlainLabel(m.Title), Children: barItems(m.Items, fire)}
 	}
 	return out
 }
@@ -48,7 +49,7 @@ func SetProgramMenus(items []macmenu.Item) {
 
 // SetMenuBar makes menus the menu bar while the window is in front; none
 // returns it to the program's menus.
-func (w *win) SetMenuBar(menus []backend.MenuBarMenu, fire func(string)) error {
+func (w *win) SetMenuBar(menus []menu.Menu, fire func(string)) error {
 	if w.closed {
 		return backend.ErrClosed
 	}

@@ -4,13 +4,15 @@
 package sysdesk
 
 import (
+	"recursiveai.org/go/oneplatform/internal/errs"
+
 	"errors"
 	"os"
 )
 
 // ErrUnavailable matches every error that says a service or permission is
 // missing: use errors.Is.
-var ErrUnavailable = errors.New("unavailable")
+var ErrUnavailable = errs.Unsupported("unavailable")
 
 // ErrPermission matches the errors that need the user to grant something.
 var ErrPermission = errors.New("permission needed")
@@ -29,8 +31,10 @@ func (e *UnavailableError) Error() string {
 	return e.Service + " is unavailable: " + e.Requirement
 }
 
-// Is makes errors.Is(err, ErrUnavailable) true.
-func (e *UnavailableError) Is(target error) bool { return target == ErrUnavailable }
+// Is makes errors.Is match ErrUnavailable and errors.ErrUnsupported.
+func (e *UnavailableError) Is(target error) bool {
+	return target == ErrUnavailable || target == errors.ErrUnsupported
+}
 
 // PermissionError says the user has to grant something before the call can
 // work: a consent dialog was declined, or an OS permission is off.

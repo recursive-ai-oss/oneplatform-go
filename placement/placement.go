@@ -14,10 +14,11 @@ import (
 	"strings"
 )
 
-// Point is a position.
+// Point is a position. X grows to the right and Y downwards.
 type Point struct{ X, Y int }
 
 // Size is a width and height. A size with a non-positive side has no area.
+// Width and Height are in the same units as positions.
 type Size struct{ Width, Height int }
 
 // Rect is a rectangle: the top-left corner and the size.
@@ -61,9 +62,12 @@ const (
 	BottomLeft
 	TopRight
 	BottomRight
+	// Center is the middle. It says so where None, the zero value, would mean
+	// the default.
+	Center
 )
 
-var edgeNames = [...]string{"none", "top", "bottom", "left", "right", "top_left", "bottom_left", "top_right", "bottom_right"}
+var edgeNames = [...]string{"none", "top", "bottom", "left", "right", "top_left", "bottom_left", "top_right", "bottom_right", "center"}
 
 // String returns the edge's name as the protocol spells it: "top_left".
 func (e Edge) String() string {

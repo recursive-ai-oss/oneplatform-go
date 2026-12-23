@@ -41,7 +41,7 @@ func CreateDIB(w, h int) (uintptr, []byte, error) {
 	bi := BitmapInfoHeader{Width: int32(w), Height: -int32(h), Planes: 1, Bits: 32, Compression: BI_RGB}
 	bi.Size = uint32(unsafe.Sizeof(bi))
 	var bits uintptr
-	r, e := pCreateDIBSection.Call(0, ptr(unsafe.Pointer(&bi)), DIB_RGB_COLORS, ptr(unsafe.Pointer(&bits)), 0, 0)
+	r, e := pCreateDIBSection.invoke(val(0), ref(&bi), val(DIB_RGB_COLORS), ref(&bits), val(0), val(0))
 	if r == 0 || bits == 0 {
 		return 0, nil, &LastError{"CreateDIBSection", e}
 	}

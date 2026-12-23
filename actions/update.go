@@ -106,7 +106,8 @@ func (m *Map) Update(width, height int) {
 
 	for _, a := range m.actions {
 		if !a.ctx.active {
-			a.held, a.pressed, a.released = false, false, false
+			// One release edge for an action held when its context went off.
+			a.held, a.pressed, a.released = false, false, a.prevHeld
 			a.prevHeld = false
 			a.x, a.y = 0, 0
 			continue

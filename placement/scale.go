@@ -37,19 +37,19 @@ func (s Scale) LogicalRect(r Rect) Rect {
 	return Rect{x0, y0, s.Logical(r.Right()) - x0, s.Logical(r.Bottom()) - y0}
 }
 
-// Display is one screen of a multi-display layout.
-type Display struct {
+// Screen is one screen of a multi-display layout, for placing windows.
+type Screen struct {
 	// Bounds is the screen's work area in the shared desktop space.
 	Bounds Rect
 	// Scale is the display's scale factor.
 	Scale Scale
 }
 
-// DisplayAt returns the index of the display that holds p, or the nearest one
-// (the earlier on a tie) when p is outside all of them; -1 for no displays.
-func DisplayAt(displays []Display, p Point) int {
+// ScreenAt returns the index of the screen that holds p, or the nearest one
+// (the earlier on a tie) when p is outside all of them; -1 for no screens.
+func ScreenAt(screens []Screen, p Point) int {
 	best, bestDist := -1, 0
-	for i, d := range displays {
+	for i, d := range screens {
 		b := d.Bounds
 		dx := max(b.X-p.X, p.X-(b.Right()-1), 0)
 		dy := max(b.Y-p.Y, p.Y-(b.Bottom()-1), 0)

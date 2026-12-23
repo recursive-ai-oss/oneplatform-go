@@ -11,11 +11,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
+	"recursiveai.org/go/oneplatform/appearance"
 	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/menu"
 	"recursiveai.org/go/oneplatform/placement"
 )
 
@@ -59,11 +63,8 @@ type Config struct {
 	// environment (DISPLAY, WAYLAND_DISPLAY).
 	DisplayName string
 	// Getenv reads the environment; it is os.Getenv unless the program
-	// overrode variables with oneplatform.SetEnv.
+	// overrode variables with oneplatform.WithEnv.
 	Getenv func(string) string
-	// ServerDecorations asks for window-system frames where offered; false
-	// asks for client-drawn or no frames.
-	ServerDecorations bool
 	// Accessory makes the program an accessory application: no Dock icon or
 	// menu bar of its own. Only macOS has the notion.
 	Accessory bool
@@ -74,6 +75,9 @@ type Config struct {
 	// system apply them; a backend with no dead zone of its own default (the
 	// browser uses none) takes them as given.
 	StickDeadZone, TriggerDeadZone float32
+	// HeadlessMenus gives headless windows the menus of the desktop and
+	// phone systems.
+	HeadlessMenus bool
 }
 
 // Factory starts a backend.
@@ -195,17 +199,81 @@ type PopupSpec struct {
 }
 
 // WindowSpec is everything NewWindow needs.
+// Display is one monitor.
+type Display struct {
+	// Name is the connector's name, or "Display <n>" where the system gives
+	// none.
+	Name string
+	// Bounds is the display's rectangle on the desktop and Work the part of it
+	// that panels and docks leave free.
+	Bounds, WorkArea placement.Rect
+	// Scale is physical pixels per logical pixel.
+	Scale   float32
+	Primary bool
+}
+
+// NameDisplays numbers each display the system left without a name: "Display
+// <n>", counting from 1 in the list's order.
+func NameDisplays(ds []Display) {
+	for i := range ds {
+		if ds[i].Name == "" {
+			ds[i].Name = "Display " + strconv.Itoa(i+1)
+		}
+	}
+}
+
+// DisplayLister is a backend that knows the monitors.
+type DisplayLister interface{ Displays() []Display }
+
+// MenuLooper is a backend whose system menus hold the event loop; it calls fn,
+// on the loop's thread, while one does.
+type MenuLooper interface{ SetMenuLoopHandler(fn func()) }
+
+// Hider is a window that can be taken off the screen without closing it.
+type Hider interface{ SetVisible(visible bool) error }
+
+// Gestures is a set of touchpad gesture kinds.
+type Gestures uint8
+
+// The gesture kinds.
+const (
+	GesturePinch Gestures = 1 << iota
+	GestureSwipe
+	GestureHold
+	GestureSmartMagnify
+)
+
+// GestureSource is a window that says which gestures it receives.
+type GestureSource interface{ Gestures() Gestures }
+
+// AppMenuSetter is a window that can tell the desktop where its menu bar is
+// served.
+type AppMenuSetter interface {
+	CanSetAppMenu() bool
+	SetAppMenu(service, path string)
+}
+
+// Minimizable is a window whose system may not offer minimizing.
+type Minimizable interface{ CanMinimize() bool }
+
+// CursorLocker is implemented by windows whose system may be unable to lock
+// the pointer.
+type CursorLocker interface{ CanLockCursor() bool }
+
 type WindowSpec struct {
+	// Transparent blends the window's pixels, premultiplied, with what is behind it.
+	Transparent bool
 	// ID is the number the program knows the window by; events carry it.
-	ID    int
+	ID    event.WindowID
 	Role  Role
 	Title string
 	// AppID is the application identifier: WM_CLASS on X11, app_id on Wayland.
 	AppID string
-	// Width and Height are the requested content size; physical pixels unless
-	// Logical is true.
-	Width, Height   int
-	Logical         bool
+	// Width and Height are the requested content size: logical pixels, or
+	// physical ones when Pixels is true.
+	Width, Height int
+	Pixels        bool
+	// The content size limits in logical pixels, 0 for none.
 	MinW, MinH      int
 	MaxW, MaxH      int
 	Resizable       bool
@@ -217,6 +285,8 @@ type WindowSpec struct {
 	Parent          Window
 	Placement       *placement.Window
 	WantServerFrame bool
+	// Icons are the window's icon from its first moment on screen.
+	Icons []Icon
 }
 
 // Icon is one window icon image, RGBA, 4 bytes per pixel, row-major.
@@ -252,7 +322,76 @@ const (
 	CursorResizeNESW
 	// CursorResizeNWSE is the diagonal resize arrow, top left to bottom right.
 	CursorResizeNWSE
+	// CursorContextMenu is the arrow with a menu (context-menu).
+	CursorContextMenu
+	// CursorHelp is the arrow with a question mark (help).
+	CursorHelp
+	// CursorProgress is the arrow with a busy indicator (progress).
+	CursorProgress
+	// CursorCell is the table cell cross (cell).
+	CursorCell
+	// CursorVerticalText is the sideways I-beam (vertical-text).
+	CursorVerticalText
+	// CursorAlias marks that a shortcut would be made (alias).
+	CursorAlias
+	// CursorCopy marks that a copy would be made (copy).
+	CursorCopy
+	// CursorNoDrop marks that dropping is not allowed here (no-drop).
+	CursorNoDrop
+	// CursorGrab is the open hand (grab).
+	CursorGrab
+	// CursorGrabbing is the closed hand (grabbing).
+	CursorGrabbing
+	// CursorAllScroll scrolls in every direction (all-scroll).
+	CursorAllScroll
+	// CursorColResize moves a column divider (col-resize).
+	CursorColResize
+	// CursorRowResize moves a row divider (row-resize).
+	CursorRowResize
+	// CursorResizeN resizes the top edge (n-resize).
+	CursorResizeN
+	// CursorResizeE resizes the right edge (e-resize).
+	CursorResizeE
+	// CursorResizeS resizes the bottom edge (s-resize).
+	CursorResizeS
+	// CursorResizeW resizes the left edge (w-resize).
+	CursorResizeW
+	// CursorResizeNE resizes the top right corner (ne-resize).
+	CursorResizeNE
+	// CursorResizeNW resizes the top left corner (nw-resize).
+	CursorResizeNW
+	// CursorResizeSE resizes the bottom right corner (se-resize).
+	CursorResizeSE
+	// CursorResizeSW resizes the bottom left corner (sw-resize).
+	CursorResizeSW
+	// CursorZoomIn is the magnifier with a plus (zoom-in).
+	CursorZoomIn
+	// CursorZoomOut is the magnifier with a minus (zoom-out).
+	CursorZoomOut
 )
+
+var cursorNames = [...]string{"default", "text", "pointer", "crosshair", "move", "wait", "not-allowed", "ew-resize", "ns-resize", "nesw-resize", "nwse-resize", "context-menu", "help", "progress", "cell", "vertical-text", "alias", "copy", "no-drop", "grab", "grabbing", "all-scroll", "col-resize", "row-resize", "n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize", "zoom-in", "zoom-out"}
+
+// String returns the shape's CSS cursor keyword, such as "col-resize".
+func (c Cursor) String() string {
+	if c.Valid() {
+		return cursorNames[c]
+	}
+	return "Cursor(" + strconv.Itoa(int(c)) + ")"
+}
+
+// Valid reports whether c is one of the shapes.
+func (c Cursor) Valid() bool { return int(c) < len(cursorNames) }
+
+// ParseCursor returns the shape with the CSS cursor keyword name.
+func ParseCursor(name string) (Cursor, bool) {
+	for i, n := range cursorNames {
+		if n == name {
+			return Cursor(i), true
+		}
+	}
+	return CursorDefault, false
+}
 
 // TextInput describes the field the program is editing.
 type TextInput struct {
@@ -270,9 +409,9 @@ type TextInput struct {
 
 // Frame is one frame of pixels to present.
 type Frame struct {
-	// Pixels is BGRA with premultiplied alpha as little-endian 32-bit
+	// Pix is BGRA with premultiplied alpha as little-endian 32-bit
 	// words, Stride bytes per row.
-	Pixels        []byte
+	Pix           []byte
 	Width, Height int
 	Stride        int
 	// Damage lists the changed rectangles in pixels; nil means all of it.
@@ -290,6 +429,7 @@ type Handle struct {
 
 // State is a snapshot of a window's properties.
 type State struct {
+	Transparent, Hidden              bool
 	Title                            string
 	X, Y                             int
 	Width, Height                    int // content size in logical pixels
@@ -329,9 +469,10 @@ type Window interface {
 	SetTitle(title string)
 	// SetIcon sets the window icon; false when the window system has none.
 	SetIcon(icons []Icon, name string) bool
-	// RequestSize asks for a content size in logical pixels.
-	RequestSize(w, h int)
-	// SetSizeLimits sets the minimum and maximum content size; zero is none.
+	// Resize asks for a content size in logical pixels.
+	Resize(w, h int)
+	// SetSizeLimits sets the minimum and maximum content size in logical
+	// pixels; zero is none.
 	SetSizeLimits(minW, minH, maxW, maxH int)
 	// MoveTo asks for a desktop position in pixels; ErrUnsupported where
 	// programs cannot place windows.
@@ -383,16 +524,6 @@ type Clipboard interface {
 	Offered(sel int) ([]string, error)
 }
 
-// DataClipboard is implemented by clipboards that carry data of any media
-// type beside text.
-type DataClipboard interface {
-	// SetData replaces the selection's contents with the data of each media
-	// type.
-	SetData(sel int, items map[string][]byte) error
-	// Data returns the data of one media type, nil when there is none.
-	Data(sel int, mime string) ([]byte, error)
-}
-
 // Errors a backend returns.
 var (
 	// ErrUnsupported means the window system cannot do the operation.
@@ -401,15 +532,34 @@ var (
 	ErrClosed = sentinel("oneplatform: closed")
 	// ErrNoDisplay means no window system could be reached.
 	ErrNoDisplay = sentinel("oneplatform: no display available")
+	// ErrDragInProgress means a drag the program started has not ended.
+	ErrDragInProgress = sentinel("oneplatform: a drag is already running")
 )
 
-// sentinel is an error value that also matches ErrPlatform.
+// ErrBackendUnavailable means the backend asked for is not built for this
+// operating system.
+var ErrBackendUnavailable error = backendUnavailable{}
+
+type backendUnavailable struct{}
+
+func (backendUnavailable) Error() string {
+	return "oneplatform: backend not available on this system"
+}
+
+func (backendUnavailable) Is(target error) bool {
+	return target == errors.ErrUnsupported || target == ErrPlatform
+}
+
+// sentinel is an error value that also matches ErrPlatform, and
+// errors.ErrUnsupported when it is ErrUnsupported.
 type sentinel string
 
 func (s sentinel) Error() string { return string(s) }
 
 // Is reports that every sentinel is a platform error.
-func (s sentinel) Is(target error) bool { return target == ErrPlatform }
+func (s sentinel) Is(target error) bool {
+	return target == ErrPlatform || s == ErrUnsupported && target == errors.ErrUnsupported
+}
 
 // ErrPlatform is matched (errors.Is) by every error that reports a window
 // system condition: the typed errors below and the application errors of
@@ -422,8 +572,10 @@ type KeepAboveUnavailableError struct{ Message, Requirement string }
 
 func (e *KeepAboveUnavailableError) Error() string { return e.Message }
 
-// Unwrap returns ErrPlatform.
-func (e *KeepAboveUnavailableError) Unwrap() error { return ErrPlatform }
+// Unwrap returns ErrPlatform and errors.ErrUnsupported.
+func (e *KeepAboveUnavailableError) Unwrap() []error {
+	return []error{ErrPlatform, errors.ErrUnsupported}
+}
 
 // OverlayUnavailableError says overlay windows are not offered and no
 // fallback was asked for.
@@ -431,16 +583,20 @@ type OverlayUnavailableError struct{ Message string }
 
 func (e *OverlayUnavailableError) Error() string { return e.Message }
 
-// Unwrap returns ErrPlatform.
-func (e *OverlayUnavailableError) Unwrap() error { return ErrPlatform }
+// Unwrap returns ErrPlatform and errors.ErrUnsupported.
+func (e *OverlayUnavailableError) Unwrap() []error {
+	return []error{ErrPlatform, errors.ErrUnsupported}
+}
 
 // ActivationUnavailableError says the window system refused to focus a window.
 type ActivationUnavailableError struct{ Message, Requirement string }
 
 func (e *ActivationUnavailableError) Error() string { return e.Message }
 
-// Unwrap returns ErrPlatform.
-func (e *ActivationUnavailableError) Unwrap() error { return ErrPlatform }
+// Unwrap returns ErrPlatform and errors.ErrUnsupported.
+func (e *ActivationUnavailableError) Unwrap() []error {
+	return []error{ErrPlatform, errors.ErrUnsupported}
+}
 
 // MobileCapabilityError says a mobile host lacks something the program needs:
 // Capability names it and Expected what the host must provide.
@@ -450,8 +606,8 @@ func (e *MobileCapabilityError) Error() string {
 	return "mobile capability unavailable: " + e.Capability + " (expected " + e.Expected + ")"
 }
 
-// Unwrap returns ErrPlatform.
-func (e *MobileCapabilityError) Unwrap() error { return ErrPlatform }
+// Unwrap returns ErrPlatform and errors.ErrUnsupported.
+func (e *MobileCapabilityError) Unwrap() []error { return []error{ErrPlatform, errors.ErrUnsupported} }
 
 // TextInputUnavailableError says on-screen text input is not available; it is
 // a MobileCapabilityError.
@@ -493,33 +649,25 @@ type DMABufFrame struct {
 	Release func()
 }
 
-// MenuBarItem is one entry of a window's menu bar menu.
-type MenuBarItem struct {
-	// ID is reported to the callback when the item is chosen; empty for
-	// separators and for items that open a submenu.
-	ID string
-	// Label is the text; a & marks the mnemonic letter and && is a literal &.
-	Label string
-	// Shortcut is a key combination such as "Ctrl+N". It is shown beside the
-	// label and runs the item.
-	Shortcut string
-	// Separator makes the entry a dividing line.
-	Separator bool
-	// Check gives the item a check mark that shows when Checked.
-	Check, Checked bool
-	// Disabled greys the item out; its shortcut does nothing.
-	Disabled bool
-	// Children are the entries of a submenu.
-	Children []MenuBarItem
+// ContextMenuer is implemented by backends whose system draws popup menus.
+type ContextMenuer interface {
+	ContextMenuSupported() bool
+	// ShowContextMenu opens a validated menu at a window point without
+	// waiting for it, and later sends one event.ContextMenuClosed.
+	ShowContextMenu(items []menu.Item, x, y float32) error
+	// EndContextMenu closes the menu as if id was chosen; empty dismisses.
+	EndContextMenu(id string)
 }
 
-// MenuBarMenu is one top-level menu of a menu bar.
-type MenuBarMenu struct {
-	// Title is the text on the bar, with the same & markers as item labels.
-	Title string
-	// Items are the menu's entries.
-	Items []MenuBarItem
+// EditMenuer is implemented by backends with a floating text edit menu.
+type EditMenuer interface {
+	EditMenuSupported() bool
+	ShowEditMenu(anchor image.Rectangle) error
+	HideEditMenu()
 }
+
+// WindowMenuer is implemented by backends whose ShowWindowMenu can open one.
+type WindowMenuer interface{ WindowMenuSupported() bool }
 
 // MenuBarSetter is implemented by backends whose windows can carry a native
 // menu bar.
@@ -528,7 +676,17 @@ type MenuBarSetter interface {
 	// called with the item ID when the user chooses an item or presses its
 	// shortcut, on the window system's own thread. It returns ErrUnsupported
 	// for a window whose frame the program draws.
-	SetMenuBar(menus []MenuBarMenu, fire func(id string)) error
+	SetMenuBar(menus []menu.Menu, fire func(id string)) error
+}
+
+// MenuBarReader is implemented by backends that can read back a window's menu
+// bar and choose from it.
+type MenuBarReader interface {
+	// MenuBar returns the menus as set; nil when the window has no bar.
+	MenuBar() []menu.Menu
+	// ChooseMenuBarItem runs the enabled item at path, a menu's title then a
+	// label per level, as a click would, and reports whether there is one.
+	ChooseMenuBarItem(path []string) bool
 }
 
 // DMABufPresenter is implemented by backends that can show dma-buf frames.
@@ -551,7 +709,7 @@ type DMABufFormat struct {
 
 // ErrDMABufUnsupported means the session cannot import dma-bufs at all: no
 // zwp_linux_dmabuf_v1 on Wayland, no DRI3 1.2 on X11, or a backend without
-// GPU presentation. It matches ErrUnsupported and ErrPlatform too.
+// GPU presentation. It matches ErrUnsupported, errors.ErrUnsupported and ErrPlatform too.
 var ErrDMABufUnsupported error = dmabufUnsupported{}
 
 type dmabufUnsupported struct{}
@@ -559,7 +717,7 @@ type dmabufUnsupported struct{}
 func (dmabufUnsupported) Error() string { return "oneplatform: dma-buf import not supported" }
 
 func (dmabufUnsupported) Is(target error) bool {
-	return target == ErrUnsupported || target == ErrPlatform
+	return target == ErrUnsupported || target == errors.ErrUnsupported || target == ErrPlatform
 }
 
 // DMABufFormatLister is implemented by backends that can say which dma-buf
@@ -581,9 +739,48 @@ const (
 	ProgressPaused
 )
 
+// AppearanceWatcher is implemented by backends that read how the user set up
+// the system themselves.
+type AppearanceWatcher interface {
+	// WatchAppearance returns the settings as they are and where they come
+	// from, and calls changed, on a thread of the backend, when they differ.
+	// changed must not block.
+	WatchAppearance(changed func(appearance.Settings)) (now appearance.Settings, source string)
+}
+
 // TaskbarSetter is implemented by backends whose windows can show a badge and
 // progress on the application's icon. Arguments are already in range.
 type TaskbarSetter interface {
 	SetBadgeCount(n int) error
 	SetProgress(state ProgressState, value float64) error
+}
+
+// DropTarget is a [Window] that can receive drags from other programs.
+type DropTarget interface {
+	// SetAcceptDrops turns receiving on or off; off is the initial state.
+	SetAcceptDrops(on bool) error
+}
+
+// DragAvailability is a [DragStarter] and [DropTarget] on a system that may
+// lack drag and drop all the same.
+type DragAvailability interface {
+	CanStartDrag() bool
+	CanAcceptDrops() bool
+}
+
+// DragPicturer is a [DragStarter] that shows a picture under the pointer.
+type DragPicturer interface {
+	// SetDragPicture sets the picture of the next StartDrag, nil for none. The
+	// image is at the origin in physical pixels; hot is the point of it under
+	// the pointer.
+	SetDragPicture(img *image.RGBA, hot image.Point)
+}
+
+// DragStarter is a [Window] that can start a drag other programs can take. The
+// drag ends with one event.DragDone through the sink.
+type DragStarter interface {
+	// StartDrag offers data, keyed by MIME type, while a button is held.
+	StartDrag(data map[string][]byte, allowed event.DragAction) error
+	// CancelDrag ends the drag this window started, if it is still running.
+	CancelDrag()
 }

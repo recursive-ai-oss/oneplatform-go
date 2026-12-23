@@ -29,14 +29,14 @@ func recv[T any](t *testing.T, ch <-chan T) T {
 
 func TestSingleInstanceHandsOver(t *testing.T) {
 	addr := startBus(t)
-	one, err := shell.Acquire(ctx5(t), "org.example.My-App", nil, shell.WithInstanceBus(addr))
+	one, err := shell.Acquire(ctx5(t), "org.example.My-App", nil, shell.WithInstanceBusAddress(addr))
 	if err != nil || !one.Primary() {
 		t.Fatalf("first: %v primary=%v", err, one != nil && one.Primary())
 	}
 	if one.Path() != "/org/example/My_App" {
 		t.Fatalf("path %q", one.Path())
 	}
-	two, err := shell.Acquire(ctx5(t), "org.example.My-App", []string{"--flag", "plain"}, shell.WithInstanceBus(addr), shell.WithActivationToken("tok"))
+	two, err := shell.Acquire(ctx5(t), "org.example.My-App", []string{"--flag", "plain"}, shell.WithInstanceBusAddress(addr), shell.WithActivationToken("tok"))
 	if err != nil || two.Primary() {
 		t.Fatalf("second: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestSingleInstanceHandsOver(t *testing.T) {
 	if a.Kind != shell.ActivateRequest || len(a.Args) != 2 || a.Args[1] != "plain" || a.ActivationToken != "tok" {
 		t.Fatalf("activation %+v", a)
 	}
-	three, _ := shell.Acquire(ctx5(t), "org.example.My-App", []string{"file:///tmp/a", "x"}, shell.WithInstanceBus(addr))
+	three, _ := shell.Acquire(ctx5(t), "org.example.My-App", []string{"file:///tmp/a", "x"}, shell.WithInstanceBusAddress(addr))
 	a = recv(t, one.Events())
 	if a.Kind != shell.OpenRequest || len(a.URIs) != 1 || a.URIs[0] != "file:///tmp/a" {
 		t.Fatalf("open %+v", a)
@@ -52,7 +52,7 @@ func TestSingleInstanceHandsOver(t *testing.T) {
 	_ = three
 	// Releasing frees the name for the next claim.
 	one.Close()
-	four, err := shell.Acquire(ctx5(t), "org.example.My-App", nil, shell.WithInstanceBus(addr))
+	four, err := shell.Acquire(ctx5(t), "org.example.My-App", nil, shell.WithInstanceBusAddress(addr))
 	if err != nil || !four.Primary() {
 		t.Fatalf("after release: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestSingleInstanceHandsOver(t *testing.T) {
 }
 
 func TestSingleInstanceRejectsBadID(t *testing.T) {
-	_, err := shell.Acquire(ctx5(t), "not a bus name", nil, shell.WithInstanceBus("unix:path=/nonexistent"))
+	_, err := shell.Acquire(ctx5(t), "not a bus name", nil, shell.WithInstanceBusAddress("unix:path=/nonexistent"))
 	if !errors.Is(err, shell.ErrInvalidID) {
 		t.Fatalf("err = %v", err)
 	}
@@ -140,19 +140,19 @@ func fakeNotifications(t *testing.T, addr string) (calls chan []any, c *dbus.Con
 func TestLegacyNotifications(t *testing.T) {
 	addr := startBus(t)
 	calls, srv := fakeNotifications(t, addr)
-	d, err := shell.Open(ctx5(t), shell.WithBusAddress(addr))
+	d, err := shell.Open(ctx5(t), shell.WithBusAddress(addr), shell.WithAppName("myapp"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	b, err := d.NotificationBackend(ctx5(t), "myapp")
+	b, err := d.NotificationBackend(ctx5(t))
 	if err != nil || b != shell.BackendFreedesktop {
 		t.Fatalf("backend %v %v", b, err)
 	}
-	if caps, err := d.Capabilities(ctx5(t)); err != nil || len(caps) != 2 {
+	if caps, err := d.NotificationCapabilities(ctx5(t)); err != nil || len(caps) != 2 {
 		t.Fatalf("capabilities %v %v", caps, err)
 	}
-	evs, _ := d.NotificationEvents(ctx5(t))
+	evs := d.NotificationEvents()
 	n := shell.Notification{ID: "n1", Title: "T", Urgency: shell.UrgencyUrgent, Actions: []shell.NotificationAction{{ID: "yes", Label: "Yes"}}}
 	if err := d.Notify(ctx5(t), n); err != nil {
 		t.Fatal(err)
@@ -220,6 +220,7 @@ func TestFileDialogRequestFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	srv.RequestName(ctx5(t), portalBackendName, 0)
 	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
 	defer d.Close()
 	sel, err := d.OpenFile(ctx5(t), shell.FileDialog{Title: "T", StartDir: "/var/tmp", CurrentFilter: -1,
@@ -262,9 +263,12 @@ func TestFileDialogCancelledContextClosesRequest(t *testing.T) {
 	srv.Export("/req/one", dbus.Interface{Name: "org.freedesktop.portal.Request",
 		Methods: []dbus.Method{{Name: "Close", Handler: func(*dbus.Message) ([]any, error) { closed <- struct{}{}; return nil, nil }}}})
 	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	srv.RequestName(ctx5(t), portalBackendName, 0)
 	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
 	defer d.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	// When the caller gives up, not a limit on what is checked: long enough for
+	// the portal to have answered with its own handle on a busy machine.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err := d.OpenFile(ctx, shell.FileDialog{CurrentFilter: -1})
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -273,6 +277,47 @@ func TestFileDialogCancelledContextClosesRequest(t *testing.T) {
 	select {
 	case <-closed:
 	case <-time.After(3 * time.Second):
+		t.Fatal("the pending request was not closed at the portal")
+	}
+}
+
+func TestCancelBeforeThePortalAnswersClosesTheRequest(t *testing.T) {
+	addr := startBus(t)
+	srv := dial(t, addr)
+	ctx, cancel := context.WithCancel(ctx5(t))
+	defer cancel()
+	closed, returned := make(chan struct{}, 1), make(chan struct{})
+	err := srv.Export("/org/freedesktop/portal/desktop", dbus.Interface{
+		Name: "org.freedesktop.portal.FileChooser",
+		Methods: []dbus.Method{{Name: "OpenFile", In: []dbus.Arg{{Signature: "s"}, {Signature: "s"}, {Signature: "a{sv}"}}, Out: []dbus.Arg{{Signature: "o"}},
+			Handler: func(m *dbus.Message) ([]any, error) {
+				var parent, title string
+				var opts map[string]dbus.Variant
+				m.Store(&parent, &title, &opts)
+				tok, _ := opts["handle_token"].Value.(string)
+				path := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + replaceDots(m.Sender[1:]) + "/" + tok)
+				srv.Export(path, dbus.Interface{Name: "org.freedesktop.portal.Request",
+					Methods: []dbus.Method{{Name: "Close", Handler: func(*dbus.Message) ([]any, error) { closed <- struct{}{}; return nil, nil }}}})
+				cancel()
+				<-returned // no answer while the caller is still there
+				return []any{path}, nil
+			}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	srv.RequestName(ctx5(t), portalBackendName, 0)
+	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
+	defer d.Close()
+	_, err = d.OpenFile(ctx, shell.FileDialog{CurrentFilter: -1})
+	close(returned)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
 		t.Fatal("the pending request was not closed at the portal")
 	}
 }
@@ -319,7 +364,7 @@ func TestAutostart(t *testing.T) {
 			t.Fatalf("entry:\n%s", b)
 		}
 	}
-	if on, _ := shell.AutostartEnabled("org.example.App"); !on {
+	if state, _ := shell.AutostartState("org.example.App"); state != shell.AutostartOn {
 		t.Fatal("not enabled")
 	}
 	if err := shell.DisableAutostart("org.example.App"); err != nil {
@@ -330,15 +375,6 @@ func TestAutostart(t *testing.T) {
 	}
 	if err := shell.EnableAutostart(shell.Autostart{ID: "../x", Exec: "x"}); !errors.Is(err, shell.ErrInvalidID) {
 		t.Fatalf("path in id: %v", err)
-	}
-}
-
-func TestParentIdentifiers(t *testing.T) {
-	if got := shell.ParentX11(0x1a2b); got != "x11:1a2b" {
-		t.Fatalf("ParentX11 = %q", got)
-	}
-	if got := shell.ParentWayland("abc"); got != "wayland:abc" {
-		t.Fatalf("ParentWayland = %q", got)
 	}
 }
 
@@ -388,6 +424,7 @@ func TestShortcutSession(t *testing.T) {
 	srv.Export("/org/freedesktop/portal/desktop/session/test/s1", dbus.Interface{Name: "org.freedesktop.portal.Session",
 		Methods: []dbus.Method{{Name: "Close", Handler: func(*dbus.Message) ([]any, error) { return nil, nil }}}})
 	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	srv.RequestName(ctx5(t), portalBackendName, 0)
 
 	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
 	defer d.Close()
@@ -442,12 +479,13 @@ func TestPortalNotificationAction(t *testing.T) {
 			}},
 		}})
 	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	srv.RequestName(ctx5(t), portalBackendName, 0)
 	d, _ := shell.Open(ctx5(t), shell.WithBusAddress(addr))
 	defer d.Close()
-	if b, err := d.NotificationBackend(ctx5(t), ""); err != nil || b != shell.BackendPortal {
+	if b, err := d.NotificationBackend(ctx5(t)); err != nil || b != shell.BackendPortal {
 		t.Fatalf("backend %v %v", b, err)
 	}
-	evs, _ := d.NotificationEvents(ctx5(t))
+	evs := d.NotificationEvents()
 	if err := d.Notify(ctx5(t), shell.Notification{ID: "n1", Title: "Hi", Urgency: shell.UrgencyHigh, Icon: "dialog-information",
 		Actions: []shell.NotificationAction{{ID: "yes", Label: "Yes"}}, DefaultAction: "open"}); err != nil {
 		t.Fatal(err)
@@ -464,3 +502,50 @@ func TestPortalNotificationAction(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+// A dialog that names no parent takes the one WithParent gives; one that names
+// a parent keeps it.
+func TestFileDialogDefaultParent(t *testing.T) {
+	addr := startBus(t)
+	srv := dial(t, addr)
+	parents := make(chan string, 2)
+	err := srv.Export("/org/freedesktop/portal/desktop", dbus.Interface{
+		Name: "org.freedesktop.portal.FileChooser",
+		Methods: []dbus.Method{{Name: "OpenFile", In: []dbus.Arg{{Signature: "s"}, {Signature: "s"}, {Signature: "a{sv}"}}, Out: []dbus.Arg{{Signature: "o"}},
+			Handler: func(m *dbus.Message) ([]any, error) {
+				var parent, title string
+				var opts map[string]dbus.Variant
+				m.Store(&parent, &title, &opts)
+				parents <- parent
+				tok, _ := opts["handle_token"].Value.(string)
+				path := "/org/freedesktop/portal/desktop/request/" + replaceDots(m.Sender[1:]) + "/" + tok
+				go srv.EmitSignal(context.Background(), dbus.ObjectPath(path), "org.freedesktop.portal.Request", "Response",
+					uint32(1), map[string]dbus.Variant{})
+				return []any{dbus.ObjectPath(path)}, nil
+			}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.RequestName(ctx5(t), "org.freedesktop.portal.Desktop", 0)
+	srv.RequestName(ctx5(t), portalBackendName, 0)
+	d, err := shell.Open(ctx5(t), shell.WithBusAddress(addr), shell.WithParent(shell.ParentFunc(func() string { return "wayland:main" })))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, c := range []struct{ given, want string }{{"", "wayland:main"}, {"x11:2a", "x11:2a"}} {
+		// The answer is a cancelled dialog; only what was asked matters.
+		dlg := shell.FileDialog{CurrentFilter: -1}
+		if c.given != "" {
+			dlg.Parent = shell.ParentFunc(func() string { return c.given })
+		}
+		_, _ = d.OpenFile(ctx5(t), dlg)
+		if got := <-parents; got != c.want {
+			t.Errorf("parent_window %q, want %q", got, c.want)
+		}
+	}
+}
+
+// portalBackendName makes a stand-in portal look as if it had a backend.
+const portalBackendName = "org.freedesktop.impl.portal.desktop.test"

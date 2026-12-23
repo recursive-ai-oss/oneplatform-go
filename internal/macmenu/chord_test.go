@@ -55,3 +55,18 @@ func BenchmarkParseChord(b *testing.B) {
 		}
 	}
 }
+
+func TestFormatReadsBack(t *testing.T) {
+	for _, want := range []string{"Ctrl+N", "Ctrl+Shift+S", "MacCtrl+Ctrl+F", "Ctrl+Alt+F5", "Alt+Left", "Ctrl+,"} {
+		c, err := ParseChord(want, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Format(c.Equivalent, c.Mods.Cocoa()); got != want {
+			t.Errorf("Format of %q = %q", want, got)
+		}
+	}
+	if got := Format("", 1<<20); got != "" {
+		t.Errorf("no equivalent = %q", got)
+	}
+}

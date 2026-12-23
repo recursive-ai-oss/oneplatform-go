@@ -66,33 +66,43 @@ type wireSecret struct {
 type Option func(*config)
 
 type config struct {
-	conn     *dbus.Conn
-	windowID string
+	conn   *dbus.Conn
+	parent Parent
 }
 
 // WithConn makes the client use an existing session bus connection, which
 // [Client.Close] leaves open. By default [Open] dials the session bus itself.
 func WithConn(c *dbus.Conn) Option { return func(o *config) { o.conn = c } }
 
-// WithWindowID names the window the service's unlock prompt should be
-// attached to, in the form the specification gives: "x11:" and the window id
-// in hexadecimal, or "wayland:" and an exported handle. The default, empty, lets
-// the service place the prompt.
-func WithWindowID(id string) Option { return func(o *config) { o.windowID = id } }
+// Parent is the window the service's prompt belongs to. A
+// *oneplatform.Window is one.
+type Parent interface {
+	// PortalParent returns "x11:" and the window id in hexadecimal,
+	// "wayland:" and an exported handle, or "" for none: the window-id of
+	// Prompt in the Secret Service API.
+	PortalParent() string
+}
+
+// WithParent names the window the service's unlock prompt should be attached
+// to; it is asked for its handle each time a prompt is shown. By default the
+// service places the prompt.
+func WithParent(p Parent) Option { return func(o *config) { o.parent = p } }
 
 // Client is a session with the Secret Service.
 type Client struct {
-	conn     *dbus.Conn
-	ownConn  bool
-	session  dbus.ObjectPath
-	windowID string
+	conn    *dbus.Conn
+	ownConn bool
+	session dbus.ObjectPath
+	key     []byte // nil in a plain session
+	parent  Parent
 
 	mu     sync.Mutex
 	closed bool
 }
 
-// Open dials the session bus (unless [WithConn] gives a connection) and opens a
-// plain session with the Secret Service. It returns an error matching
+// Open dials the session bus (unless [WithConn] gives a connection) and opens
+// an encrypted session with the Secret Service (a plain one where the service
+// has no key exchange). It returns an error matching
 // [ErrUnavailable] when there is no bus or no service, and [ErrUnsupported]
 // outside Linux.
 func Open(ctx context.Context, opts ...Option) (*Client, error) {
@@ -103,7 +113,7 @@ func Open(ctx context.Context, opts ...Option) (*Client, error) {
 	for _, o := range opts {
 		o(&cfg)
 	}
-	c := &Client{conn: cfg.conn, windowID: cfg.windowID}
+	c := &Client{conn: cfg.conn, parent: cfg.parent}
 	if c.conn == nil {
 		conn, err := dbus.DialSession(ctx)
 		if err != nil {
@@ -111,19 +121,9 @@ func Open(ctx context.Context, opts ...Option) (*Client, error) {
 		}
 		c.conn, c.ownConn = conn, true
 	}
-	in, err := dbus.MakeVariant("")
-	if err != nil {
-		return nil, err
-	}
-	reply, err := c.svc().Call(ctx, svcIface+".OpenSession", "plain", in)
-	if err != nil {
+	if err := c.openSession(ctx); err != nil {
 		c.release()
 		return nil, c.wrap(err)
-	}
-	var out dbus.Variant
-	if err := reply.Store(&out, &c.session); err != nil {
-		c.release()
-		return nil, fmt.Errorf("secret: OpenSession reply: %w", err)
 	}
 	return c, nil
 }
@@ -167,7 +167,7 @@ func (c *Client) check() error {
 
 func isNoService(err error) bool {
 	var de *dbus.Error
-	return errors.As(err, &de) && (de.Name == dbus.ErrNameServiceUnknown || de.Name == dbus.ErrNameNameHasNoOwner)
+	return errors.As(err, &de) && (de.Name == dbus.ErrorNameServiceUnknown || de.Name == dbus.ErrorNameNameHasNoOwner)
 }
 
 // wrap turns "the service is not there" into ErrUnavailable and leaves other
@@ -212,6 +212,16 @@ func (c *Client) Search(ctx context.Context, attrs map[string]string) ([]Item, e
 		}
 	}
 	return items, nil
+}
+
+// identifies reports whether attrs narrow a search to something meant.
+func identifies(attrs map[string]string) bool {
+	for _, v := range attrs {
+		if v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func attrsOrEmpty(m map[string]string) map[string]string {
@@ -279,7 +289,11 @@ func (c *Client) Secret(ctx context.Context, item Item) (Secret, error) {
 			if err := reply.Store(&ws); err != nil {
 				return Secret{}, fmt.Errorf("secret: GetSecret reply: %w", err)
 			}
-			return Secret{Value: ws.Value, ContentType: ws.ContentType}, nil
+			value, err := c.unseal(ws.Parameters, ws.Value)
+			if err != nil {
+				return Secret{}, fmt.Errorf("secret: GetSecret reply: %w", err)
+			}
+			return Secret{Value: value, ContentType: ws.ContentType}, nil
 		}
 		var de *dbus.Error
 		if errors.As(err, &de) && de.Name == "org.freedesktop.Secret.Error.IsLocked" {
@@ -297,7 +311,11 @@ func (c *Client) Secret(ctx context.Context, item Item) (Secret, error) {
 
 // Lookup returns the secret of the first item whose attributes include attrs,
 // or [ErrNotFound]. A locked keyring is unlocked first (see [Client.Unlock]).
+// Without a non-empty attribute value it fails with [ErrAttributes].
 func (c *Client) Lookup(ctx context.Context, attrs map[string]string) (Secret, error) {
+	if !identifies(attrs) {
+		return Secret{}, ErrAttributes
+	}
 	items, err := c.Search(ctx, attrs)
 	if err != nil {
 		return Secret{}, err
@@ -359,7 +377,11 @@ func (c *Client) runPrompt(ctx context.Context, prompt dbus.ObjectPath) error {
 	}
 	defer sub.Close(context.Background())
 	obj := c.conn.Object(svcName, prompt)
-	if _, err := obj.Call(ctx, promptIfc+".Prompt", c.windowID); err != nil {
+	window := ""
+	if c.parent != nil {
+		window = c.parent.PortalParent()
+	}
+	if _, err := obj.Call(ctx, promptIfc+".Prompt", window); err != nil {
 		return c.wrap(err)
 	}
 	select {
@@ -394,6 +416,8 @@ func WithContentType(t string) StoreOption { return func(s *storeConfig) { s.con
 // Store saves value in the default collection under label, findable by attrs. It
 // unlocks the collection first when needed, and replaces an item with the same
 // attributes unless [WithReplace](false) is given. It returns the stored item.
+// Replacing (the default) needs a non-empty attribute value, else it fails
+// with [ErrAttributes].
 func (c *Client) Store(ctx context.Context, label string, attrs map[string]string, value []byte, opts ...StoreOption) (Item, error) {
 	if err := c.check(); err != nil {
 		return Item{}, err
@@ -401,6 +425,10 @@ func (c *Client) Store(ctx context.Context, label string, attrs map[string]strin
 	cfg := storeConfig{replace: true, contentType: "text/plain"}
 	for _, o := range opts {
 		o(&cfg)
+	}
+	// Replacing "the item with these attributes" must not pick one at will.
+	if cfg.replace && !identifies(attrs) {
+		return Item{}, ErrAttributes
 	}
 	coll, err := c.defaultCollection(ctx)
 	if err != nil {
@@ -417,7 +445,11 @@ func (c *Client) Store(ctx context.Context, label string, attrs map[string]strin
 		itemLabelProp: {Sig: "s", Value: label},
 		itemAttrsProp: attrVar,
 	}
-	sec := wireSecret{Session: c.session, Parameters: []byte{}, Value: nonNil(value), ContentType: cfg.contentType}
+	parameters, data, err := c.seal(value)
+	if err != nil {
+		return Item{}, err
+	}
+	sec := wireSecret{Session: c.session, Parameters: parameters, Value: data, ContentType: cfg.contentType}
 	reply, err := c.conn.Object(svcName, coll).Call(ctx, collIface+".CreateItem", props, sec, cfg.replace)
 	if err != nil {
 		return Item{}, c.wrap(err)
@@ -491,7 +523,13 @@ func (c *Client) defaultCollection(ctx context.Context) (dbus.ObjectPath, error)
 // Delete removes every item whose attributes include attrs and reports how many it removed. It
 // unlocks the keyring first when needed; an item that cannot be deleted stops the call with its
 // error.
+// Without a non-empty attribute value it deletes nothing and fails with
+// [ErrAttributes].
 func (c *Client) Delete(ctx context.Context, attrs map[string]string) (int, error) {
+	// A search without attributes finds every item of every program.
+	if !identifies(attrs) {
+		return 0, ErrAttributes
+	}
 	items, err := c.Search(ctx, attrs)
 	if err != nil {
 		return 0, err

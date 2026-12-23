@@ -1,7 +1,7 @@
 // Command wlgen generates package wayland's protocol bindings from Wayland
 // protocol XML files.
 //
-//	wlgen -in wayland/xml -out wayland -pkg wayland
+//	wlgen -in internal/wayland/xml -out internal/wayland -pkg wayland
 //
 // Every *.xml file in -in becomes proto_<name>.go in -out; output is
 // deterministic and gofmt'd.

@@ -45,6 +45,27 @@ TEXT captureFlag<>(SB),NOSPLIT|NOFRAME,$0
 	LDP.P 32(RSP), (R29, R30)
 	RET
 
+// captureError(block, object)
+TEXT captureError<>(SB),NOSPLIT|NOFRAME,$0
+	STP.W (R29, R30), -32(RSP)
+	MOVD RSP, R29
+	MOVD R19, 16(RSP)
+	MOVD R0, R19
+	MOVD R1, 32(R19)
+	MOVD ZR, 40(R19)
+	MOVD R1, R0
+	BL opdl_retain(SB)
+	ADD $48, R19, R3
+	MOVD $1, R4
+	STLR R4, (R3)
+	MOVD 16(RSP), R19
+	LDP.P 32(RSP), (R29, R30)
+	RET
+
+TEXT ·captureErrorAddr(SB),NOSPLIT,$0-8
+	MOVD $captureError<>(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
 TEXT ·captureObjectsAddr(SB),NOSPLIT,$0-8
 	MOVD $captureObjects<>(SB), R0
 	MOVD R0, ret+0(FP)

@@ -2,8 +2,6 @@
 
 package windows
 
-import "unsafe"
-
 var (
 	pImmGetContext            = lazy(imm32, "ImmGetContext")
 	pImmReleaseContext        = lazy(imm32, "ImmReleaseContext")
@@ -35,7 +33,7 @@ func IMEString(ctx uintptr, kind uint32) string {
 		return ""
 	}
 	buf := make([]uint16, size/2+1)
-	pImmGetCompositionStringW.Call(ctx, uintptr(kind), ptr(unsafe.Pointer(&buf[0])), uintptr(size))
+	pImmGetCompositionStringW.invoke(val(ctx), val(uintptr(kind)), elems(buf), val(uintptr(size)))
 	return FromUTF16(buf[:size/2])
 }
 
@@ -46,13 +44,40 @@ func IMECursor(ctx uintptr) int {
 	return int(int16(n))
 }
 
+// IMETargetClause returns the clause of the composition string the input method
+// is converting, in UTF-16 units, from the attribute of each unit
+// (GCS_COMPATTR); ok is false when no clause is the target
+// (https://learn.microsoft.com/windows/win32/intl/composition-string).
+func IMETargetClause(ctx uintptr) (start, end int, ok bool) {
+	n, _ := pImmGetCompositionStringW.Call(ctx, GCS_COMPATTR, 0, 0)
+	size := int32(n)
+	if size <= 0 || size > maxIMEString {
+		return 0, 0, false
+	}
+	buf := make([]byte, size)
+	pImmGetCompositionStringW.invoke(val(ctx), val(GCS_COMPATTR), elems(buf), val(uintptr(size)))
+	return targetClause(buf)
+}
+
+// targetClause is the first run of units marked ATTR_TARGET_CONVERTED (1) or
+// ATTR_TARGET_NOTCONVERTED (3).
+func targetClause(attr []byte) (start, end int, ok bool) {
+	target := func(a byte) bool { return a == 1 || a == 3 }
+	for start < len(attr) && !target(attr[start]) {
+		start++
+	}
+	for end = start; end < len(attr) && target(attr[end]); end++ {
+	}
+	return start, end, end > start
+}
+
 // SetIMEWindows places the composition and candidate windows at a client point
 // (https://learn.microsoft.com/windows/win32/api/imm/nf-imm-immsetcandidatewindow).
 func SetIMEWindows(ctx uintptr, p Point, caret Rect) {
 	cf := CompositionForm{Style: CFS_POINT, Current: p}
-	pImmSetCompositionWindow.Call(ctx, ptr(unsafe.Pointer(&cf)))
+	pImmSetCompositionWindow.invoke(val(ctx), ref(&cf))
 	cd := CandidateForm{Index: 0, Style: CFS_CANDIDATEPOS, Current: Point{caret.Left, caret.Bottom}}
-	pImmSetCandidateWindow.Call(ctx, ptr(unsafe.Pointer(&cd)))
+	pImmSetCandidateWindow.invoke(val(ctx), ref(&cd))
 }
 
 // EnableIME attaches (true) or detaches the default input context of a window

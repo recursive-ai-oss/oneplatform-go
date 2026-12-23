@@ -7,16 +7,19 @@ import (
 	"syscall/js"
 )
 
-// WebSocket states, the values of WebSocket.readyState.
+// ReadyState is a socket's state, the values of WebSocket.readyState.
+type ReadyState int
+
+// The states of a [WebSocket].
 const (
 	// Connecting means the handshake is under way.
-	Connecting = 0
+	Connecting ReadyState = 0
 	// Open means messages can flow.
-	Open = 1
+	Open ReadyState = 1
 	// Closing means a close was started.
-	Closing = 2
+	Closing ReadyState = 2
 	// Closed means the socket is closed or never opened.
-	Closed = 3
+	Closed ReadyState = 3
 )
 
 const (
@@ -35,7 +38,7 @@ type WebSocket struct {
 	recv    [][]byte
 	bytes   int
 	dropped int
-	state   int
+	state   ReadyState
 	code    int
 }
 
@@ -73,7 +76,7 @@ func jsError(r any) error {
 	return ErrNotOpen
 }
 
-func (s *WebSocket) set(state, code int, withCode bool) {
+func (s *WebSocket) set(state ReadyState, code int, withCode bool) {
 	s.mu.Lock()
 	s.state = state
 	if withCode {
@@ -103,7 +106,7 @@ func (s *WebSocket) message(d js.Value) {
 
 // State returns Connecting, Open, Closing or Closed. It reads the browser's
 // value, so a close the page has not yet reported shows too.
-func (s *WebSocket) State() int { return s.ws.Get("readyState").Int() }
+func (s *WebSocket) State() ReadyState { return ReadyState(s.ws.Get("readyState").Int()) }
 
 // CloseCode returns the close code once Closed (1000 normal, 1006 when the
 // connection failed), and 0 before.

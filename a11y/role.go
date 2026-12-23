@@ -126,6 +126,8 @@ const (
 	RoleSearch
 	// RoleForm is a form (form).
 	RoleForm
+	// RoleRowGroup is a table's header, body or footer (rowgroup).
+	RoleRowGroup
 	roleCount
 )
 
@@ -136,7 +138,7 @@ var roleNames = [roleCount]string{
 	"MenuItemCheckBox", "MenuItemRadio", "Slider", "SpinButton", "ProgressBar", "Meter", "Tab", "TabList",
 	"TabPanel", "Table", "Row", "Cell", "ColumnHeader", "RowHeader", "Tree", "TreeItem", "Toolbar", "Separator",
 	"ScrollBar", "Tooltip", "Dialog", "AlertDialog", "Alert", "Status", "Navigation", "Main", "Banner",
-	"ContentInfo", "Complementary", "Region", "Search", "Form",
+	"ContentInfo", "Complementary", "Region", "Search", "Form", "RowGroup",
 }
 
 // Valid reports whether r is one of the defined roles.
@@ -208,10 +210,19 @@ const (
 	StateModal
 	// StateSelectable means the node can be selected.
 	StateSelectable
+	// StateHasPopup means activating or typing in the node opens a popup such
+	// as a menu or a list (aria-haspopup).
+	StateHasPopup
+	// StateHorizontal and StateVertical say which way a slider, scroll bar,
+	// separator, list or toolbar runs; neither means it is not known or does
+	// not matter.
+	StateHorizontal
+	StateVertical
 )
 
 var stateNames = [...]string{"Focusable", "Focused", "Selected", "Checked", "Mixed", "Expandable", "Expanded",
-	"Disabled", "ReadOnly", "Required", "Invalid", "Busy", "Multiline", "Password", "Modal", "Selectable"}
+	"Disabled", "ReadOnly", "Required", "Invalid", "Busy", "Multiline", "Password", "Modal", "Selectable",
+	"HasPopup", "Horizontal", "Vertical"}
 
 // Has reports whether every flag of f is set in s.
 func (s States) Has(f States) bool { return s&f == f }
@@ -276,10 +287,13 @@ const (
 	ActionCollapse
 	// ActionSetSelection sets the selected text range; the request carries it in [ActionArgs].
 	ActionSetSelection
+	// ActionScrollIntoView scrolls whatever holds the node until it shows. A
+	// node lists it where there is something to scroll.
+	ActionScrollIntoView
 	actionCount
 )
 
-var actionNames = [actionCount]string{"Press", "Focus", "Increment", "Decrement", "SetValue", "Expand", "Collapse", "SetSelection"}
+var actionNames = [actionCount]string{"Press", "Focus", "Increment", "Decrement", "SetValue", "Expand", "Collapse", "SetSelection", "ScrollIntoView"}
 
 // String returns the action's name, such as "Press".
 func (a Action) String() string {

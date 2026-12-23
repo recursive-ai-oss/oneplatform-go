@@ -19,6 +19,7 @@ var ErrTooManyPads = errors.New("gamepad: too many pads")
 
 // Pad is a connected pad: its name and its standard-layout state.
 type Pad struct {
+	// ID names the pad while it is connected; Name is what the device reports.
 	ID   PadID
 	Name string
 	// Mapped says the pad was identified (a database mapping or the platform's

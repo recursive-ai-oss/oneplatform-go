@@ -3,8 +3,8 @@
 package wl
 
 import (
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/keys"
-	"recursiveai.org/go/oneplatform/wayland"
 )
 
 // Output is one monitor as the compositor describes it.
@@ -51,6 +51,7 @@ func (d *Display) addOutput(g wayland.Global) error {
 		for _, w := range d.windows {
 			w.outputsChanged()
 		}
+		d.notifyOutputs()
 	})
 	d.outputs = append(d.outputs, o)
 	return nil

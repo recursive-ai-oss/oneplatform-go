@@ -15,12 +15,15 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"recursiveai.org/go/oneplatform/appearance"
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/winshare"
 	"recursiveai.org/go/oneplatform/keys"
 	"recursiveai.org/go/oneplatform/placement"
 
@@ -37,25 +40,32 @@ const (
 	controlClass = "OnePlatform.Control"
 )
 
-// maxQueuedEvents bounds events waiting for Pump; the oldest mouse motion is
-// dropped first when a program stops pumping.
-const maxQueuedEvents = 1 << 16
+// task is work for the loop thread. A call has a goroutine waiting for it.
+type task struct {
+	run  func()
+	call bool
+}
 
 // be is one message loop thread with its windows.
 type be struct {
-	cfg    backend.Config
-	inst   uintptr
-	ctl    uintptr // message-only window that receives tasks
-	done   chan struct{}
-	closed atomic.Bool
+	cfg  backend.Config
+	inst uintptr
+	ctl  uintptr // message-only window that receives tasks
+	// watcher is a top-level window that is never shown: only such a window is
+	// sent the broadcasts about the screens.
+	watcher uintptr
+	done    chan struct{}
+	closed  atomic.Bool
 
 	taskMu sync.Mutex
-	tasks  []func()
+	tasks  []task
 
-	evMu   sync.Mutex
-	evs    []event.Event
-	notify chan struct{}
-	wake   chan struct{}
+	// closing is set once Close has been called.
+	closing atomic.Bool
+
+	// dragging is set while a drag the program started is running.
+	dragging atomic.Bool
+	in       *backend.Inbox
 
 	// Used only on the loop thread.
 	wins map[uintptr]*win
@@ -64,6 +74,17 @@ type be struct {
 	keyst   keys.State
 	clip    *clipboard
 	dpi     uint32
+	watch   backend.DisplayWatch
+	session session
+	// look is what lookChanged was last told; nil until the first read.
+	look        appearance.Settings
+	lookChanged func(appearance.Settings)
+	// taskbarList is the shell's ITaskbarList3, made on first use.
+	taskbarList uintptr
+	// buttonCreated is the "TaskbarButtonCreated" message.
+	buttonCreated uint32
+	// runOnWindow asks a window to run work queued for its thread.
+	runOnWindow uint32
 }
 
 // registry maps handles to their owners for the single window procedure.
@@ -79,7 +100,7 @@ var registry struct {
 }
 
 func newBackend(cfg backend.Config) (backend.Backend, error) {
-	b := &be{cfg: cfg, done: make(chan struct{}), notify: make(chan struct{}, 1), wake: make(chan struct{}, 1),
+	b := &be{cfg: cfg, done: make(chan struct{}), in: backend.NewInbox(),
 		wins: map[uintptr]*win{}}
 	ready := make(chan error, 1)
 	go b.run(ready)
@@ -111,6 +132,8 @@ func (b *be) run(ready chan<- error) {
 func (b *be) setup() error {
 	w32.SetPerMonitorDPIAwareV2() // fails harmlessly when a manifest decided already
 	b.inst = w32.ModuleHandle()
+	b.runOnWindow = winshare.Message()
+	b.buttonCreated = w32.RegisterWindowMessage("TaskbarButtonCreated")
 	registry.classes.Do(func() {
 		registry.proc = w32.NewCallback(dispatch)
 		registry.wins = map[uintptr]*win{}
@@ -131,21 +154,31 @@ func (b *be) setup() error {
 	if registry.classErr != nil {
 		return registry.classErr
 	}
+	var err error
+	if b.ctl, err = b.newControl(w32.HWND_MESSAGE, 0); err != nil {
+		return err
+	}
+	if b.watcher, err = b.newControl(0, w32.WS_POPUP); err != nil {
+		w32.DestroyWindow(b.ctl)
+		return err
+	}
+	b.watch.Changed(displays()) // what later news is compared with
+	b.dpi = w32.GetDpiForSystem()
+	b.clip = &clipboard{b: b}
+	return nil
+}
+
+// newControl makes a hidden window served by ctlProc.
+func (b *be) newControl(parent uintptr, style uint32) (uintptr, error) {
 	cn := w32.UTF16(controlClass)
 	registry.mu.Lock()
 	registry.pendingCtl = b
 	registry.mu.Unlock()
-	h, err := w32.CreateWindowEx(0, &cn[0], &cn[0], 0, 0, 0, 0, 0, w32.HWND_MESSAGE, 0, b.inst)
+	h, err := w32.CreateWindowEx(0, &cn[0], &cn[0], style, 0, 0, 0, 0, parent, 0, b.inst)
 	registry.mu.Lock()
 	registry.pendingCtl = nil
 	registry.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	b.ctl = h
-	b.dpi = w32.GetDpiForSystem()
-	b.clip = &clipboard{b: b}
-	return nil
+	return h, err
 }
 
 // dispatch is the one window procedure of the process.
@@ -166,6 +199,14 @@ func dispatch(h uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 	}
 	registry.mu.Unlock()
+	if msg == wmQueryEndSession || msg == wmEndSession {
+		if w != nil {
+			return w.b.endSession(msg, wp)
+		}
+		if c != nil {
+			return c.endSession(msg, wp)
+		}
+	}
 	switch {
 	case w != nil:
 		return w.proc(msg, wp, lp)
@@ -187,20 +228,44 @@ func (b *be) ctlProc(h uintptr, msg uint32, wp, lp uintptr) uintptr {
 			t := b.tasks[0]
 			b.tasks = b.tasks[1:]
 			b.taskMu.Unlock()
-			t()
+			t.run()
 		}
 	case msgQuit:
 		for _, w := range b.winList() {
 			w.destroy()
 		}
 		b.clip.release()
+		if b.taskbarList != 0 {
+			w32.Release(b.taskbarList)
+			b.taskbarList = 0
+		}
+		w32.DestroyWindow(b.watcher)
 		w32.DestroyWindow(h)
+		return 0
+	case wmSysColorChange, wmThemeChanged, wmColorizationChange:
+		if h == b.watcher {
+			b.checkLook()
+			return 0
+		}
+	case wmDisplayChange, wmSettingChange, w32.WM_DPICHANGED:
+		if h == b.watcher {
+			if msg == wmSettingChange {
+				b.checkLook()
+			}
+			b.checkDisplays()
+			return 0
+		}
+	case w32.WM_CLOSE:
+		// Ending a program closes its top-level windows; this one stays until
+		// the backend closes.
 		return 0
 	case w32.WM_DESTROY:
 		registry.mu.Lock()
 		delete(registry.ctls, h)
 		registry.mu.Unlock()
-		w32.PostQuitMessage(0)
+		if h == b.ctl {
+			w32.PostQuitMessage(0)
+		}
 		return 0
 	}
 	return w32.DefWindowProc(h, msg, wp, lp)
@@ -221,7 +286,7 @@ func (b *be) do(fn func()) bool {
 	}
 	done := make(chan struct{})
 	b.taskMu.Lock()
-	b.tasks = append(b.tasks, func() { fn(); close(done) })
+	b.tasks = append(b.tasks, task{func() { fn(); close(done) }, true})
 	b.taskMu.Unlock()
 	if !w32.PostMessage(b.ctl, msgTasks, 0, 0) {
 		return false
@@ -240,42 +305,38 @@ func (b *be) post(fn func()) {
 		return
 	}
 	b.taskMu.Lock()
-	b.tasks = append(b.tasks, fn)
+	b.tasks = append(b.tasks, task{run: fn})
 	b.taskMu.Unlock()
 	w32.PostMessage(b.ctl, msgTasks, 0, 0)
 }
 
-// emit queues an event for Pump. Called on the loop thread.
-func (b *be) emit(e event.Event) {
-	b.evMu.Lock()
-	if len(b.evs) >= maxQueuedEvents {
-		// A program that stopped pumping must not grow memory without bound:
-		// drop pointer motion first, then the oldest event.
-		kept := b.evs[:0]
-		for _, o := range b.evs {
-			if _, ok := o.(event.PointerMove); !ok {
-				kept = append(kept, o)
-			}
+// runCalls runs the queued calls, in order, and leaves the posted work. Called
+// on the loop thread.
+func (b *be) runCalls() {
+	for {
+		b.taskMu.Lock()
+		i := slices.IndexFunc(b.tasks, func(t task) bool { return t.call })
+		if i < 0 {
+			b.taskMu.Unlock()
+			return
 		}
-		b.evs = kept
-		if len(b.evs) >= maxQueuedEvents {
-			b.evs = b.evs[1:]
-		}
-	}
-	b.evs = append(b.evs, e)
-	b.evMu.Unlock()
-	select {
-	case b.notify <- struct{}{}:
-	default:
+		t := b.tasks[i]
+		b.tasks = slices.Delete(b.tasks, i, i+1)
+		b.taskMu.Unlock()
+		t.run()
 	}
 }
 
+// emit queues an event for Pump. Called on the loop thread.
+func (b *be) emit(e event.Event) { b.in.Put(e) }
+
 func (b *be) drain() int {
-	b.evMu.Lock()
-	evs := b.evs
-	b.evs = nil
-	b.evMu.Unlock()
+	evs := b.in.Take()
 	for _, e := range evs {
+		if a, ok := e.(applied); ok {
+			a.apply()
+			e = a.Event
+		}
 		if b.cfg.Sink != nil {
 			b.cfg.Sink(e)
 		}
@@ -291,38 +352,15 @@ func (b *be) Pump(ctx context.Context, timeout time.Duration) error {
 	if b.closed.Load() {
 		return backend.ErrClosed
 	}
-	select {
-	case <-b.wake:
-		return nil
-	default:
-	}
-	var tc <-chan time.Time
-	if timeout > 0 {
-		t := time.NewTimer(timeout)
-		defer t.Stop()
-		tc = t.C
-	}
-	select {
-	case <-b.notify:
+	err := b.in.Wait(ctx, timeout, b.done)
+	if ctx.Err() == nil {
 		b.drain()
-	case <-b.wake:
-	case <-tc:
-	case <-b.done:
-		b.drain()
-		return backend.ErrClosed
-	case <-ctx.Done():
-		return ctx.Err()
 	}
-	return nil
+	return err
 }
 
 // Wake makes a Pump in progress, or the next one, return.
-func (b *be) Wake() {
-	select {
-	case b.wake <- struct{}{}:
-	default:
-	}
-}
+func (b *be) Wake() { b.in.Wake() }
 
 // WorkAreas returns every monitor's work area, the primary first.
 func (b *be) WorkAreas() []placement.Rect {
@@ -342,6 +380,7 @@ func (b *be) Close() error {
 	if b.closed.Load() {
 		return nil
 	}
+	b.closing.Store(true)
 	w32.PostMessage(b.ctl, msgQuit, 0, 0)
 	select {
 	case <-b.done:

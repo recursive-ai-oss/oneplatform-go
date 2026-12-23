@@ -36,7 +36,7 @@ func (w *win) Present(f backend.Frame) error {
 	var err error
 	ns.Pool(func() {
 		var img uintptr
-		img, err = ns.NewImage(f.Pixels, f.Width, f.Height, stride, false)
+		img, err = ns.NewImage(f.Pix, f.Width, f.Height, stride, w.spec.Transparent)
 		if err != nil {
 			err = errors.New("oneplatform: the pixel buffer does not hold the frame")
 			return
@@ -56,6 +56,9 @@ func (w *win) Present(f backend.Frame) error {
 		ns.Send(w.pixels, "setContents:", img)
 		ns.Send(tx, "commit")
 		ns.Send(tx, "flush")
+		if w.spec.Transparent {
+			ns.Send(w.win, "invalidateShadow") // it follows the picture's alpha
+		}
 	})
 	return err
 }

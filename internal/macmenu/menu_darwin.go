@@ -194,6 +194,50 @@ func Choose(menu ns.ID, path []string) bool {
 	return false
 }
 
+// Read returns the entries of menu as they are now: label, shortcut, check
+// mark, whether enabled and submenus. Do is nil.
+func Read(menu ns.ID) []Item {
+	count := 0
+	return read(menu, 0, &count)
+}
+
+func read(menu ns.ID, depth int, count *int) []Item {
+	var out []Item
+	n := int(ns.Send(menu, "numberOfItems"))
+	for i := 0; i < n && *count < maxItems; i++ {
+		*count++
+		item := ns.Send(menu, "itemAtIndex:", uintptr(i))
+		if ns.Bool(item, "isSeparatorItem") {
+			out = append(out, Item{Separator: true})
+			continue
+		}
+		it := Item{Label: text(ns.Send(item, "title")), Disabled: !ns.Bool(item, "isEnabled"), Hidden: ns.Bool(item, "isHidden")}
+		if ns.Send(item, "state") == 1 { // NSControlStateValueOn
+			it.Check, it.Checked = true, true
+		}
+		if key := text(ns.Send(item, "keyEquivalent")); key != "" {
+			it.Shortcut = Format(key, uint(ns.Send(item, "keyEquivalentModifierMask")))
+		}
+		if sub := ns.Send(item, "submenu"); sub != 0 && depth < maxDepth {
+			it.Children = read(sub, depth+1, count)
+			// A bar item's own title is empty when only its submenu has one.
+			if it.Label == "" {
+				it.Label = text(ns.Send(sub, "title"))
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+func text(s ns.ID) string {
+	v, err := ns.GoString(s, 1024)
+	if err != nil {
+		return ""
+	}
+	return v
+}
+
 // The application's menu bar: the application menu, then the menus of the
 // window in front, or the program's own.
 var (
@@ -211,8 +255,8 @@ func AppName() string {
 	return filepath.Base(os.Args[0])
 }
 
-// EnsureMain installs the menu bar with the standard application menu (About,
-// Hide, Hide Others, Show All and Quit) unless it is there already. Quit sends
+// EnsureMain installs the menu bar with the application menu (Hide, Enter
+// Full Screen and Quit) unless it is there already. Quit sends
 // terminate:, which the application delegate turns into a request to quit.
 func EnsureMain() {
 	if main != 0 {
@@ -228,11 +272,8 @@ func EnsureMain() {
 		ns.Send(app, "addItem:", it)
 		ns.Release(it)
 	}
-	add("About "+name, "orderFrontStandardAboutPanel:", "", 0)
-	ns.Send(app, "addItem:", separator())
 	add("Hide "+name, "hide:", "h", Command)
-	add("Hide Others", "hideOtherApplications:", "h", Command|Option)
-	add("Show All", "unhideAllApplications:", "", 0)
+	add("Enter Full Screen", "toggleFullScreen:", "f", Control|Command)
 	ns.Send(app, "addItem:", separator())
 	add("Quit "+name, "terminate:", "q", Command)
 

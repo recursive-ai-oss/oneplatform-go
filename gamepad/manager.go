@@ -1,7 +1,8 @@
 package gamepad
 
 import (
-	"errors"
+	"recursiveai.org/go/oneplatform/internal/errs"
+
 	"io"
 	"math"
 	"sync"
@@ -10,8 +11,9 @@ import (
 )
 
 // ErrUnsupportedPlatform is returned by [NewManager] on systems whose gamepad
-// devices this package does not read (everything but Linux so far).
-var ErrUnsupportedPlatform = errors.New("gamepad: reading devices is not supported on this system")
+// devices this package does not read (everything but Linux, Windows and
+// macOS).
+var ErrUnsupportedPlatform = errs.Unsupported("gamepad: reading devices is not supported on this system")
 
 // ManagerOption changes how [NewManager] works.
 type ManagerOption func(*managerConfig)
@@ -51,7 +53,12 @@ type rumbler interface {
 // GUID, else the kernel's standard layout applies (Linux Gamepad
 // Specification). Devices that cannot be opened yet (permissions are set a
 // moment after a device appears) are retried when their permissions change and
-// on [Manager.Rescan].
+// on [Manager.Rescan]. On Windows it reads XInput's four controllers.
+//
+// On macOS it reads the GameController framework, which asks for no
+// permission and already has every pad on the standard layout, so the mapping
+// database is not consulted and no pad rumbles. The framework finds pads and
+// takes in their input while the main run loop turns (an App that pumps).
 //
 // All methods are safe for concurrent use. Events arrive on [Manager.Events];
 // state is always current in [Manager.Pad], so a program that polls once a
@@ -91,7 +98,7 @@ func NewManager(opts ...ManagerOption) (*Manager, error) {
 	}
 	m.db = m.cfg.db
 	if m.db == nil {
-		m.db = NewDatabase("Linux")
+		m.db = NewDatabase(Platform())
 	}
 	m.events = make(chan Event, m.cfg.backlog)
 	if err := m.startBackend(); err != nil {

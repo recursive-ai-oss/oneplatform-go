@@ -3,6 +3,8 @@
 package darwin
 
 import (
+	"errors"
+	"image"
 	"math"
 	"slices"
 
@@ -12,6 +14,7 @@ import (
 	"recursiveai.org/go/oneplatform/placement"
 
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
+	"recursiveai.org/go/oneplatform/internal/macgesture"
 )
 
 // maxWindowDim bounds a requested window size in points.
@@ -39,6 +42,10 @@ const (
 	behaviorFullPrimary = 1 << 7
 	behaviorFullAux     = 1 << 8
 
+	// fullscreenSettle is the pause, in seconds, before a fullscreen toggle
+	// that follows another.
+	fullscreenSettle = 0.1
+
 	trackEnteredExited = 0x01
 	trackMoved         = 0x02
 	trackCursorUpdate  = 0x04
@@ -49,7 +56,7 @@ const (
 // win is one window. Main thread only.
 type win struct {
 	b     *be
-	id    int
+	id    event.WindowID
 	spec  backend.WindowSpec
 	owner *win
 
@@ -59,6 +66,9 @@ type win struct {
 
 	title  string
 	closed bool
+
+	dragImage *image.RGBA // of the next drag
+	dragHot   image.Point
 	// The last state reported in events.
 	w, h, x, y int
 	scale      float64
@@ -70,8 +80,11 @@ type win struct {
 	posInParent               [2]int
 	keepAbove, clickThrough   bool
 	fsBusy, fsWant            bool // a fullscreen animation and the state wanted after it
+	fsShown                   bool // the state the last animation ended in
 	cursor                    backend.Cursor
 	cursorHidden, cursorOff   bool
+	hidden                    bool
+	pinch                     macgesture.Pinch
 	locked, lockedNow, inside bool
 	lastX, lastY              float32
 	haveLast                  bool
@@ -84,7 +97,7 @@ type win struct {
 	resizeEdge                int
 	resizeMouse               ns.Point
 	resizeFrame               ns.Rect
-	minW, minH, maxW, maxH    int
+	limits                    backend.Limits
 	a11y                      *a11yBridge
 }
 
@@ -107,8 +120,7 @@ func (b *be) NewWindow(s backend.WindowSpec) (backend.Window, error) {
 }
 
 func (b *be) create(s backend.WindowSpec) (*win, error) {
-	w := &win{b: b, id: s.ID, spec: s, title: s.Title, popup: s.Role == backend.Popup,
-		minW: s.MinW, minH: s.MinH, maxW: s.MaxW, maxH: s.MaxH}
+	w := &win{b: b, id: s.ID, spec: s, title: s.Title, popup: s.Role == backend.Popup, limits: s.Limits()}
 	if p, ok := s.Parent.(*win); ok && p != nil && !p.closed {
 		w.owner = p
 	}
@@ -123,7 +135,7 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 		scale = 1
 	}
 	width, height := float64(s.Width), float64(s.Height)
-	if !s.Logical {
+	if s.Pixels {
 		width, height = width/scale, height/scale
 	}
 	if s.Placement != nil && s.Placement.Width > 0 && s.Placement.Height > 0 {
@@ -133,7 +145,7 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 
 	style := uintptr(styleBorderless)
 	if s.Role == backend.Toplevel || s.Role == backend.Dialog {
-		if s.Decorations != backend.DecorNone && b.cfg.ServerDecorations {
+		if s.Decorations != backend.DecorNone {
 			style = styleTitled | styleClosable | styleMiniaturizable
 		} else {
 			style = styleMiniaturizable
@@ -167,7 +179,17 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	// A layer-hosting view: the layer is set before the view wants one. It is
 	// a CAMetalLayer so that a graphics library can render into the window.
 	w.layer = ns.New("CAMetalLayer")
+	// What is rendered into the layer is sRGB, as pictures given to Present are.
+	space := ns.Func("CGColorSpaceCreateWithName", []uintptr{ns.Constant("kCGColorSpaceSRGB")})
+	ns.Send(w.layer, "setColorspace:", space)
+	ns.Func("CGColorSpaceRelease", []uintptr{space})
 	ns.Send(w.view, "setLayer:", w.layer)
+	if s.Transparent {
+		// What is drawn, premultiplied, blends with what is behind the window.
+		ns.Send(w.layer, "setOpaque:", 0)
+		ns.Send(w.win, "setOpaque:", 0)
+		ns.Send(w.win, "setBackgroundColor:", ns.Send(ns.Class("NSColor"), "clearColor"))
+	}
 	ns.Send(w.view, "setWantsLayer:", 1)
 	ns.Send(w.win, "setContentView:", w.view)
 	ns.Send(w.win, "makeFirstResponder:", w.view)
@@ -180,8 +202,8 @@ func (b *be) create(s backend.WindowSpec) (*win, error) {
 	ns.Send(w.win, "setDelegate:", w.delegate)
 	b.wins = append(b.wins, w)
 
-	w.applyLimits()
 	w.scale = ns.Float(w.win, "backingScaleFactor")
+	w.applyLimits()
 	w.sizeLayer()
 	w.show()
 	g := w.geometry()
@@ -247,6 +269,33 @@ func (w *win) show() {
 			ns.Send(w.win, "zoom:", 0)
 		}
 	}
+}
+
+// SetVisible orders the window off the screen, or back onto it.
+func (w *win) SetVisible(on bool) error {
+	if !ns.IsMainThread() {
+		return errors.New("darwin: windows are shown and hidden on the main thread")
+	}
+	w.do(func() {
+		if w.hidden == !on {
+			return
+		}
+		w.hidden = !on
+		switch {
+		case !on:
+			ns.Send(w.win, "orderOut:", 0)
+			return
+		case w.spec.Role == backend.Overlay && (w.spec.Overlay == nil || w.spec.Overlay.Keyboard == 0):
+			ns.Send(w.win, "orderFrontRegardless")
+		default:
+			w.activate()
+		}
+		// Ordering a child window out takes it from its parent.
+		if w.owner != nil && !w.owner.closed {
+			ns.Send(w.owner.win, "addChildWindow:ordered:", w.win, windowAbove)
+		}
+	})
+	return nil
 }
 
 // activate brings the program and the window to the front.
@@ -363,7 +412,7 @@ func (w *win) sync() {
 		w.x, w.y = g.X, g.Y
 		w.b.emit(event.Move{Target: w.target(), X: g.X, Y: g.Y})
 	}
-	st := [3]bool{w.maximized(), w.minimized(), w.fullscreen()}
+	st := [3]bool{w.maximized(), w.minimized(), w.shownFullscreen()}
 	if st != w.states {
 		w.states = st
 		w.b.emit(event.StateChanged{Target: w.target(), Maximized: st[0], Minimized: st[1], Fullscreen: st[2]})
@@ -404,7 +453,7 @@ func (w *win) do(fn func()) {
 // Snapshot returns the window's current properties.
 func (w *win) Snapshot() backend.State {
 	st := backend.State{Title: w.title, Scale: float32(w.scale), DensityDPI: float32(96 * w.scale), Closed: w.closed,
-		CanKeepAbove: true, CanPlace: true, CanPresentPixels: true, KeepAbove: w.keepAbove, ClickThrough: w.clickThrough,
+		CanKeepAbove: true, CanPlace: true, CanPresentPixels: true, Hidden: w.hidden, Transparent: w.spec.Transparent, KeepAbove: w.keepAbove, ClickThrough: w.clickThrough,
 		CursorHidden: w.cursorHidden || w.locked, CursorLocked: w.locked, TextInputActive: w.textActive,
 		PosInParentX: w.posInParent[0], PosInParentY: w.posInParent[1]}
 	if w.closed || !ns.IsMainThread() {
@@ -414,7 +463,7 @@ func (w *win) Snapshot() backend.State {
 		g := w.geometry()
 		st.X, st.Y, st.Width, st.Height = g.X, g.Y, g.Width, g.Height
 		st.Focused = ns.Bool(w.win, "isKeyWindow")
-		st.Maximized, st.Minimized, st.Fullscreen = w.maximized(), w.minimized(), w.fullscreen()
+		st.Maximized, st.Minimized, st.Fullscreen = w.maximized(), w.minimized(), w.shownFullscreen()
 		if ns.Send(w.win, "styleMask")&(styleTitled|styleFullScreen) == styleTitled {
 			st.Decoration = backend.FrameServer
 		}
@@ -493,17 +542,18 @@ func (w *win) setContentSize(width, height float64) {
 }
 
 func (w *win) clamp(width, height int) (int, int) {
-	width, height = max(width, w.minW, 1), max(height, w.minH, 1)
-	if w.maxW > 0 {
-		width = min(width, w.maxW)
+	l := w.limits // AppKit counts in points, the logical unit
+	width, height = max(width, l.MinW, 1), max(height, l.MinH, 1)
+	if l.MaxW > 0 {
+		width = min(width, l.MaxW)
 	}
-	if w.maxH > 0 {
-		height = min(height, w.maxH)
+	if l.MaxH > 0 {
+		height = min(height, l.MaxH)
 	}
 	return min(width, maxWindowDim), min(height, maxWindowDim)
 }
 
-func (w *win) RequestSize(width, height int) {
+func (w *win) Resize(width, height int) {
 	w.do(func() {
 		if w.fullscreen() {
 			return
@@ -515,20 +565,21 @@ func (w *win) RequestSize(width, height int) {
 
 func (w *win) applyLimits() {
 	const none = math.MaxFloat32
+	l := w.limits // AppKit counts in points, the logical unit
 	maxW, maxH := float64(none), float64(none)
-	if w.maxW > 0 {
-		maxW = float64(w.maxW)
+	if l.MaxW > 0 {
+		maxW = float64(l.MaxW)
 	}
-	if w.maxH > 0 {
-		maxH = float64(w.maxH)
+	if l.MaxH > 0 {
+		maxH = float64(l.MaxH)
 	}
-	ns.SendF(w.win, "setContentMinSize:", nil, float64(max(w.minW, 0)), float64(max(w.minH, 0)))
+	ns.SendF(w.win, "setContentMinSize:", nil, float64(max(l.MinW, 0)), float64(max(l.MinH, 0)))
 	ns.SendF(w.win, "setContentMaxSize:", nil, maxW, maxH)
 }
 
 func (w *win) SetSizeLimits(minW, minH, maxW, maxH int) {
 	w.do(func() {
-		w.minW, w.minH, w.maxW, w.maxH = minW, minH, maxW, maxH
+		w.limits = backend.Limits{MinW: minW, MinH: minH, MaxW: maxW, MaxH: maxH}
 		w.applyLimits()
 		if w.fullscreen() || w.minimized() {
 			return
@@ -588,6 +639,16 @@ func (w *win) SetFullscreen(on bool) {
 	w.do(func() { w.setFullscreen(on) })
 }
 
+// shownFullscreen is the fullscreen state the window reports: while the system
+// animates a change it is still the one before, since the window takes no keys
+// until the animation ends.
+func (w *win) shownFullscreen() bool {
+	if w.fsBusy {
+		return w.fsShown
+	}
+	return w.fullscreen()
+}
+
 // setFullscreen starts the system's animated transition. A request made while
 // one runs is applied when it ends, because AppKit ignores it until then.
 func (w *win) setFullscreen(on bool) {
@@ -605,13 +666,16 @@ func (w *win) setFullscreen(on bool) {
 
 // fullscreenDone ends a transition.
 func (w *win) fullscreenDone(failed bool) {
-	w.fsBusy = false
+	w.fsBusy, w.fsShown = false, w.fullscreen()
 	if failed {
 		w.fsWant = w.fullscreen()
 		return
 	}
 	if w.fsWant != w.fullscreen() {
-		w.setFullscreen(w.fsWant)
+		// AppKit ignores a toggle asked for from inside the notification that
+		// ends the last one, so ask on the next turn of the run loop.
+		w.fsBusy = true
+		ns.SendF(w.win, "performSelector:withObject:afterDelay:", []uintptr{ns.Sel("toggleFullScreen:"), 0}, fullscreenSettle)
 	}
 }
 
@@ -637,6 +701,9 @@ func (w *win) Activate(string) error {
 	w.do(func() {
 		if w.minimized() {
 			ns.Send(w.win, "deminiaturize:", 0)
+		}
+		if w.hidden {
+			_ = w.SetVisible(true)
 		}
 		w.activate()
 	})

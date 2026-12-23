@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"recursiveai.org/go/oneplatform/internal/backend"
-	"recursiveai.org/go/oneplatform/x11"
+	"recursiveai.org/go/oneplatform/internal/x11"
 )
 
 // DRM fourcc codes the DRI3 path accepts: both are 32 bits per pixel and the

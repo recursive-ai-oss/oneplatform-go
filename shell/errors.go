@@ -1,6 +1,8 @@
 package shell
 
 import (
+	"recursiveai.org/go/oneplatform/internal/errs"
+
 	"errors"
 	"fmt"
 
@@ -9,10 +11,10 @@ import (
 
 var (
 	// ErrUnavailable matches every [*UnavailableError] under errors.Is.
-	ErrUnavailable = errors.New("shell: service unavailable")
-	// ErrCancelled is returned when the user dismissed a dialog or refused a
+	ErrUnavailable = errs.Unsupported("shell: service unavailable")
+	// ErrCanceled is returned when the user dismissed a dialog or refused a
 	// request (the portals' response code 1).
-	ErrCancelled = errors.New("shell: cancelled by the user")
+	ErrCanceled = errs.ErrCanceled
 	// ErrInvalidURL is returned by [Desktop.OpenURL] for an address that is
 	// not an absolute http, https, mailto or tel address.
 	ErrInvalidURL = errors.New("shell: not an absolute http, https, mailto or tel address")
@@ -35,6 +37,11 @@ type UnavailableError struct {
 	// Service names what is missing, for example
 	// "org.freedesktop.portal.GlobalShortcuts" or "Notifications".
 	Service string
+	// Interface and BusName are the D-Bus interface that is missing and the
+	// bus name that should have served it, for example
+	// "org.freedesktop.portal.Screenshot" and "org.freedesktop.portal.Desktop".
+	// Both are empty when what is missing is not on D-Bus.
+	Interface, BusName string
 	// Requirement says what the user or the system must provide.
 	Requirement string
 	// Err is the underlying error, if any.
@@ -56,8 +63,10 @@ func (e *UnavailableError) Error() string {
 // Unwrap returns the underlying error.
 func (e *UnavailableError) Unwrap() error { return e.Err }
 
-// Is reports whether target is [ErrUnavailable].
-func (e *UnavailableError) Is(target error) bool { return target == ErrUnavailable }
+// Is reports whether target is [ErrUnavailable] or errors.ErrUnsupported.
+func (e *UnavailableError) Is(target error) bool {
+	return target == ErrUnavailable || target == errors.ErrUnsupported
+}
 
 // NotificationsDisabledError says the system has notifications switched off
 // for the application, so a notification was not shown.
@@ -100,8 +109,8 @@ func missingService(err error) bool {
 		return false
 	}
 	switch e.Name {
-	case dbus.ErrNameServiceUnknown, dbus.ErrNameNameHasNoOwner, dbus.ErrNameUnknownMethod,
-		dbus.ErrNameUnknownInterface, dbus.ErrNameUnknownObject, "org.freedesktop.portal.Error.NotFound":
+	case dbus.ErrorNameServiceUnknown, dbus.ErrorNameNameHasNoOwner, dbus.ErrorNameUnknownMethod,
+		dbus.ErrorNameUnknownInterface, dbus.ErrorNameUnknownObject, "org.freedesktop.portal.Error.NotFound":
 		return true
 	}
 	return false
@@ -114,6 +123,8 @@ func unavailable(err error, iface, service, requirement string) error {
 	if missingService(err) {
 		return &UnavailableError{
 			Service:     iface,
+			Interface:   iface,
+			BusName:     service,
 			Requirement: requirement + " (" + iface + " not available on the session bus, service " + service + ")",
 			Err:         err,
 		}

@@ -57,6 +57,8 @@ type Event struct {
 
 // State tracks which keys are down and turns key transitions into events. The
 // zero value has nothing down. A State is not safe for concurrent use.
+// The window backends are built on it; it is exported for programs that
+// host a window of their own, and for tests.
 type State struct {
 	down [numKeys]bool
 }

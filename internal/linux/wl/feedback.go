@@ -9,7 +9,7 @@ import (
 	"os"
 	"sync"
 
-	"recursiveai.org/go/oneplatform/wayland"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 )
 
 // modInvalid is DRM_FORMAT_MOD_INVALID: the implicit modifier of a format

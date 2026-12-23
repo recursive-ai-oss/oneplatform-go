@@ -5,7 +5,9 @@ package shell
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
+	"syscall"
 
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
 )
@@ -33,6 +35,18 @@ func (winAutostart) enable(a Autostart) error {
 		return err
 	}
 	if strings.TrimSpace(a.Exec) == "" {
+		exe := a.Executable
+		if exe == "" {
+			if exe, err = os.Executable(); err != nil {
+				return err
+			}
+		}
+		a.Exec = syscall.EscapeArg(exe)
+		for _, arg := range a.Args {
+			a.Exec += " " + syscall.EscapeArg(arg)
+		}
+	}
+	if strings.TrimSpace(a.Exec) == "" {
 		return errors.New("shell: autostart needs a command")
 	}
 	return w32.RegSetString(runKey, id, a.Exec)
@@ -47,11 +61,13 @@ func (winAutostart) disable(id string) error {
 	return nil
 }
 
-func (winAutostart) enabled(id string) (bool, error) {
+func (winAutostart) state(id string) (AutostartStatus, error) {
 	id, err := runValue(id)
 	if err != nil {
-		return false, err
+		return AutostartOff, err
 	}
-	_, ok := w32.RegGetString(runKey, id)
-	return ok, nil
+	if _, ok := w32.RegGetString(runKey, id); ok {
+		return AutostartOn, nil
+	}
+	return AutostartOff, nil
 }

@@ -14,11 +14,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"recursiveai.org/go/oneplatform/wayland"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 )
 
 // ErrMissingGlobal is wrapped by the error Open returns when the compositor
@@ -56,16 +57,27 @@ type Display struct {
 	viewport *wayland.WpViewporter
 	cursor   *wayland.WpCursorShapeManagerV1
 	activ    *wayland.XdgActivationV1
+	icons    *wayland.XdgToplevelIconManagerV1
 	layer    *wayland.ZwlrLayerShellV1
 	dmabuf   *wayland.ZwpLinuxDmabufV1
+	exporter *wayland.ZxdgExporterV2
 
 	dmabufInfo dmabufState
 
 	argb bool // wl_shm announced ARGB8888 (always, by the protocol, but checked)
 
-	outputs []*Output
-	seat    *Seat
-	windows map[*wayland.Surface]*Window
+	outputs   []*Output
+	onOutputs func()
+
+	appmenu        *wayland.OrgKdeKwinAppmenuManager
+	gestures       *wayland.ZwpPointerGesturesV1
+	gestureVersion uint32
+	exporterV1     *wayland.ZxdgExporterV1
+	// ForeignV1 exports windows through xdg-foreign version 1 where the
+	// compositor offers both, for a portal backend that imports only that.
+	ForeignV1 bool
+	seat      *Seat
+	windows   map[*wayland.Surface]*Window
 
 	mu     sync.Mutex
 	posted []func()
@@ -80,6 +92,10 @@ func Open(ctx context.Context, opts ...Option) (*Display, error) {
 	var o openOptions
 	for _, f := range opts {
 		f(&o)
+	}
+	if os.Getenv("WAYLAND_DEBUG") != "" {
+		// As libwayland does: print the protocol messages.
+		o.wl = append(o.wl, wayland.WithTrace(os.Stderr))
 	}
 	c, err := wayland.Connect(ctx, o.wl...)
 	if err != nil {
@@ -151,8 +167,29 @@ func (d *Display) setup(ctx context.Context) error {
 		d.cursor, err = wayland.Bind[wayland.WpCursorShapeManagerV1](reg, g, 1)
 		return
 	})
+	opt("zxdg_exporter_v2", func(g wayland.Global) (err error) {
+		d.exporter, err = wayland.Bind[wayland.ZxdgExporterV2](reg, g, 1)
+		return
+	})
+	opt("zxdg_exporter_v1", func(g wayland.Global) (err error) {
+		d.exporterV1, err = wayland.Bind[wayland.ZxdgExporterV1](reg, g, 1)
+		return
+	})
+	opt("org_kde_kwin_appmenu_manager", func(g wayland.Global) (err error) {
+		d.appmenu, err = wayland.Bind[wayland.OrgKdeKwinAppmenuManager](reg, g, min(g.Version, 2))
+		return
+	})
+	opt("zwp_pointer_gestures_v1", func(g wayland.Global) (err error) {
+		d.gestureVersion = min(g.Version, 3)
+		d.gestures, err = wayland.Bind[wayland.ZwpPointerGesturesV1](reg, g, d.gestureVersion)
+		return
+	})
 	opt("xdg_activation_v1", func(g wayland.Global) (err error) {
 		d.activ, err = wayland.Bind[wayland.XdgActivationV1](reg, g, 1)
+		return
+	})
+	opt("xdg_toplevel_icon_manager_v1", func(g wayland.Global) (err error) {
+		d.icons, err = wayland.Bind[wayland.XdgToplevelIconManagerV1](reg, g, 1)
 		return
 	})
 	opt("zwlr_layer_shell_v1", func(g wayland.Global) (err error) {
@@ -270,6 +307,21 @@ func (d *Display) runPosted() {
 	}
 }
 
+// Poll dispatches the events the compositor has already sent and runs what is
+// due, without waiting. It leaves a Wake for the next Step.
+func (d *Display) Poll(ctx context.Context) error {
+	// Long enough to read what is on the socket.
+	sctx, cancel := context.WithTimeout(ctx, time.Millisecond)
+	defer cancel()
+	err := d.conn.Dispatch(sctx)
+	d.runPosted()
+	d.fireRepeats(time.Now())
+	if err != nil && d.conn.Err() == nil && ctx.Err() == nil {
+		return nil // nothing more to read
+	}
+	return err
+}
+
 // Step waits for compositor events, posted functions or the next key repeat,
 // whichever comes first, runs what is due and returns. It returns ctx.Err()
 // when ctx ends and the connection error if the compositor went away.
@@ -287,9 +339,7 @@ func (d *Display) Step(ctx context.Context) error {
 	if d.woken {
 		d.woken = false
 		d.mu.Unlock()
-		d.runPosted()
-		d.fireRepeats(time.Now())
-		return d.conn.Err()
+		return d.Poll(ctx)
 	}
 	d.wake = cancel
 	d.mu.Unlock()
@@ -340,7 +390,18 @@ func (d *Display) removeGlobal(name uint32) {
 	for i, o := range d.outputs {
 		if o.global == name {
 			d.outputs = append(d.outputs[:i], d.outputs[i+1:]...)
+			d.notifyOutputs()
 			return
 		}
+	}
+}
+
+// OnOutputs sets a function called when an output is added, removed or
+// changed.
+func (d *Display) OnOutputs(fn func()) { d.onOutputs = fn }
+
+func (d *Display) notifyOutputs() {
+	if d.onOutputs != nil {
+		d.onOutputs()
 	}
 }

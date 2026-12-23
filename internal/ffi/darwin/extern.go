@@ -17,6 +17,7 @@ import (
 
 func captureObjectsAddr() uintptr
 func captureFlagAddr() uintptr
+func captureErrorAddr() uintptr
 
 // Floats calls a C function like [Func] and returns its floating-point result
 // registers, for functions that answer a CGFloat, CGPoint or CGRect.
@@ -114,20 +115,29 @@ func NewBlock(do func(*Call)) (uintptr, error) {
 	return p, nil
 }
 
-// Capture is a completion block of two parameters that any thread may call. It
+// Capture is a completion block that any thread may call. It
 // keeps the parameters for the Go side to collect.
 type Capture struct{ b *blockLiteral }
 
 // NewCapture returns a capture block for a completion handler taking two
 // objects, or with flag set a BOOL and an object. Objects are retained and
 // belong to the caller. A capture block serves one completion and is not
-// freed.
+// freed. The handler must take exactly these two parameters: the second is
+// read from its register, which holds anything at all when there is none.
 func NewCapture(flag bool) (Capture, error) {
 	fn := captureObjectsAddr()
 	if flag {
 		fn = captureFlagAddr()
 	}
 	b, err := newBlock(fn)
+	return Capture{b}, err
+}
+
+// NewErrorCapture is [NewCapture] for a completion handler whose only
+// parameter is an object, such as an NSError. It is the first of the
+// parameters collected; the second is 0.
+func NewErrorCapture() (Capture, error) {
+	b, err := newBlock(captureErrorAddr())
 	return Capture{b}, err
 }
 

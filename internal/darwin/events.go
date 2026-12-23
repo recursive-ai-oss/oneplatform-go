@@ -4,6 +4,7 @@ package darwin
 
 import (
 	"math"
+	"slices"
 	"sync"
 
 	"recursiveai.org/go/oneplatform/event"
@@ -67,7 +68,7 @@ func defineClasses() error {
 			{Sel: "canBecomeMainWindow", Types: "B@:", Do: keyable},
 		})
 		define(viewClass, "NSView", []string{"NSTextInputClient"},
-			append(append(inputMethods(), textMethods()...), accessibilityViewMethods()...))
+			slices.Concat(inputMethods(), gestureMethods(), textMethods(), accessibilityViewMethods(), dragMethods()))
 		define(elementClass, "NSAccessibilityElement", nil, elementMethods())
 		define(pressClass, elementClass, nil, pressMethods())
 		define(adjustClass, elementClass, nil, adjustMethods())
@@ -97,13 +98,31 @@ func defineClasses() error {
 			notify("windowDidResignKey:", (*win).focusLost),
 		})
 		define("OnePlatformAppDelegate", "NSObject", []string{"NSApplicationDelegate"}, []ns.Method{
+			// NSWorkspaceWillPowerOffNotification: logging out or shutting down.
+			{Sel: "workspaceWillPowerOff:", Types: "v@:@", Do: func(*ns.Call) {
+				if active != nil && !active.closed.Load() {
+					active.emit(event.Lifecycle{State: event.SessionEnding})
+				}
+			}},
 			{Sel: "applicationShouldTerminate:", Types: "Q@:@", Do: func(c *ns.Call) {
 				if active != nil {
 					active.emit(event.QuitRequested{})
 				}
 				c.Return(0) // NSTerminateCancel: the program decides
 			}},
+			{Sel: "applicationShouldHandleReopen:hasVisibleWindows:", Types: "B@:@B", Do: func(c *ns.Call) {
+				if active != nil && !active.closed.Load() {
+					active.emit(event.AppReopened{Visible: c.Int(1)&0xff != 0})
+				}
+				c.ReturnBool(true) // AppKit goes on to restore a minimized window
+			}},
 			{Sel: "application:openURLs:", Types: "v@:@@", Do: func(c *ns.Call) { openURLs(c.Int(1)) }},
+			// NSApplicationDidChangeScreenParametersNotification.
+			{Sel: "applicationDidChangeScreenParameters:", Types: "v@:@", Do: func(c *ns.Call) {
+				if active != nil && !active.closed.Load() {
+					active.checkDisplays()
+				}
+			}},
 			{Sel: "applicationShouldTerminateAfterLastWindowClosed:", Types: "B@:@", Do: func(c *ns.Call) {}},
 		})
 	})
@@ -223,19 +242,19 @@ func (w *win) button(ev ns.ID, down bool) {
 	var b event.Button
 	switch ns.Send(ev, "buttonNumber") {
 	case 0:
-		b = event.Left
+		b = event.ButtonLeft
 	case 1:
-		b = event.Right
+		b = event.ButtonRight
 	case 2:
-		b = event.Middle
+		b = event.ButtonMiddle
 	case 3:
-		b = event.Back
+		b = event.ButtonBack
 	case 4:
-		b = event.Forward
+		b = event.ButtonForward
 	default:
 		return
 	}
-	if b == event.Left {
+	if b == event.ButtonLeft {
 		ns.Release(w.lastDown)
 		w.lastDown = 0
 		if down {

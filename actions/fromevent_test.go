@@ -16,14 +16,14 @@ func TestFromEvent(t *testing.T) {
 		ok   bool
 	}{
 		{"key", event.Key{Key: keys.KeySpace, Down: true}, KeyEvent(keys.KeySpace, true), true},
-		{"button", event.PointerButton{Button: event.Right, Down: true}, MouseButtonEvent(MouseRight, true), true},
+		{"button", event.PointerButton{Button: event.ButtonRight, Down: true}, MouseButtonEvent(event.ButtonRight, true), true},
 		{"scroll", event.Scroll{DX: 1, DY: 2}, WheelEvent(1, 2), true},
 		{"touch move is down", event.Touch{Phase: event.TouchMove, ID: 3, X: 4, Y: 5}, TouchEvent(3, 4, 5, true), true},
 		{"touch cancel is up", event.Touch{Phase: event.TouchCancel, ID: 3}, TouchEvent(3, 0, 0, false), true},
-		{"pad button", event.GamepadButton{Pad: 1, Button: int(gamepad.East), Down: true}, PadButtonEvent(1, gamepad.East, true), true},
-		{"pad axis", event.GamepadAxis{Pad: 1, Axis: int(gamepad.RightX), Value: 0.5}, PadAxisEvent(1, gamepad.RightX, 0.5), true},
+		{"pad button", event.GamepadButton{Pad: 1, Button: gamepad.East, Down: true}, PadButtonEvent(1, gamepad.East, true), true},
+		{"pad axis", event.GamepadAxis{Pad: 1, Axis: gamepad.RightX, Value: 0.5}, PadAxisEvent(1, gamepad.RightX, 0.5), true},
 		{"pad out of range", event.GamepadButton{Button: 99}, Event{}, false},
-		{"axis out of range", event.GamepadAxis{Axis: -1}, Event{}, false},
+		{"axis out of range", event.GamepadAxis{Axis: 200}, Event{}, false},
 		{"resize", event.Resize{}, Event{}, false},
 	}
 	for _, c := range cases {

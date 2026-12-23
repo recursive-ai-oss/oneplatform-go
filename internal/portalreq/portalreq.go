@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"recursiveai.org/go/oneplatform/dbus"
 )
@@ -59,9 +60,29 @@ func Do(ctx context.Context, c *dbus.Conn, iface, member string, args []any, opt
 		return Response{}, err
 	}
 	defer sub.Close(context.WithoutCancel(ctx))
+	if NoBackend(ctx, c, iface) {
+		return Response{}, &dbus.Error{Name: dbus.ErrorNameServiceUnknown, Text: iface + " needs " + MissingBackend}
+	}
 	body := append(append([]any{}, args...), opts)
-	reply, err := c.Call(ctx, dbus.NewMethodCall(Dest, Path, iface, member, body...))
+	// The portal answers with the request's handle at once, however long the
+	// user then takes; one that does not is not there.
+	ack, cancelAck := context.WithTimeout(ctx, 10*time.Second)
+	defer cancelAck()
+	// Closing a request dismisses its dialog. Sent behind the call on the same
+	// connection, it finds the request also when the handle is not yet known.
+	dismiss := func(handle dbus.ObjectPath) {
+		cl, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		_, _ = c.Call(cl, dbus.NewMethodCall(Dest, handle, "org.freedesktop.portal.Request", "Close"))
+	}
+	reply, err := c.Call(ack, dbus.NewMethodCall(Dest, Path, iface, member, body...))
 	if err != nil {
+		if ack.Err() != nil {
+			dismiss(expect)
+		}
+		if ctx.Err() == nil && ack.Err() != nil {
+			return Response{}, &dbus.Error{Name: dbus.ErrorNameServiceUnknown, Text: "the portal did not answer " + iface}
+		}
 		return Response{}, err
 	}
 	var handle dbus.ObjectPath
@@ -87,9 +108,7 @@ func Do(ctx context.Context, c *dbus.Conn, iface, member string, args []any, opt
 		return r, nil
 	case <-ctx.Done():
 		if handle != "" {
-			cl, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2e9)
-			_, _ = c.Call(cl, dbus.NewMethodCall(Dest, handle, "org.freedesktop.portal.Request", "Close"))
-			cancel()
+			dismiss(handle)
 		}
 		return Response{}, ctx.Err()
 	case <-c.Done():

@@ -9,6 +9,7 @@ import (
 // one complete type. When it is empty, encoding infers it from the Go type of
 // Value.
 type Variant struct {
+	// Sig is the type of Value, one complete type.
 	Sig   Signature
 	Value any
 }
@@ -35,6 +36,7 @@ type UnixFD uint32
 // order or duplicate keys, which a Go map cannot. Decoding into any produces
 // []DictEntry; encoding accepts it wherever a map is accepted.
 type DictEntry struct {
+	// Key is of a basic type; Value is of any type.
 	Key   any
 	Value any
 }
@@ -173,4 +175,5 @@ func structFields(t reflect.Type) []int {
 	return out
 }
 
+// String formats the variant with its signature.
 func (v Variant) String() string { return fmt.Sprintf("@%s %v", v.Sig, v.Value) }

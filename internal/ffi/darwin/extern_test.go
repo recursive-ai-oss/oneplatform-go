@@ -76,3 +76,23 @@ func TestCapture(t *testing.T) {
 		Release(obj)
 	})
 }
+
+// A handler with one parameter is called with anything at all in the second
+// register, which must be neither retained nor handed on.
+func TestErrorCapture(t *testing.T) {
+	if err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	Pool(func() {
+		c, err := NewErrorCapture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := String("a failure")
+		CallBlock(c.Block(), s, 1)
+		if a, b, ok := c.Poll(); !ok || a != s || b != 0 {
+			t.Errorf("Poll = %v %v %v", a, b, ok)
+		}
+		Release(s)
+	})
+}

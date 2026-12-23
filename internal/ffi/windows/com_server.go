@@ -24,10 +24,11 @@ import (
 //     side owns until the system's reference count reaches zero.
 
 var (
-	oleaut32 = syscall.NewLazyDLL("oleaut32.dll")
-	uiacore  = syscall.NewLazyDLL("UIAutomationCore.dll")
+	oleaut32 = systemLibrary("oleaut32.dll")
+	uiacore  = systemLibrary("UIAutomationCore.dll")
 
 	pGetProcessHeap          = lazy(kernel32, "GetProcessHeap")
+	pLocaleNameToLCID        = lazy(kernel32, "LocaleNameToLCID")
 	pHeapAlloc               = lazy(kernel32, "HeapAlloc")
 	pHeapFree                = lazy(kernel32, "HeapFree")
 	pVirtualAlloc            = lazy(kernel32, "VirtualAlloc")
@@ -46,6 +47,7 @@ var (
 	pUiaRaiseStructure       = lazy(uiacore, "UiaRaiseStructureChangedEvent")
 	pUiaRaiseNotification    = lazy(uiacore, "UiaRaiseNotificationEvent")
 	pUiaDisconnectProvider   = lazy(uiacore, "UiaDisconnectProvider")
+	pUiaNotSupported         = lazy(uiacore, "UiaGetReservedNotSupportedValue")
 	pUiaClientsAreListening  = lazy(uiacore, "UiaClientsAreListening")
 )
 
@@ -83,6 +85,14 @@ func FreeOS(p uintptr) {
 // callback slots, so a program makes a handful at start-up, never one per
 // object.
 func Callback(f func(a, b, c, d uintptr) uintptr) uintptr { return syscall.NewCallback(f) }
+
+// Callback5 is [Callback] for a method with a fourth argument after the object
+// pointer.
+func Callback5(f func(a, b, c, d, e uintptr) uintptr) uintptr { return syscall.NewCallback(f) }
+
+// ARM64 says which calling convention the process has, for the methods that
+// take a structure by value.
+const ARM64 = isARM64
 
 // NewVtable builds a method table from entry points. The table is never
 // freed: tables are made once per interface.
@@ -178,11 +188,13 @@ type Variant struct {
 
 // VARIANT type tags used by UI Automation properties.
 const (
-	VT_EMPTY = 0
-	VT_I4    = 3
-	VT_R8    = 5
-	VT_BSTR  = 8
-	VT_BOOL  = 11
+	VT_EMPTY   = 0
+	VT_I4      = 3
+	VT_R8      = 5
+	VT_BSTR    = 8
+	VT_BOOL    = 11
+	VT_UNKNOWN = 13
+	VT_ARRAY   = 0x2000
 )
 
 // VariantI4 is a 32-bit integer VARIANT.
@@ -204,6 +216,39 @@ func VariantR8(f float64) Variant { return Variant{VT: VT_R8, Data: [2]uint64{ma
 // it; otherwise call [ClearVariant].
 func VariantBSTR(s string) Variant {
 	return Variant{VT: VT_BSTR, Data: [2]uint64{uint64(NewBSTR(s))}}
+}
+
+// VariantUnknown is an interface pointer VARIANT. It takes over the caller's
+// reference.
+func VariantUnknown(p uintptr) Variant { return Variant{VT: VT_UNKNOWN, Data: [2]uint64{uint64(p)}} }
+
+// VariantUnknowns is a SAFEARRAY of interface pointers from
+// [NewSafeArrayUnknown]; whoever receives the VARIANT destroys the array.
+func VariantUnknowns(psa uintptr) Variant {
+	return Variant{VT: VT_ARRAY | VT_UNKNOWN, Data: [2]uint64{uint64(psa)}}
+}
+
+// maxLocaleName is LOCALE_NAME_MAX_LENGTH, the terminator included.
+const maxLocaleName = 85
+
+// LocaleNameToLCID returns the locale identifier of a BCP 47 tag, 0 when the
+// system knows none
+// (https://learn.microsoft.com/windows/win32/api/winnls/nf-winnls-localenametolcid).
+func LocaleNameToLCID(tag string) uint32 {
+	u := UTF16(tag)
+	if len(u) < 2 || len(u) > maxLocaleName {
+		return 0
+	}
+	tmp := AllocOS(len(u) * 2)
+	if tmp == 0 {
+		return 0
+	}
+	defer FreeOS(tmp)
+	for i, c := range u {
+		Store(tmp+uintptr(i)*2, c)
+	}
+	id, _ := pLocaleNameToLCID.Call(tmp, 0)
+	return uint32(id)
 }
 
 // ClearVariant frees the BSTR a VARIANT owns.
@@ -382,6 +427,67 @@ func UiaRaiseNotification(provider uintptr, kind, processing int32, text, activi
 	return HRESULT(int32(r))
 }
 
+// maxSafeArray bounds the arrays handed to the system.
+const maxSafeArray = 1 << 16
+
+// NewSafeArrayUnknown creates a SAFEARRAY of interface pointers. The array
+// takes over the caller's reference on each and releases it when destroyed
+// (https://learn.microsoft.com/windows/win32/api/oleauto/nf-oleauto-safearraydestroy).
+// 0 on failure, when the references stay the caller's.
+func NewSafeArrayUnknown(ptrs []uintptr) uintptr { return newSafeArray(VT_UNKNOWN, ptrs) }
+
+// NewSafeArrayR8 creates a SAFEARRAY of doubles, 0 on failure.
+func NewSafeArrayR8(vals []float64) uintptr {
+	words := make([]uintptr, len(vals))
+	for i, v := range vals {
+		words[i] = uintptr(math.Float64bits(v))
+	}
+	return newSafeArray(VT_R8, words)
+}
+
+// newSafeArray makes a one-dimensional array of 8-byte elements.
+func newSafeArray(vt uintptr, words []uintptr) uintptr {
+	if len(words) > maxSafeArray {
+		return 0
+	}
+	psa, _ := pSafeArrayCreateVector.Call(vt, 0, uintptr(len(words)))
+	if psa == 0 || len(words) == 0 {
+		return psa
+	}
+	cell := AllocOS(8)
+	if cell == 0 {
+		pSafeArrayDestroy.Call(psa)
+		return 0
+	}
+	defer FreeOS(cell)
+	if hr, _ := pSafeArrayAccessData.Call(psa, cell); int32(hr) < 0 {
+		pSafeArrayDestroy.Call(psa)
+		return 0
+	}
+	data := Load[uintptr](cell)
+	for i, w := range words {
+		Store(data+uintptr(i)*8, w)
+	}
+	pSafeArrayUnaccessData.Call(psa)
+	return psa
+}
+
+// VariantNotSupported is the value that says a text attribute is not
+// supported
+// (https://learn.microsoft.com/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiagetreservednotsupportedvalue).
+// VT_EMPTY when it cannot be had.
+func VariantNotSupported() Variant {
+	cell := AllocOS(8)
+	if cell == 0 {
+		return Variant{}
+	}
+	defer FreeOS(cell)
+	if hr, _ := pUiaNotSupported.Call(cell); int32(hr) < 0 {
+		return Variant{}
+	}
+	return Variant{VT: VT_UNKNOWN, Data: [2]uint64{uint64(Load[uintptr](cell))}}
+}
+
 // UiaDisconnectProvider tells UI Automation to drop its references to the
 // provider
 // (https://learn.microsoft.com/windows/win32/api/uiautomationcoreapi/nf-uiautomationcoreapi-uiadisconnectprovider).
@@ -405,8 +511,7 @@ type Geometry struct {
 }
 
 // ClientGeometry reads a window's client rectangle and origin. It is safe to
-// call from any thread: it uses system memory for its out parameters, not
-// the shared staging pointer the other wrappers use.
+// call from any thread.
 func ClientGeometry(hwnd uintptr) (Geometry, bool) {
 	blk := AllocOS(32)
 	if blk == 0 {

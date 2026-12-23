@@ -5,9 +5,9 @@ package winshell
 import (
 	"fmt"
 
-	"recursiveai.org/go/oneplatform/internal/winmenu"
-
+	"recursiveai.org/go/oneplatform/internal/accel"
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
+	"recursiveai.org/go/oneplatform/internal/winmenu"
 )
 
 // Chord is a hotkey: modifiers from the MOD_ set and a virtual key.
@@ -62,6 +62,21 @@ func (l *Loop) UnbindHotkey(handle int) {
 	})
 }
 
+// PressHotkey runs a bound hotkey as if its WM_HOTKEY had arrived and reports
+// whether id is bound.
+func (l *Loop) PressHotkey(id string) (found bool) {
+	l.Do(func() {
+		for key, hk := range l.hotkeys {
+			if hk.id == id {
+				found = true
+				l.onHotkey(key)
+				return
+			}
+		}
+	})
+	return found
+}
+
 // onHotkey reports the press and starts polling for the release: the system
 // sends no message when the chord's key goes up.
 func (l *Loop) onHotkey(key int) {
@@ -93,29 +108,28 @@ func (l *Loop) onTimer(id int) {
 func ParseChord(s string) (Chord, string, error) {
 	var c Chord
 	var names []string
-	parts := splitChord(s)
-	if len(parts) == 0 {
-		return c, "", fmt.Errorf("winshell: empty chord")
+	mods, key, ok := accel.Split(s)
+	if !ok {
+		return c, "", fmt.Errorf("winshell: unreadable chord %q", s)
 	}
-	for _, p := range parts[:len(parts)-1] {
-		switch lower(p) {
-		case "ctrl", "control":
+	for _, m := range mods {
+		switch m {
+		case accel.Ctrl:
 			c.Mods |= w32.MOD_CONTROL
 			names = append(names, "Ctrl")
-		case "alt":
+		case accel.Alt:
 			c.Mods |= w32.MOD_ALT
 			names = append(names, "Alt")
-		case "shift":
+		case accel.Shift:
 			c.Mods |= w32.MOD_SHIFT
 			names = append(names, "Shift")
-		case "logo", "win", "super", "meta":
+		case accel.Super:
 			c.Mods |= w32.MOD_WIN
 			names = append(names, "Win")
 		default:
-			return c, "", fmt.Errorf("winshell: unknown modifier %q", p)
+			return c, "", fmt.Errorf("winshell: unknown modifier in %q", s)
 		}
 	}
-	key := parts[len(parts)-1]
 	vk, ok := winmenu.VirtualKey(key)
 	if !ok {
 		return c, "", fmt.Errorf("winshell: unknown key %q", key)
@@ -128,24 +142,6 @@ func ParseChord(s string) (Chord, string, error) {
 		disp = upper(key[:1]) + lower(key[1:])
 	}
 	return c, joinPlus(append(names, disp)), nil
-}
-
-// splitChord splits on '+', keeping a trailing '+' as the key itself.
-func splitChord(s string) []string {
-	var out []string
-	cur := ""
-	for i := 0; i < len(s); i++ {
-		if s[i] == '+' && cur != "" {
-			out = append(out, cur)
-			cur = ""
-			continue
-		}
-		cur += string(s[i])
-	}
-	if cur != "" {
-		out = append(out, cur)
-	}
-	return out
 }
 
 func lower(s string) string {

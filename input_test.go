@@ -16,9 +16,14 @@ func headless(t *testing.T, opts ...oneplatform.Option) (*oneplatform.App, *onep
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { app.Close() })
-	w, err := app.NewWindow(oneplatform.Size(400, 300))
+	w, err := app.NewWindow(oneplatform.WithSize(400, 300))
 	if err != nil {
 		t.Fatal(err)
+	}
+	for {
+		if _, ok := app.Next(); !ok { // the size a window starts with
+			break
+		}
 	}
 	return app, w
 }
@@ -67,8 +72,8 @@ func TestInputStateAndEdges(t *testing.T) {
 	inj.Key(w, keys.KeyLeftControl, true)
 	inj.Key(w, keys.KeyK, true)
 	inj.PointerMove(w, 40, 50)
-	inj.PointerButton(w, event.Left, true)
-	inj.PointerButton(w, event.Left, false)
+	inj.PointerButton(w, event.ButtonLeft, true)
+	inj.PointerButton(w, event.ButtonLeft, false)
 	in := app.Input()
 	if !in.KeyDown(keys.KeyK) || in.Modifiers()&keys.Control == 0 {
 		t.Fatalf("held keys wrong: K=%v mods=%v", in.KeyDown(keys.KeyK), in.Modifiers())
@@ -87,7 +92,7 @@ func TestAppClosed(t *testing.T) {
 	if err := app.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if !w.IsClosed() {
+	if !w.Closed() {
 		t.Fatal("window open after Close")
 	}
 	if _, err := app.NewWindow(); !errors.Is(err, oneplatform.ErrClosed) {

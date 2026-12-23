@@ -1,10 +1,13 @@
 package atspi
 
 import (
+	"cmp"
 	"slices"
+	"unicode/utf8"
 
 	"recursiveai.org/go/oneplatform/a11y"
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 )
 
 // Notify raises the AT-SPI2 events for a change the application made. It does
@@ -19,6 +22,12 @@ import (
 // removed, or an add of every child when the application cannot say what
 // changed; announce is object:announcement with the text.
 func (b *Bridge) Notify(n a11y.Notification) {
+	if n.Kind != a11y.NotifyAnnounce {
+		b.mu.Lock()
+		b.layouts, b.from = nil, nil
+		b.gen++
+		b.mu.Unlock()
+	}
 	if !b.active.Load() {
 		return
 	}
@@ -30,6 +39,21 @@ func (b *Bridge) Notify(n a11y.Notification) {
 		}
 		b.export(rootOr(n.Node, b.prov.Root()))
 		b.emit(path, ifEventObj, "Announcement", "", int32(n.Priority)+1, 0, dbus.Variant{Sig: "s", Value: n.Text})
+		return
+	case a11y.NotifyLiveRegion:
+		// Screen readers on Linux take a live region's change as an
+		// announcement of its new content.
+		node, ok := b.prov.Node(n.Node)
+		if !ok || n.Node <= 0 || node.Live == a11y.LiveOff {
+			return
+		}
+		text := cmp.Or(n.Text, node.Value, node.Text, node.Name)
+		priority := a11y.PriorityPolite
+		if node.Live == a11y.LiveAssertive {
+			priority = a11y.PriorityAssertive
+		}
+		b.export(n.Node)
+		b.emit(nodePath(n.Node), ifEventObj, "Announcement", "", int32(priority)+1, 0, dbus.Variant{Sig: "s", Value: text})
 		return
 	}
 	node, ok := b.prov.Node(n.Node)
@@ -51,7 +75,7 @@ func (b *Bridge) Notify(n a11y.Notification) {
 	case a11y.NotifyValue:
 		var v dbus.Variant
 		if node.HasRange() {
-			v = dbus.Variant{Sig: "d", Value: *node.Number}
+			v = dbus.Variant{Sig: "d", Value: span(&node).Value}
 		} else {
 			v = dbus.Variant{Sig: "s", Value: node.Value}
 		}
@@ -75,6 +99,12 @@ func (b *Bridge) Notify(n a11y.Notification) {
 				b.emit(path, ifEventObj, "StateChanged", name, on, 0, zero)
 			}
 		}
+		if (old^now)&bit(stSelected) != 0 {
+			if c, ok := a11ytree.SelectionContainer(b.prov, n.Node); ok {
+				b.export(c)
+				b.emit(nodePath(c), ifEventObj, "SelectionChanged", "", 0, 0, zero)
+			}
+		}
 	case a11y.NotifySelection:
 		b.emit(path, ifEventObj, "TextSelectionChanged", "", 0, 0, zero)
 		if node.SelectionStart == node.SelectionEnd {
@@ -82,6 +112,13 @@ func (b *Bridge) Notify(n a11y.Notification) {
 		}
 	case a11y.NotifyStructure:
 		b.structure(n.Node, &node)
+	case a11y.NotifyText:
+		if n.Removed != "" {
+			b.emit(path, ifEventObj, "TextChanged", "delete", int32(n.Offset), int32(utf8.RuneCountInString(n.Removed)), dbus.Variant{Sig: "s", Value: n.Removed})
+		}
+		if n.Text != "" {
+			b.emit(path, ifEventObj, "TextChanged", "insert", int32(n.Offset), int32(utf8.RuneCountInString(n.Text)), dbus.Variant{Sig: "s", Value: n.Text})
+		}
 	}
 }
 

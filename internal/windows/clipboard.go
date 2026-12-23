@@ -4,8 +4,8 @@ package windows
 
 import (
 	"time"
-	"unicode/utf16"
 
+	"recursiveai.org/go/oneplatform/internal/dragdrop"
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
 )
 
@@ -17,16 +17,32 @@ func (c *clipboard) release() {}
 // Supports reports that only the clipboard (0) exists.
 func (c *clipboard) Supports(sel int) bool { return sel == 0 }
 
-// open takes the clipboard for the control window, retrying while another
-// program holds it (https://learn.microsoft.com/windows/win32/dataxchg/using-the-clipboard).
-func (c *clipboard) open() bool {
-	for i := 0; i < 20; i++ {
-		if w32.OpenClipboard(c.b.ctl) {
-			return true
+// openWait is how long a call waits for a program that holds the clipboard
+// open, such as a clipboard manager reading what was just written.
+const openWait = time.Second
+
+// with runs fn on the loop thread with the clipboard open for the control
+// window, and reports whether it ran. Only one program has the clipboard open
+// at a time (https://learn.microsoft.com/windows/win32/dataxchg/using-the-clipboard),
+// so it tries again for up to openWait, waiting between tries off the loop.
+func (c *clipboard) with(fn func()) bool {
+	end := time.Now().Add(openWait)
+	for wait := time.Millisecond; ; wait = min(2*wait, 50*time.Millisecond) {
+		ran := false
+		if !c.b.do(func() {
+			if w32.OpenClipboard(c.b.ctl) {
+				defer w32.CloseClipboard()
+				fn()
+				ran = true
+			}
+		}) {
+			return false
 		}
-		time.Sleep(10 * time.Millisecond)
+		if ran || time.Now().After(end) {
+			return ran
+		}
+		time.Sleep(wait)
 	}
-	return false
 }
 
 // SetText replaces the clipboard with CF_UNICODETEXT.
@@ -34,22 +50,10 @@ func (c *clipboard) SetText(sel int, text string) bool {
 	if sel != 0 || len(text) > maxClipText {
 		return false
 	}
+	raw := dragdrop.UTF16Bytes(toCRLF(text))
 	ok := false
-	c.b.do(func() {
-		u16 := utf16.Encode([]rune(toCRLF(text)))
-		u16 = append(u16, 0)
-		raw := make([]byte, len(u16)*2)
-		for i, v := range u16 {
-			raw[2*i], raw[2*i+1] = byte(v), byte(v>>8)
-		}
-		if !c.open() {
-			return
-		}
-		defer w32.CloseClipboard()
-		if !w32.EmptyClipboard() {
-			return
-		}
-		ok = w32.SetClipboardBytes(w32.CF_UNICODETEXT, raw)
+	c.with(func() {
+		ok = w32.EmptyClipboard() && w32.SetClipboardBytes(w32.CF_UNICODETEXT, raw)
 	})
 	return ok
 }
@@ -61,33 +65,6 @@ func (c *clipboard) GetText(sel int) (string, error) {
 	if sel != 0 {
 		return "", nil
 	}
-	c.b.do(func() {
-		if !c.open() {
-			return
-		}
-		defer w32.CloseClipboard()
-		out = decodeUTF16Text(w32.ClipboardBytes(w32.CF_UNICODETEXT))
-	})
-	return out, nil
-}
-
-// Offered lists the clipboard's text format as a MIME type when it holds text.
-func (c *clipboard) Offered(sel int) ([]string, error) {
-	var out []string
-	if sel != 0 {
-		return nil, nil
-	}
-	c.b.do(func() {
-		if !c.open() {
-			return
-		}
-		defer w32.CloseClipboard()
-		for _, f := range w32.ClipboardFormats() {
-			if f == w32.CF_UNICODETEXT {
-				out = append(out, "text/plain;charset=utf-8", "text/plain")
-				return
-			}
-		}
-	})
+	c.with(func() { out = decodeUTF16Text(w32.ClipboardBytes(w32.CF_UNICODETEXT)) })
 	return out, nil
 }

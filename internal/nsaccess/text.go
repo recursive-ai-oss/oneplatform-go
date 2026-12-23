@@ -1,7 +1,7 @@
 package nsaccess
 
 import (
-	"strings"
+	"slices"
 	"unicode/utf16"
 )
 
@@ -73,42 +73,42 @@ func SelectionRange(s string, from, to int) (location, length int) {
 	return a, b - a
 }
 
-// LineForIndex returns the line, from 0, that holds the UTF-16 offset. Lines
-// end at line feeds: the platform is not told where the program wraps.
-func LineForIndex(s string, index uint) int {
+// LineForIndex returns the line, from 0, that holds the UTF-16 offset. A line
+// ends at a line feed, and before each of the offsets soft, in characters,
+// where the program's layout wraps.
+func LineForIndex(s string, index uint, soft ...int) int {
 	a := Chars(s, int(min(index, uint(Units(s)))))
 	line, c := 0, 0
 	for _, r := range s {
 		if c >= a {
 			break
 		}
-		if r == '\n' {
+		c++
+		if r == '\n' || slices.Contains(soft, c) {
 			line++
 		}
-		c++
 	}
 	return line
 }
 
 // RangeForLine returns the UTF-16 range of a line including its line feed. A
 // line beyond the text answers an empty range at the end.
-func RangeForLine(s string, line int) (location, length int) {
-	at := 0
-	for i := 0; ; i++ {
-		end := strings.IndexByte(s[at:], '\n')
-		if end < 0 {
-			end = len(s)
-		} else {
-			end += at + 1
+func RangeForLine(s string, line int, soft ...int) (location, length int) {
+	start, at, u, c := 0, 0, 0, 0
+	for _, r := range s {
+		c++
+		u += utf16.RuneLen(r)
+		if r == '\n' || slices.Contains(soft, c) {
+			if at == line {
+				return start, u - start
+			}
+			start, at = u, at+1
 		}
-		if i == line {
-			return Units(s[:at]), Units(s[at:end])
-		}
-		if end == len(s) && !strings.HasSuffix(s[at:end], "\n") || end == at {
-			return Units(s), 0
-		}
-		at = end
 	}
+	if at == line {
+		return start, u - start
+	}
+	return u, 0
 }
 
 // RangeForIndex returns the UTF-16 range of the character holding the offset.

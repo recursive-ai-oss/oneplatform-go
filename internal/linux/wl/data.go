@@ -10,7 +10,7 @@ import (
 	"os"
 	"slices"
 
-	"recursiveai.org/go/oneplatform/wayland"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 )
 
 // Bounds on what another client may offer (data-control and selection
@@ -210,7 +210,11 @@ func (sel *Selection) Read(ctx context.Context, mime string, limit int) ([]byte,
 
 // offerState collects the MIME types announced for one wl_data_offer before
 // the selection event names it.
-type offerState struct{ mimes []string }
+type offerState struct {
+	mimes []string
+	// The actions a drag source permits and the one negotiated.
+	sourceActions, action wayland.DataDeviceManagerDndAction
+}
 
 func (o *offerState) add(m string) {
 	if len(o.mimes) < maxOfferMIMEs && len(m) <= maxMIMELen {
@@ -223,15 +227,11 @@ func (s *Seat) initData() {
 	// ext-data-control needs no focus and no input serial, so the clipboard
 	// works for a program that was not the last thing the user touched; the
 	// core wl_data_device is the fallback.
-	if s.initDataControl() {
-		s.initPrimary()
-		return
-	}
+	// The core device is bound either way: drags arrive on it.
+	control := s.initDataControl()
 	if g, ok := wayland.Find(d.globals, "wl_data_device_manager"); ok {
 		if m, err := wayland.Bind[wayland.DataDeviceManager](d.reg, g, 3); err == nil {
 			dev := m.GetDataDevice(s.proxy)
-			sel := &s.dd.clip
-			sel.s = s
 			offers := map[*wayland.DataOffer]*offerState{}
 			dev.OnDataOffer(func(o *wayland.DataOffer) {
 				if len(offers) >= maxLiveOffers { // a flood of unused offers (drags)
@@ -244,7 +244,24 @@ func (s *Seat) initData() {
 				st := &offerState{}
 				offers[o] = st
 				o.OnOffer(st.add)
+				o.OnSourceActions(func(a wayland.DataDeviceManagerDndAction) { st.sourceActions = a })
+				o.OnAction(func(a wayland.DataDeviceManagerDndAction) { st.action = a })
 			})
+			s.ddm, s.ddev = m, dev
+			s.bindDrops(dev, offers)
+			if control {
+				// The clipboard is data control's; its offers here are unused.
+				dev.OnSelection(func(o *wayland.DataOffer) {
+					if o != nil {
+						delete(offers, o)
+						o.Destroy()
+					}
+				})
+				s.initPrimary()
+				return
+			}
+			sel := &s.dd.clip
+			sel.s = s
 			var cur *wayland.DataOffer
 			dev.OnSelection(func(o *wayland.DataOffer) {
 				if cur != nil {

@@ -9,25 +9,26 @@ import (
 
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
 	"recursiveai.org/go/oneplatform/internal/macmenu"
+	"recursiveai.org/go/oneplatform/menu"
 )
 
 // statusIconSize is the height of a status item's picture in points.
 const statusIconSize = 18
 
-// MacTray is a status item on the menu bar. Methods may be called from any
+// macTray is a status item on the menu bar. Methods may be called from any
 // goroutine.
-type MacTray struct {
-	d      *MacDesktop
+type macTray struct {
+	d      *macDesktop
 	events *queue[TrayEvent]
 
 	// Main thread only.
 	item   ns.ID
 	target ns.ID
 	menu   *macmenu.Menu
-	items  []MenuItem
+	items  []menu.Item
 }
 
-var trayTargets = map[ns.ID]*MacTray{}
+var trayTargets = map[ns.ID]*macTray{}
 
 func trayTargetClass() error {
 	_, err := ns.NewClass("OnePlatformStatusTarget", "NSObject", nil, []ns.Method{
@@ -47,8 +48,8 @@ func trayTargetClass() error {
 // menu, a click opens it; without one, a click is a [TrayEventActivate] and a
 // right click a [TrayEventContextMenu]. Status has no macOS meaning. The item
 // is removed when the tray or the desktop closes.
-func (d *MacDesktop) NewTray(ctx context.Context, o TrayOptions) (*MacTray, error) {
-	t := &MacTray{d: d, events: newQueue[TrayEvent]()}
+func (d *macDesktop) NewTray(ctx context.Context, o TrayOptions) (*macTray, error) {
+	t := &macTray{d: d, events: newQueue[TrayEvent]()}
 	var failed error
 	err := d.do(ctx, func() {
 		if failed = trayTargetClass(); failed != nil {
@@ -76,7 +77,7 @@ func (d *MacDesktop) NewTray(ctx context.Context, o TrayOptions) (*MacTray, erro
 	return t, nil
 }
 
-func (t *MacTray) apply(o TrayOptions) {
+func (t *macTray) apply(o TrayOptions) {
 	button := ns.Send(t.item, "button")
 	img := statusImage(o)
 	ns.Send(button, "setImage:", img)
@@ -157,7 +158,7 @@ func imageOf(m image.Image) ns.ID {
 	return ns.Send(i, "autorelease")
 }
 
-func (t *MacTray) setMenu(items []MenuItem) {
+func (t *macTray) setMenu(items []menu.Item) {
 	t.items = items
 	button := ns.Send(t.item, "button")
 	old := t.menu
@@ -176,7 +177,7 @@ func (t *MacTray) setMenu(items []MenuItem) {
 	old.Release()
 }
 
-func (t *MacTray) clicked() {
+func (t *macTray) clicked() {
 	app := ns.Send(ns.Class("NSApplication"), "sharedApplication")
 	kind := TrayEventActivate
 	if ns.Send(ns.Send(app, "currentEvent"), "type") == 4 { // NSEventTypeRightMouseUp
@@ -189,10 +190,10 @@ func (t *MacTray) clicked() {
 
 // Events returns the channel of what the user does; it is closed when the
 // tray closes.
-func (t *MacTray) Events() <-chan TrayEvent { return t.events.out }
+func (t *macTray) Events() <-chan TrayEvent { return t.events.out }
 
 // Update replaces the picture, title, tooltip and menu.
-func (t *MacTray) Update(o TrayOptions) {
+func (t *macTray) Update(o TrayOptions) {
 	_ = t.d.soon(func() {
 		if t.item != 0 {
 			t.apply(o)
@@ -201,7 +202,7 @@ func (t *MacTray) Update(o TrayOptions) {
 }
 
 // SetMenu replaces the menu; none makes a click a [TrayEventActivate].
-func (t *MacTray) SetMenu(items []MenuItem) {
+func (t *macTray) SetMenu(items []menu.Item) {
 	_ = t.d.soon(func() {
 		if t.item != 0 {
 			t.setMenu(items)
@@ -211,7 +212,7 @@ func (t *MacTray) SetMenu(items []MenuItem) {
 
 // Bounds returns the item's rectangle on the desktop in points, origin at the
 // top left, and whether it is on the menu bar.
-func (t *MacTray) Bounds() (image.Rectangle, bool) {
+func (t *macTray) Bounds() (image.Rectangle, bool) {
 	var r image.Rectangle
 	ok := false
 	_ = t.d.soon(func() {
@@ -229,18 +230,18 @@ func (t *MacTray) Bounds() (image.Rectangle, bool) {
 
 // Choose performs the enabled menu item at path (a label per level), as a
 // click would, and reports whether there is one.
-func (t *MacTray) Choose(path ...string) bool {
+func (t *macTray) Choose(path ...string) bool {
 	ok := false
 	_ = t.d.soon(func() {
 		if t.menu != nil {
-			ok = macmenu.Choose(t.menu.ID, path)
+			ok = macmenu.Choose(t.menu.ID, plainPath(path))
 		}
 	})
 	return ok
 }
 
 // Close removes the status item. It is safe to call more than once.
-func (t *MacTray) Close() error {
+func (t *macTray) Close() error {
 	err := t.d.soon(t.remove)
 	if err == ErrClosed {
 		err = nil // closing the desktop removed it
@@ -248,7 +249,7 @@ func (t *MacTray) Close() error {
 	return err
 }
 
-func (t *MacTray) remove() {
+func (t *macTray) remove() {
 	if t.item == 0 {
 		return
 	}

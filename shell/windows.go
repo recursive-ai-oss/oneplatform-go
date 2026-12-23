@@ -10,49 +10,52 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
 	"recursiveai.org/go/oneplatform/internal/winmenu"
 	"recursiveai.org/go/oneplatform/internal/winshell"
+	"recursiveai.org/go/oneplatform/menu"
 )
 
-// WindowsDesktop is the Windows implementation of the desktop services: a
+// winDesktop is the Windows implementation of the desktop services: a
 // tray icon with a native menu, notifications, file dialogs, global hotkeys,
 // screenshots and opening addresses. Windows has no session bus, so none of
 // the services can be missing at run time except where noted. It is safe for
-// concurrent use; make one with [OpenWindows] and close it to remove every
+// concurrent use; make one with [openWindows] and close it to remove every
 // icon and release every hotkey.
 //
 // Events arrive on channels like those of [Desktop]: each is closed when the
 // desktop is closed and buffers without bound.
-type WindowsDesktop struct {
+type winDesktop struct {
 	loop *winshell.Loop
 
 	mu       sync.Mutex
 	closed   bool
-	tray     *WindowsTray
+	tray     *winIcon
 	temp     *winshell.Tray // temporary icon of a notification sent without a tray
 	notes    map[string]*winshell.Tray
-	defs     map[string]string // default action per notification
+	toasts   map[string]*w32.Toast // a packaged application's notifications
+	defs     map[string]string     // default action per notification
 	hotkeys  []int
 	events   *queue[NotificationEvent]
 	shortcut *queue[ShortcutEvent]
 }
 
-// OpenWindows starts the Windows desktop services. It starts one thread that
+// openWindows starts the Windows desktop services. It starts one thread that
 // owns the hidden window every icon and hotkey is tied to.
-func OpenWindows() (*WindowsDesktop, error) {
+func openWindows() (*winDesktop, error) {
 	l, err := winshell.New()
 	if err != nil {
 		return nil, &UnavailableError{Service: "Windows shell", Requirement: "a desktop session", Err: err}
 	}
-	return &WindowsDesktop{loop: l, notes: map[string]*winshell.Tray{}, defs: map[string]string{},
+	return &winDesktop{loop: l, notes: map[string]*winshell.Tray{}, toasts: map[string]*w32.Toast{}, defs: map[string]string{},
 		events: newQueue[NotificationEvent](), shortcut: newQueue[ShortcutEvent]()}, nil
 }
 
 // Close removes the tray icon and any notification icon, releases the
 // hotkeys and closes every events channel. It is safe to call more than once.
-func (d *WindowsDesktop) Close() error {
+func (d *winDesktop) Close() error {
 	d.mu.Lock()
 	if d.closed {
 		d.mu.Unlock()
@@ -70,7 +73,7 @@ func (d *WindowsDesktop) Close() error {
 	return nil
 }
 
-func (d *WindowsDesktop) live() error {
+func (d *winDesktop) live() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
@@ -81,19 +84,19 @@ func (d *WindowsDesktop) live() error {
 
 // ---- tray ----
 
-// WindowsTray is a notification-area icon. Methods may be called from any
+// winIcon is a notification-area icon. Methods may be called from any
 // goroutine.
-type WindowsTray struct {
-	d      *WindowsDesktop
+type winIcon struct {
+	d      *winDesktop
 	t      *winshell.Tray
 	events *queue[TrayEvent]
 }
 
-func trayItems(items []MenuItem) []winmenu.Item {
+func trayItems(items []menu.Item) []winmenu.Item {
 	out := make([]winmenu.Item, len(items))
 	for i, it := range items {
-		out[i] = winmenu.Item{ID: it.ID, Label: it.Label, Shortcut: it.Shortcut, Separator: it.Kind == MenuSeparator,
-			Check: it.Kind == MenuCheck, Checked: it.Checked, Disabled: it.Disabled, Hidden: it.Hidden,
+		out[i] = winmenu.Item{ID: it.ID, Label: it.Label, Shortcut: it.Shortcut, Separator: it.Kind == menu.Separator,
+			Check: it.Kind == menu.Check || it.Kind == menu.Radio, Checked: it.Checked, Disabled: it.Disabled, Hidden: it.Hidden,
 			Children: trayItems(it.Children)}
 	}
 	return out
@@ -120,7 +123,7 @@ func trayOpts(o TrayOptions) winshell.TrayOptions {
 // or the system's generic icon. A program has one icon: a second call
 // replaces the first. IconName and Status have no Windows meaning and are
 // ignored.
-func (d *WindowsDesktop) NewTray(ctx context.Context, o TrayOptions) (*WindowsTray, error) {
+func (d *winDesktop) NewTray(ctx context.Context, o TrayOptions) (*winIcon, error) {
 	if err := d.live(); err != nil {
 		return nil, err
 	}
@@ -134,7 +137,7 @@ func (d *WindowsDesktop) NewTray(ctx context.Context, o TrayOptions) (*WindowsTr
 	if old != nil {
 		old.Close()
 	}
-	tr := &WindowsTray{d: d, events: newQueue[TrayEvent]()}
+	tr := &winIcon{d: d, events: newQueue[TrayEvent]()}
 	t, err := d.loop.AddTray(trayOpts(o), func(e winshell.Event) {
 		switch e.Kind {
 		case winshell.TrayActivate:
@@ -164,19 +167,19 @@ func (d *WindowsDesktop) NewTray(ctx context.Context, o TrayOptions) (*WindowsTr
 // [TrayEventActivate] for a left click or Enter, [TrayEventSecondary] for a
 // middle click, [TrayEventMenuItem] for a menu choice. The channel closes with
 // the tray.
-func (t *WindowsTray) Events() <-chan TrayEvent { return t.events.out }
+func (t *winIcon) Events() <-chan TrayEvent { return t.events.out }
 
 // Update replaces tooltip, icon and menu together.
-func (t *WindowsTray) Update(o TrayOptions) { t.t.Update(trayOpts(o)) }
+func (t *winIcon) Update(o TrayOptions) { t.t.Update(trayOpts(o)) }
 
 // SetMenu replaces the context menu. Items are rebuilt as native menu items;
-// a menu item's [MenuItem.Icon] is not shown on Windows.
-func (t *WindowsTray) SetMenu(items []MenuItem) { t.t.SetMenu(trayItems(items)) }
+// a menu item's [menu.Item.Icon] is not shown on Windows.
+func (t *winIcon) SetMenu(items []menu.Item) { t.t.SetMenu(trayItems(items)) }
 
 // Bounds returns the icon's rectangle in screen pixels, or false when the
 // shell does not place it (hidden in the overflow flyout, the rectangle is the
 // flyout's button).
-func (t *WindowsTray) Bounds() (image.Rectangle, bool) {
+func (t *winIcon) Bounds() (image.Rectangle, bool) {
 	r, ok := t.t.Bounds()
 	if !ok {
 		return image.Rectangle{}, false
@@ -188,10 +191,10 @@ func (t *WindowsTray) Bounds() (image.Rectangle, bool) {
 // the labels from the top menu down, compared without mnemonic markers. It
 // reports false for an item that does not exist, is disabled or opens a
 // submenu.
-func (t *WindowsTray) Choose(path ...string) bool { return t.t.Choose(path) }
+func (t *winIcon) Choose(path ...string) bool { return t.t.Choose(path) }
 
 // Close removes the icon and closes the events channel.
-func (t *WindowsTray) Close() error {
+func (t *winIcon) Close() error {
 	t.t.Close()
 	t.events.close()
 	t.d.mu.Lock()
@@ -214,14 +217,14 @@ const (
 	WindowsNotificationBodyMax = 255
 )
 
-// Notify shows a notification through the program's tray icon, or through a
-// temporary icon when there is no tray; the temporary icon goes when the
-// notification is dismissed, clicked or closed. A notification with an ID
-// already on screen replaces it. Windows balloons carry no buttons, so a
-// notification with [Notification.Actions] is an [*UnavailableError]. A click
-// on the notification arrives as a [NotificationEvent] carrying
+// Notify shows a notification. A packaged application's is a toast with its
+// [Notification.Actions] as buttons. Without a package identity it goes through
+// the program's tray icon, or a temporary one that goes when the notification
+// does; that kind carries no buttons, so [Notification.Actions] is then an
+// [*UnavailableError]. A notification with an ID already shown replaces it. A
+// click arrives as a [NotificationEvent] carrying the button's ID or
 // [Notification.DefaultAction]; a dismissal as a closed event.
-func (d *WindowsDesktop) Notify(ctx context.Context, n Notification) error {
+func (d *winDesktop) Notify(ctx context.Context, n Notification) error {
 	if err := d.live(); err != nil {
 		return err
 	}
@@ -231,16 +234,15 @@ func (d *WindowsDesktop) Notify(ctx context.Context, n Notification) error {
 	if n.ID == "" {
 		return fmt.Errorf("shell: notification needs an ID")
 	}
-	if len(n.Actions) > 0 {
-		return &UnavailableError{Service: "Windows notification buttons", Requirement: "a packaged application with toast notifications"}
-	}
-	// A packaged application can ask Windows whether it may show
-	// notifications (ToastNotifier.Setting); an unpackaged one has no notifier
-	// and shows the balloon.
 	if _, _, packaged := w32.CurrentPackage(); packaged {
+		// Only a packaged application can ask whether it may show toasts.
 		if s, err := w32.ToastSetting(); err == nil && s != "Enabled" {
 			return &NotificationsDisabledError{Setting: s}
 		}
+		return d.toast(n)
+	}
+	if len(n.Actions) > 0 {
+		return &UnavailableError{Service: "Windows notification buttons", Requirement: "a packaged application with toast notifications"}
 	}
 	d.mu.Lock()
 	tr := d.tray
@@ -271,8 +273,69 @@ func (d *WindowsDesktop) Notify(ctx context.Context, n Notification) error {
 	return nil
 }
 
+// toast shows n as a toast of the packaged application.
+func (d *winDesktop) toast(n Notification) error {
+	id, def := n.ID, n.DefaultAction
+	var shown *w32.Toast
+	// Choosing a toast also dismisses it; only the choice is reported.
+	var chosen atomic.Bool
+	// forget drops the toast once the user is done with it, unless another has
+	// taken its ID.
+	forget := func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if shown != nil && d.toasts[id] == shown {
+			delete(d.toasts, id)
+			shown.Release()
+		}
+	}
+	d.mu.Lock()
+	old := d.toasts[id]
+	delete(d.toasts, id)
+	d.mu.Unlock()
+	if old != nil {
+		old.Hide()
+		old.Release()
+	}
+	t, err := w32.ShowToast(toastXML(n), func(args string) {
+		chosen.Store(true)
+		a, _ := ParseToastActivation([]string{args})
+		action := a.Action
+		if action == "" {
+			action = def
+		}
+		if action != "" {
+			d.events.push(NotificationEvent{ID: id, Action: action})
+		} else {
+			d.events.push(NotificationEvent{ID: id, Closed: true, Reason: CloseDismissed})
+		}
+		go forget()
+	}, func(reason int) {
+		// ToastDismissalReason: the user, the application, the time running
+		// out. CloseNotification reports the application's own.
+		if chosen.Load() {
+			return
+		}
+		switch reason {
+		case 0:
+			d.events.push(NotificationEvent{ID: id, Closed: true, Reason: CloseDismissed})
+			go forget()
+		case 2:
+			// The toast is still in the notification centre and can be chosen.
+			d.events.push(NotificationEvent{ID: id, Closed: true, Reason: CloseExpired})
+		}
+	})
+	if err != nil {
+		return &UnavailableError{Service: "Windows toast notifications", Requirement: "a packaged application", Err: err}
+	}
+	d.mu.Lock()
+	shown, d.toasts[id] = t, t
+	d.mu.Unlock()
+	return nil
+}
+
 // balloonEvent turns the shell's balloon callbacks into notification events.
-func (d *WindowsDesktop) balloonEvent(e winshell.Event) {
+func (d *winDesktop) balloonEvent(e winshell.Event) {
 	d.mu.Lock()
 	act := d.defs[e.ID]
 	delete(d.notes, e.ID)
@@ -295,7 +358,7 @@ func (d *WindowsDesktop) balloonEvent(e winshell.Event) {
 // dropTemp removes the temporary notification icon once no notification is
 // left on it. It runs off the loop thread so that Close, which waits for the
 // loop, cannot deadlock with it.
-func (d *WindowsDesktop) dropTemp(t *winshell.Tray) {
+func (d *winDesktop) dropTemp(t *winshell.Tray) {
 	if t == nil {
 		return
 	}
@@ -313,16 +376,23 @@ func (d *WindowsDesktop) dropTemp(t *winshell.Tray) {
 
 // CloseNotification withdraws a notification. Closing one that is gone is not
 // an error.
-func (d *WindowsDesktop) CloseNotification(ctx context.Context, id string) error {
+func (d *winDesktop) CloseNotification(ctx context.Context, id string) error {
 	if err := d.live(); err != nil {
 		return err
 	}
 	d.mu.Lock()
 	ic := d.notes[id]
 	delete(d.notes, id)
+	t := d.toasts[id]
+	delete(d.toasts, id)
 	delete(d.defs, id)
 	temp := d.temp
 	d.mu.Unlock()
+	if t != nil {
+		t.Hide()
+		t.Release()
+		d.events.push(NotificationEvent{ID: id, Closed: true, Reason: CloseRequested})
+	}
 	if ic != nil {
 		ic.ClearBalloon()
 		d.events.push(NotificationEvent{ID: id, Closed: true, Reason: CloseRequested})
@@ -333,7 +403,7 @@ func (d *WindowsDesktop) CloseNotification(ctx context.Context, id string) error
 
 // NotificationEvents returns the channel of clicks and dismissals. It closes
 // with the desktop.
-func (d *WindowsDesktop) NotificationEvents() <-chan NotificationEvent { return d.events.out }
+func (d *winDesktop) NotificationEvents() <-chan NotificationEvent { return d.events.out }
 
 // ---- global hotkeys ----
 
@@ -342,15 +412,27 @@ func (d *WindowsDesktop) NotificationEvents() <-chan NotificationEvent { return 
 // LOGO joined with "+" before a key, for example "CTRL+ALT+k" or "F9"
 // (a key alone is allowed). The chord keeps working while any program has
 // the focus, and holding it reports one press. Presses and releases arrive
-// on [WindowsDesktop.ShortcutEvents].
+// on [winDesktop.ShortcutEvents].
 //
 // A Trigger that is empty or cannot be read is [ErrInvalidShortcut]. A chord
 // another program holds is an [*UnavailableError]; the shortcuts of the same
 // call bound before it are released again. Binding again adds to the set;
-// shortcuts live until the desktop is closed or [WindowsDesktop.UnbindShortcuts].
-func (d *WindowsDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([]BoundShortcut, error) {
-	if err := d.live(); err != nil {
+// shortcuts live until the desktop is closed or [winDesktop.UnbindShortcuts].
+func (d *winDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut) ([]BoundShortcut, error) {
+	bound, handles, err := d.bind(ctx, shortcuts, d.shortcut.push)
+	if err != nil {
 		return nil, err
+	}
+	d.mu.Lock()
+	d.hotkeys = append(d.hotkeys, handles...)
+	d.mu.Unlock()
+	return bound, nil
+}
+
+// bind registers the chords, reporting to on, and returns the loop's handles.
+func (d *winDesktop) bind(ctx context.Context, shortcuts []Shortcut, on func(ShortcutEvent)) ([]BoundShortcut, []int, error) {
+	if err := d.live(); err != nil {
+		return nil, nil, err
 	}
 	type parsed struct {
 		s     Shortcut
@@ -360,11 +442,11 @@ func (d *WindowsDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut
 	var ps []parsed
 	for _, s := range shortcuts {
 		if s.ID == "" || strings.TrimSpace(s.Trigger) == "" {
-			return nil, fmt.Errorf("%w: shortcut %q needs a trigger", ErrInvalidShortcut, s.ID)
+			return nil, nil, fmt.Errorf("%w: shortcut %q needs a trigger", ErrInvalidShortcut, s.ID)
 		}
 		c, text, err := winshell.ParseChord(s.Trigger)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrInvalidShortcut, err)
+			return nil, nil, fmt.Errorf("%w: %v", ErrInvalidShortcut, err)
 		}
 		ps = append(ps, parsed{s, c, text})
 	}
@@ -373,28 +455,25 @@ func (d *WindowsDesktop) BindShortcuts(ctx context.Context, shortcuts []Shortcut
 	for _, p := range ps {
 		id := p.s.ID
 		h, err := d.loop.BindHotkey(id, p.chord, func(e winshell.Event) {
-			d.shortcut.push(ShortcutEvent{ID: e.ID, Pressed: e.Kind == winshell.HotkeyPressed})
+			on(ShortcutEvent{ID: e.ID, Pressed: e.Kind == winshell.HotkeyPressed})
 		})
 		if err != nil {
 			for _, h := range handles {
 				d.loop.UnbindHotkey(h)
 			}
 			if errors.Is(err, winshell.ErrInUse) {
-				return nil, &UnavailableError{Service: "Global hotkey " + p.text, Requirement: "a chord no other program holds", Err: err}
+				return nil, nil, &UnavailableError{Service: "Global hotkey " + p.text, Requirement: "a chord no other program holds", Err: err}
 			}
-			return nil, err
+			return nil, nil, err
 		}
 		handles = append(handles, h)
 		out = append(out, BoundShortcut{ID: id, Trigger: p.text})
 	}
-	d.mu.Lock()
-	d.hotkeys = append(d.hotkeys, handles...)
-	d.mu.Unlock()
-	return out, nil
+	return out, handles, nil
 }
 
 // UnbindShortcuts releases every hotkey bound so far.
-func (d *WindowsDesktop) UnbindShortcuts() {
+func (d *winDesktop) UnbindShortcuts() {
 	d.mu.Lock()
 	hs := d.hotkeys
 	d.hotkeys = nil
@@ -406,16 +485,12 @@ func (d *WindowsDesktop) UnbindShortcuts() {
 
 // ShortcutEvents returns the channel of hotkey presses and releases. It
 // closes with the desktop.
-func (d *WindowsDesktop) ShortcutEvents() <-chan ShortcutEvent { return d.shortcut.out }
+func (d *winDesktop) ShortcutEvents() <-chan ShortcutEvent { return d.shortcut.out }
 
 // ---- file dialogs ----
 
-// ParentHWND returns the [FileDialog.ParentWindow] form of a Windows window
-// handle, such as the Window value of the window system's native handle.
-func ParentHWND(hwnd uintptr) string { return "hwnd:" + strconv.FormatUint(uint64(hwnd), 16) }
-
 func parentHWND(s string) uintptr {
-	if v, ok := strings.CutPrefix(s, "hwnd:"); ok {
+	if v, ok := strings.CutPrefix(s, "win32:"); ok {
 		if n, err := strconv.ParseUint(v, 16, 64); err == nil {
 			return uintptr(n)
 		}
@@ -423,23 +498,23 @@ func parentHWND(s string) uintptr {
 	return 0
 }
 
-func (d *WindowsDesktop) dialog(ctx context.Context, kind winshell.DialogKind, dlg FileDialog) (Selection, error) {
+func (d *winDesktop) dialog(ctx context.Context, kind winshell.DialogKind, dlg FileDialog) (FileSelection, error) {
 	if err := d.live(); err != nil {
-		return Selection{}, err
+		return FileSelection{}, err
 	}
-	spec := winshell.DialogSpec{Kind: kind, Title: dlg.Title, AcceptLabel: dlg.AcceptLabel, Owner: parentHWND(dlg.ParentWindow),
+	spec := winshell.DialogSpec{Kind: kind, Title: dlg.Title, AcceptLabel: dlg.AcceptLabel, Owner: parentHWND(parentString(dlg.Parent)),
 		StartDir: dlg.StartDir, FileName: dlg.FileName, CurrentFilter: dlg.CurrentFilter, Multiple: dlg.Multiple}
 	for _, f := range dlg.Filters {
 		spec.Filters = append(spec.Filters, winshell.Filter{Name: f.Name, Globs: f.Globs})
 	}
 	paths, err := winshell.RunDialog(ctx, spec)
 	if errors.Is(err, winshell.ErrCancelled) {
-		return Selection{}, ErrCancelled
+		return FileSelection{}, ErrCanceled
 	}
 	if err != nil {
-		return Selection{}, err
+		return FileSelection{}, err
 	}
-	sel := Selection{Paths: paths}
+	sel := FileSelection{Paths: paths}
 	for _, p := range paths {
 		sel.URIs = append(sel.URIs, fileURI(p))
 	}
@@ -464,21 +539,21 @@ func fileURI(p string) string {
 
 // OpenFile shows the common file open dialog (IFileOpenDialog). Filters list
 // their Globs ("*.png"); MIME types have no Windows meaning and are ignored.
-// ParentWindow is [ParentHWND] of the owner, which the dialog is modal to.
-// [ErrCancelled] reports a dismissed dialog; cancelling ctx closes the dialog
+// The dialog is modal to its Parent.
+// [ErrCanceled] reports a dismissed dialog; cancelling ctx closes the dialog
 // and returns the context's error. [FileDialog.Modeless] is ignored.
-func (d *WindowsDesktop) OpenFile(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *winDesktop) OpenFile(ctx context.Context, dlg FileDialog) (FileSelection, error) {
 	return d.dialog(ctx, winshell.OpenFile, dlg)
 }
 
 // OpenFolder shows the folder picker.
-func (d *WindowsDesktop) OpenFolder(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *winDesktop) OpenFolder(ctx context.Context, dlg FileDialog) (FileSelection, error) {
 	return d.dialog(ctx, winshell.OpenFolder, dlg)
 }
 
 // SaveFile shows the save dialog (IFileSaveDialog). It asks before replacing a
 // file, and appends the first filter's extension when the name has none.
-func (d *WindowsDesktop) SaveFile(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *winDesktop) SaveFile(ctx context.Context, dlg FileDialog) (FileSelection, error) {
 	return d.dialog(ctx, winshell.SaveFile, dlg)
 }
 
@@ -487,7 +562,7 @@ func (d *WindowsDesktop) SaveFile(ctx context.Context, dlg FileDialog) (Selectio
 // OpenURL hands an http, https, mailto or tel address to the program the user
 // chose for it (ShellExecuteExW with the "open" verb). Anything else is
 // [ErrInvalidURL] and nothing is launched.
-func (d *WindowsDesktop) OpenURL(ctx context.Context, address string) error {
+func (d *winDesktop) OpenURL(ctx context.Context, address string) error {
 	if err := d.live(); err != nil {
 		return err
 	}

@@ -4,54 +4,43 @@ package shell
 
 import (
 	"context"
-	"image"
 	"strings"
 	"sync"
 	"time"
 
+	"recursiveai.org/go/oneplatform/internal/accel"
 	macwin "recursiveai.org/go/oneplatform/internal/darwin"
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
 	"recursiveai.org/go/oneplatform/internal/macmenu"
+	"recursiveai.org/go/oneplatform/menu"
+	"recursiveai.org/go/oneplatform/placement"
 )
 
-// MacDesktop is the macOS implementation of the desktop services: the menu
+// macDesktop is the macOS implementation of the desktop services: the menu
 // bar, status items, popup menus, file panels, notifications, global hotkeys,
 // screenshots, opening addresses and being asked to open them. Make one with
-// [OpenMac] and close it to remove every status item and release every
+// [openMac] and close it to remove every status item and release every
 // hotkey.
 //
 // AppKit belongs to the main thread. Methods may be called from any
 // goroutine: calls from other goroutines run on the main thread while it
-// pumps events (App.Pump, or a panel opened there), so they wait for a
+// pumps events (App.Events or App.Wait, or a panel opened there), so they wait for a
 // program that is not pumping. What the user does arrives on channels like
 // those of [Desktop], closed when the desktop is closed and buffering without
 // bound.
-type MacDesktop struct {
+type macDesktop struct {
 	mu     sync.Mutex
 	closed bool
 
 	// Main thread only.
-	trays   map[*MacTray]bool
+	trays   map[*macTray]bool
 	panel   *panel
 	hotkeys []macHotkey
 	notes   noteState
 
-	menuEvents *queue[MenuEvent]
 	noteEvents *queue[NotificationEvent]
 	shortcuts  *queue[ShortcutEvent]
 	opened     *queue[Activation]
-}
-
-// MenuEvent is the user choosing an item of the menu bar.
-type MenuEvent struct {
-	// ItemID is the [MenuItem.ID] of the item.
-	ItemID string
-}
-
-// Menu is one menu of the menu bar: its title and items.
-type Menu struct {
-	Title string
-	Items []MenuItem
 }
 
 // callTimeout bounds calls that take no context while they wait for the main
@@ -62,10 +51,10 @@ func macUnavailable(service, requirement string, err error) error {
 	return &UnavailableError{Service: service, Requirement: requirement, Err: err}
 }
 
-// OpenMac starts the macOS desktop services. It needs a login session with a
+// openMac starts the macOS desktop services. It needs a login session with a
 // window server.
-func OpenMac() (*MacDesktop, error) {
-	d := &MacDesktop{trays: map[*MacTray]bool{}, menuEvents: newQueue[MenuEvent](), noteEvents: newQueue[NotificationEvent](),
+func openMac() (*macDesktop, error) {
+	d := &macDesktop{trays: map[*macTray]bool{}, noteEvents: newQueue[NotificationEvent](),
 		shortcuts: newQueue[ShortcutEvent](), opened: newQueue[Activation]()}
 	var failed error
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
@@ -92,14 +81,13 @@ func OpenMac() (*MacDesktop, error) {
 	return d, nil
 }
 
-func (d *MacDesktop) closeQueues() {
-	d.menuEvents.close()
+func (d *macDesktop) closeQueues() {
 	d.noteEvents.close()
 	d.shortcuts.close()
 	d.opened.close()
 }
 
-func (d *MacDesktop) live() error {
+func (d *macDesktop) live() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
@@ -109,7 +97,7 @@ func (d *MacDesktop) live() error {
 }
 
 // do runs fn on the main thread if the desktop is open.
-func (d *MacDesktop) do(ctx context.Context, fn func()) error {
+func (d *macDesktop) do(ctx context.Context, fn func()) error {
 	if err := d.live(); err != nil {
 		return err
 	}
@@ -119,7 +107,7 @@ func (d *MacDesktop) do(ctx context.Context, fn func()) error {
 	return macwin.OnMain(ctx, fn)
 }
 
-func (d *MacDesktop) soon(fn func()) error {
+func (d *macDesktop) soon(fn func()) error {
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 	defer cancel()
 	return d.do(ctx, fn)
@@ -128,7 +116,7 @@ func (d *MacDesktop) soon(fn func()) error {
 // Close removes the status items, releases the hotkeys, restores the menu
 // bar, ends an open panel and closes every events channel. It is safe to call
 // more than once.
-func (d *MacDesktop) Close() error {
+func (d *macDesktop) Close() error {
 	d.mu.Lock()
 	if d.closed {
 		d.mu.Unlock()
@@ -147,7 +135,6 @@ func (d *MacDesktop) Close() error {
 			d.panel.end(false)
 		}
 		d.closeNotes()
-		macwin.SetProgramMenus(nil)
 		macwin.SetOpenHandler(nil)
 	})
 	d.closeQueues()
@@ -159,17 +146,17 @@ func (d *MacDesktop) Close() error {
 // bundle's Info.plist declares, and documents. Each arrives as an
 // [OpenRequest]; treat the addresses as untrusted input. It needs an App
 // created by this program, whose delegate receives them.
-func (d *MacDesktop) OpenEvents() <-chan Activation { return d.opened.out }
+func (d *macDesktop) OpenEvents() <-chan Activation { return d.opened.out }
 
 // ---- menus ----
 
 // macItems converts a menu tree; choose receives the ID of a chosen item on
 // the main thread.
-func macItems(items []MenuItem, choose func(id string), depth int) []macmenu.Item {
+func macItems(items []menu.Item, choose func(id string), depth int) []macmenu.Item {
 	out := make([]macmenu.Item, len(items))
 	for i, it := range items {
-		m := macmenu.Item{Label: it.Label, Shortcut: it.Shortcut, Icon: it.Icon, Separator: it.Kind == MenuSeparator,
-			Check: it.Kind == MenuCheck, Checked: it.Checked, Disabled: it.Disabled, Hidden: it.Hidden}
+		m := macmenu.Item{Label: accel.PlainLabel(it.Label), Shortcut: it.Shortcut, Icon: it.Icon, Separator: it.Kind == menu.Separator,
+			Check: it.Kind == menu.Check || it.Kind == menu.Radio, Checked: it.Checked, Disabled: it.Disabled, Hidden: it.Hidden}
 		if len(it.Children) > 0 && depth < 16 {
 			m.Children = macItems(it.Children, choose, depth+1)
 		} else if choose != nil {
@@ -181,43 +168,63 @@ func macItems(items []MenuItem, choose func(id string), depth int) []macmenu.Ite
 	return out
 }
 
-// SetMenuBar replaces the program's menus, which follow the application menu
-// on the menu bar; none leaves the application menu alone. A chosen item, by
-// pointer, keyboard or [MenuItem.Shortcut] (where Ctrl is Command), arrives on
-// [MacDesktop.MenuEvents]. Checks and enabled state are the program's: call
-// SetMenuBar again to change them. A window with a menu bar of its own
-// ([recursiveai.org/go/oneplatform.Window.SetMenuBar]) shows that one while it
-// is in front.
-func (d *MacDesktop) SetMenuBar(menus []Menu) error {
-	return d.soon(func() {
-		items := make([]macmenu.Item, len(menus))
-		for i, m := range menus {
-			items[i] = macmenu.Item{Label: m.Title, Children: macItems(m.Items, func(id string) {
-				d.menuEvents.push(MenuEvent{ItemID: id})
-			}, 0)}
-		}
-		macwin.SetProgramMenus(items)
-	})
-}
-
-// ChooseMenuItem performs the enabled item of the menu bar at path (the menu's
+// ChooseMenuBarItem performs the enabled item of the menu bar at path (the menu's
 // title, then a label per level), as a click would, and reports whether there
 // is one.
-func (d *MacDesktop) ChooseMenuItem(path ...string) bool {
+func (d *macDesktop) ChooseMenuBarItem(path ...string) bool {
 	ok := false
-	_ = d.soon(func() { ok = macmenu.Choose(macmenu.MainMenu(), path) })
+	_ = d.soon(func() { ok = macmenu.Choose(macmenu.MainMenu(), plainPath(path)) })
 	return ok
 }
 
-// MenuEvents returns the channel of items chosen from the menu bar set by
-// [MacDesktop.SetMenuBar].
-func (d *MacDesktop) MenuEvents() <-chan MenuEvent { return d.menuEvents.out }
+// MenuBar returns the menus on the menu bar as they are now, the application
+// menu first: the program's own, or those of the window in front. The items
+// carry no IDs.
+func (d *macDesktop) MenuBar() []menu.Menu {
+	var out []menu.Menu
+	_ = d.soon(func() {
+		for _, m := range macmenu.Read(macmenu.MainMenu()) {
+			if !m.Hidden {
+				out = append(out, menu.Menu{Title: literal(m.Label), Items: menuItems(m.Children)})
+			}
+		}
+	})
+	return out
+}
+
+// literal writes a label read back from a native menu as [menu.Item.Label]
+// spells it.
+func literal(s string) string { return strings.ReplaceAll(s, "&", "&&") }
+
+func plainPath(path []string) []string {
+	out := make([]string, len(path))
+	for i, p := range path {
+		out[i] = accel.PlainLabel(p)
+	}
+	return out
+}
+
+func menuItems(items []macmenu.Item) []menu.Item {
+	out := make([]menu.Item, 0, len(items))
+	for _, it := range items {
+		m := menu.Item{Label: literal(it.Label), Shortcut: it.Shortcut, Disabled: it.Disabled, Hidden: it.Hidden, Checked: it.Checked,
+			Children: menuItems(it.Children)}
+		switch {
+		case it.Separator:
+			m.Kind = menu.Separator
+		case it.Check:
+			m.Kind = menu.Check
+		}
+		out = append(out, m)
+	}
+	return out
+}
 
 // PopUpMenu shows items as a context menu with its corner at the desktop
 // position at (points, origin at the top left of the primary screen) and
-// waits for the user. It returns the chosen item's ID, or [ErrCancelled] when
+// waits for the user. It returns the chosen item's ID, or [ErrCanceled] when
 // the menu was dismissed. Ending ctx closes the menu.
-func (d *MacDesktop) PopUpMenu(ctx context.Context, at image.Point, items []MenuItem) (string, error) {
+func (d *macDesktop) PopUpMenu(ctx context.Context, at placement.Point, items []menu.Item) (string, error) {
 	var (
 		chosen string
 		picked bool
@@ -262,7 +269,7 @@ func (d *MacDesktop) PopUpMenu(ctx context.Context, at image.Point, items []Menu
 	case ctx.Err() != nil:
 		return "", ctx.Err()
 	}
-	return "", ErrCancelled
+	return "", ErrCanceled
 }
 
 // ---- opening addresses ----
@@ -270,7 +277,7 @@ func (d *MacDesktop) PopUpMenu(ctx context.Context, at image.Point, items []Menu
 // OpenURL hands an http, https, mailto or tel address to the program the user
 // chose for it (NSWorkspace openURL:). Anything else is [ErrInvalidURL] and
 // nothing is launched.
-func (d *MacDesktop) OpenURL(ctx context.Context, address string) error {
+func (d *macDesktop) OpenURL(ctx context.Context, address string) error {
 	if err := ValidateURL(address); err != nil {
 		return err
 	}

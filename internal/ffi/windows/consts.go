@@ -43,6 +43,7 @@ const (
 	SW_SHOW            = 5
 	SW_MINIMIZE        = 6
 	SW_SHOWMINNOACTIVE = 7
+	SW_SHOWNA          = 8
 	SW_RESTORE         = 9
 )
 
@@ -157,20 +158,22 @@ const (
 
 // Class styles and system resource identifiers.
 const (
-	CS_HREDRAW   = 0x0002
-	CS_VREDRAW   = 0x0001
-	CS_OWNDC     = 0x0020
-	IDC_ARROW    = 32512
-	IDC_IBEAM    = 32513
-	IDC_WAIT     = 32514
-	IDC_CROSS    = 32515
-	IDC_SIZENWSE = 32642
-	IDC_SIZENESW = 32643
-	IDC_SIZEWE   = 32644
-	IDC_SIZENS   = 32645
-	IDC_SIZEALL  = 32646
-	IDC_NO       = 32648
-	IDC_HAND     = 32649
+	CS_HREDRAW      = 0x0002
+	CS_VREDRAW      = 0x0001
+	CS_OWNDC        = 0x0020
+	IDC_ARROW       = 32512
+	IDC_IBEAM       = 32513
+	IDC_WAIT        = 32514
+	IDC_CROSS       = 32515
+	IDC_SIZENWSE    = 32642
+	IDC_SIZENESW    = 32643
+	IDC_SIZEWE      = 32644
+	IDC_SIZENS      = 32645
+	IDC_SIZEALL     = 32646
+	IDC_NO          = 32648
+	IDC_HAND        = 32649
+	IDC_APPSTARTING = 32650
+	IDC_HELP        = 32651
 )
 
 // Clipboard formats and memory flags.
@@ -197,6 +200,7 @@ const (
 // (https://learn.microsoft.com/windows/win32/intl/ime-composition-string-values).
 const (
 	GCS_COMPSTR          = 0x0008
+	GCS_COMPATTR         = 0x0010
 	GCS_CURSORPOS        = 0x0080
 	GCS_RESULTSTR        = 0x0800
 	CFS_POINT            = 0x0002

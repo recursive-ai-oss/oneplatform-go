@@ -13,24 +13,6 @@ var (
 	pGetDesktopWindow      = lazy(user32, "GetDesktopWindow")
 )
 
-// Load reads a T from system-owned memory at addr, as in a message's lParam
-// that points at a RECT, MINMAXINFO or WINDOWPOS. addr must be non-zero.
-func Load[T any](addr uintptr) (v T) {
-	if addr == 0 {
-		return v
-	}
-	return *(*T)(ptrAt(addr))
-}
-
-// Store writes v to system-owned memory at addr, to answer a message that
-// asks the window procedure to fill a structure. addr must be non-zero.
-func Store[T any](addr uintptr, v T) {
-	if addr == 0 {
-		return
-	}
-	*(*T)(ptrAt(addr)) = v
-}
-
 // GetDpiForSystem returns the system DPI, 96 when unavailable
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getdpiforsystem).
 func GetDpiForSystem() uint32 {
@@ -43,12 +25,22 @@ func GetDpiForSystem() uint32 {
 // DWMWA_EXTENDED_FRAME_BOUNDS is the visible frame attribute.
 const DWMWA_EXTENDED_FRAME_BOUNDS = 9
 
+// IsCloaked reports whether the window manager is keeping a window off screen
+// although it counts as visible (DWMWA_CLOAKED,
+// https://learn.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute).
+func IsCloaked(h uintptr) bool {
+	const dwmwaCloaked = 14
+	var why uint32
+	hr, _ := pDwmGetWindowAttribute.invoke(val(h), val(dwmwaCloaked), ref(&why), val(unsafe.Sizeof(why)))
+	return int32(hr) >= 0 && why != 0
+}
+
 // ExtendedFrameBounds returns the window's visible bounds, without the
 // invisible resize border
 // (https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmgetwindowattribute).
 func ExtendedFrameBounds(h uintptr) (Rect, bool) {
 	var r Rect
-	hr, _ := pDwmGetWindowAttribute.Call(h, DWMWA_EXTENDED_FRAME_BOUNDS, ptr(unsafe.Pointer(&r)), unsafe.Sizeof(r))
+	hr, _ := pDwmGetWindowAttribute.invoke(val(h), val(DWMWA_EXTENDED_FRAME_BOUNDS), ref(&r), val(unsafe.Sizeof(r)))
 	return r, int32(hr) >= 0
 }
 

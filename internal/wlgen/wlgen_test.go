@@ -100,7 +100,7 @@ func TestInputLimit(t *testing.T) {
 // TestCheckedInUpToDate is `go generate` as a test: the files in package
 // wayland are exactly what the generator writes for the vendored XML.
 func TestCheckedInUpToDate(t *testing.T) {
-	files, _ := filepath.Glob("../../wayland/xml/*.xml")
+	files, _ := filepath.Glob("../wayland/xml/*.xml")
 	if len(files) == 0 {
 		t.Skip("no vendored protocol XML")
 	}
@@ -126,12 +126,12 @@ func TestCheckedInUpToDate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := os.ReadFile("../../wayland/proto_" + p.Name + ".go")
+		got, err := os.ReadFile("../wayland/proto_" + p.Name + ".go")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !bytes.Equal(got, want) {
-			t.Errorf("proto_%s.go is stale: run go generate ./wayland", p.Name)
+			t.Errorf("proto_%s.go is stale: run go generate ./internal/wayland", p.Name)
 		}
 	}
 }
@@ -140,7 +140,7 @@ func TestCheckedInUpToDate(t *testing.T) {
 // fine, panics and unparseable output are not.
 func FuzzGenerate(f *testing.F) {
 	f.Add([]byte(goodXML))
-	if b, err := os.ReadFile("../../wayland/xml/viewporter.xml"); err == nil {
+	if b, err := os.ReadFile("../wayland/xml/viewporter.xml"); err == nil {
 		f.Add(b)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {

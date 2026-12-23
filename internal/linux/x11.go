@@ -10,14 +10,14 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/linux/xcursor"
+	"recursiveai.org/go/oneplatform/internal/x11"
 	"recursiveai.org/go/oneplatform/keys"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/x11"
 )
 
 func init() { backend.Register(backend.X11, newX11) }
@@ -30,12 +30,16 @@ type x11Backend struct {
 	root x11.Window
 	disp int
 
-	shm    *x11.SHM
-	xi     *x11.XInput2
-	xfixes *x11.XFixes
-	dri3   *x11.DRI3
-	pres   *x11.Present
-	randr  *x11.RandR
+	shm     *x11.SHM
+	xi      *x11.XInput2
+	xfixes  *x11.XFixes
+	render  *x11.Render
+	theme   *xcursor.Theme
+	cursors map[[2]int]x11.Cursor // by shape and size
+	src     *x11Source            // the drag this program started
+	dri3    *x11.DRI3
+	pres    *x11.Present
+	randr   *x11.RandR
 
 	atoms map[string]x11.Atom
 	wins  map[x11.Window]*x11Win
@@ -58,8 +62,6 @@ type x11Backend struct {
 	grab       *x11Win // window holding a popup grab
 	lockWin    *x11Win // window with a locked pointer
 	closed     bool
-	dropped    int
-	mu         sync.Mutex
 }
 
 func newX11(cfg backend.Config) (backend.Backend, error) {
@@ -97,6 +99,7 @@ func (b *x11Backend) init(ctx context.Context) error {
 	b.shm, _ = x11.InitSHM(ctx, b.c)
 	b.xi, _ = x11.InitXInput2(ctx, b.c)
 	b.xfixes, _ = x11.InitXFixes(ctx, b.c)
+	b.render, _ = x11.InitRender(ctx, b.c)
 	b.dri3, _ = x11.InitDRI3(ctx, b.c)
 	b.pres, _ = x11.InitPresent(ctx, b.c)
 	b.randr, _ = x11.InitRandR(ctx, b.c)

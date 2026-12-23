@@ -13,6 +13,7 @@ import (
 
 	"recursiveai.org/go/oneplatform/a11y"
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 )
 
 // Object paths and interface names of AT-SPI2.
@@ -60,13 +61,23 @@ type options struct {
 	version    string
 }
 
-// WithAppName sets the application's accessible name; the default is the
-// program's file name.
-func WithAppName(name string) Option { return func(o *options) { o.appName = name } }
-
-// WithTitle sets the window's accessible name, the title of the frame that
-// holds the tree. The default is the application name.
-func WithTitle(title string) Option { return func(o *options) { o.title = title } }
+// With takes the options every platform's bridge reads, such as
+// [a11y.WithTitle].
+func With(opts ...a11y.Option) Option {
+	return func(o *options) {
+		set := a11y.Apply(opts...)
+		if set.AppName != "" {
+			o.appName = set.AppName
+		}
+		if set.Title != "" {
+			o.title = set.Title
+		}
+		if set.OnActivation != nil {
+			o.onActivate = set.OnActivation
+		}
+		o.always = o.always || set.AlwaysRegister
+	}
+}
 
 // WithWindowGeometry tells the bridge where the window is, for screen
 // coordinates: origin is the content area's top-left on the screen, size its
@@ -76,10 +87,6 @@ func WithWindowGeometry(origin func() (x, y float64), size func() (w, h float64)
 	return func(o *options) { o.origin, o.size = origin, size }
 }
 
-// WithActivationHandler sets a function called, from a bridge goroutine, each
-// time assistive technology becomes wanted (true) or unwanted (false).
-func WithActivationHandler(f func(active bool)) Option { return func(o *options) { o.onActivate = f } }
-
 // WithBusAddress connects to the accessibility bus at address instead of asking
 // the session bus for it. WithSessionBusAddress does the same for the session
 // bus; both exist for tests and sandboxes.
@@ -88,10 +95,6 @@ func WithBusAddress(address string) Option { return func(o *options) { o.busAddr
 // WithSessionBusAddress sets the session bus address used to find the
 // accessibility bus and the enabled flag; the default is the environment's.
 func WithSessionBusAddress(address string) Option { return func(o *options) { o.sessionBus = address } }
-
-// WithAlwaysRegister registers the application with the registry at once,
-// without waiting for the desktop to say assistive technology is wanted.
-func WithAlwaysRegister() Option { return func(o *options) { o.always = true } }
 
 // Bridge is an application's connection to AT-SPI2. All methods are safe for
 // concurrent use.
@@ -106,6 +109,13 @@ type Bridge struct {
 	exported map[a11y.NodeID]struct{}
 	states   map[a11y.NodeID]uint64
 	kids     map[a11y.NodeID][]a11y.NodeID
+	// What was worked out from the whole tree, dropped with each change the
+	// application reports; gen counts the drops.
+	layouts  map[a11y.NodeID]*a11ytree.Layout
+	from     map[a11y.NodeID][]a11ytree.Source
+	gen      uint64
+	inactive atomic.Bool // the window is not the active one
+	clip     windowClipboard
 	parent   ref // the registry's reference to the application, once embedded
 	embedded bool
 	lastErr  error
@@ -164,6 +174,10 @@ func Attach(ctx context.Context, p a11y.Provider, opts ...Option) (*Bridge, erro
 	if err := b.exportFixed(); err != nil {
 		b.Close()
 		return nil, err
+	}
+	b.clip, _ = p.(windowClipboard)
+	if w, ok := p.(windowActivity); ok {
+		w.WatchWindowActive(b.setWindowActive)
 	}
 	if o.always || b.sess == nil {
 		b.setActive(ctx, true)

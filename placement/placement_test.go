@@ -83,8 +83,8 @@ func TestScale(t *testing.T) {
 	if placement.Scale(0).Physical(10) != 10 || placement.Scale(2).Logical(7) != 4 {
 		t.Error("scale defaults or rounding")
 	}
-	d := []placement.Display{{Bounds: placement.Rect{Width: 100, Height: 100}}, {Bounds: placement.Rect{X: 100, Width: 100, Height: 100}}}
-	if placement.DisplayAt(d, placement.Point{X: 150, Y: 5}) != 1 || placement.DisplayAt(d, placement.Point{X: -9, Y: 5}) != 0 || placement.DisplayAt(nil, placement.Point{}) != -1 {
+	d := []placement.Screen{{Bounds: placement.Rect{Width: 100, Height: 100}}, {Bounds: placement.Rect{X: 100, Width: 100, Height: 100}}}
+	if placement.ScreenAt(d, placement.Point{X: 150, Y: 5}) != 1 || placement.ScreenAt(d, placement.Point{X: -9, Y: 5}) != 0 || placement.ScreenAt(nil, placement.Point{}) != -1 {
 		t.Error("DisplayAt")
 	}
 }
@@ -159,5 +159,18 @@ func BenchmarkClampTo(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = w.ClampTo(screens)
+	}
+}
+
+// Center places a popup like the zero edge, and is read by its name.
+func TestCenterEdge(t *testing.T) {
+	p := placement.Popup{AnchorRect: placement.Rect{100, 100, 40, 20}, Size: placement.Size{Width: 10, Height: 10}}
+	want := p.Solve()
+	p.Anchor, p.Gravity = placement.Center, placement.Center
+	if got := p.Solve(); got != want {
+		t.Errorf("centred %v, want %v", got, want)
+	}
+	if e, err := placement.ParseEdge(placement.Center.String()); err != nil || e != placement.Center {
+		t.Errorf("parsed %v, %v", e, err)
 	}
 }

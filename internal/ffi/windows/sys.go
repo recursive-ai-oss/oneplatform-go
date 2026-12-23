@@ -4,7 +4,6 @@ package windows
 
 import (
 	"syscall"
-	"unsafe"
 )
 
 var (
@@ -91,7 +90,7 @@ func ClipboardFormats() []uint32 {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getclipboardformatnamew).
 func ClipboardFormatName(f uint32) string {
 	var b [256]uint16
-	n, _ := pGetClipboardFormatName.Call(uintptr(f), ptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+	n, _ := pGetClipboardFormatName.invoke(val(uintptr(f)), elems(b[:]), val(uintptr(len(b))))
 	if n == 0 || int(n) > len(b) {
 		return ""
 	}
@@ -102,7 +101,7 @@ func ClipboardFormatName(f uint32) string {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registerclipboardformatw).
 func RegisterClipboardFormat(name string) uint32 {
 	u := UTF16(name)
-	r, _ := pRegisterClipboardFormat.Call(ptr(unsafe.Pointer(&u[0])))
+	r, _ := pRegisterClipboardFormat.invoke(elems(u))
 	return uint32(r)
 }
 

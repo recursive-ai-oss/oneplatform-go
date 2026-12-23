@@ -1,11 +1,13 @@
 package shell
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -13,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"recursiveai.org/go/oneplatform/windows"
 )
 
 // maxLocalMessage bounds what one later launch may send over the socket.
@@ -31,6 +35,38 @@ type LocalInstance struct {
 	closed  bool
 }
 
+// The running copy speaks first: a line with its process id. On Windows only a
+// process the user just started may give away the right to come to the front,
+// so the later copy passes that right on before it hands over its arguments.
+type localGreeting struct {
+	PID int `json:"pid"`
+}
+
+// maxGreeting bounds the greeting line.
+const maxGreeting = 64
+
+// readGreeting returns the process id the other end announced, 0 for none or
+// for one that does not name a single process.
+func readGreeting(r io.Reader) int {
+	var line []byte
+	var b [1]byte
+	for len(line) < maxGreeting {
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return 0
+		}
+		if b[0] == '\n' {
+			var g localGreeting
+			// The highest value means any process to AllowSetForegroundWindow.
+			if json.Unmarshal(line, &g) != nil || g.PID <= 0 || uint64(g.PID) >= math.MaxUint32 {
+				return 0
+			}
+			return g.PID
+		}
+		line = append(line, b[0])
+	}
+	return 0
+}
+
 type localMessage struct {
 	Args  []string `json:"args"`
 	Token string   `json:"token,omitempty"`
@@ -45,13 +81,23 @@ func localSocketPath(id string) (string, error) {
 		return filepath.Join(os.TempDir(), id+".sock"), nil
 	}
 	if dir == "" {
-		dir = filepath.Join(os.TempDir(), fmt.Sprintf("oneplatform-%d", os.Getuid()))
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return "", err
-		}
-		if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm()&0o077 != 0 {
-			return "", fmt.Errorf("shell: %s is not private to the user", dir)
-		}
+		return privateSocket(filepath.Join(os.TempDir(), fmt.Sprintf("oneplatform-%d", os.Getuid())), id)
+	}
+	return filepath.Join(dir, id+".sock"), nil
+}
+
+// maxSocketPath is what fits a Unix socket address: sun_path holds 104 bytes
+// on macOS and 108 on Linux, with its end.
+const maxSocketPath = 100
+
+// privateSocket is id's socket in dir, a folder only the user can open.
+func privateSocket(dir, id string) (string, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	// Lstat: a link another user planted in a shared folder is not followed.
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() || fi.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("shell: %s is not private to the user", dir)
 	}
 	return filepath.Join(dir, id+".sock"), nil
 }
@@ -75,7 +121,12 @@ func AcquireLocal(ctx context.Context, id string, args []string, opts ...Instanc
 	if err != nil {
 		return nil, err
 	}
-	if len(path) > 100 {
+	if len(path) > maxSocketPath && runtime.GOOS != "windows" {
+		if path, err = privateSocket(fmt.Sprintf("/tmp/oneplatform-%d", os.Getuid()), id); err != nil {
+			return nil, err
+		}
+	}
+	if len(path) > maxSocketPath {
 		// sun_path holds about 108 bytes; fail with the reason rather than a
 		// bind error.
 		return nil, fmt.Errorf("shell: socket path %q is too long for a Unix socket", path)
@@ -94,8 +145,21 @@ func AcquireLocal(ctx context.Context, id string, args []string, opts ...Instanc
 		if derr == nil {
 			defer c.Close()
 			c.SetDeadline(time.Now().Add(5 * time.Second))
+			if pid := readGreeting(c); pid > 0 {
+				windows.AllowForeground(pid) // false where there is no such rule
+			}
 			b, _ := json.Marshal(localMessage{Args: args, Token: cfg.token})
 			_, werr := c.Write(append(b, '\n'))
+			// The running copy closes when it has the message. Closing first, or
+			// ending the program, can lose it, on Windows above all. Ending the
+			// sending side first tells a copy of an earlier version, which reads
+			// to the end of the stream, that the message is complete.
+			if werr == nil {
+				if half, ok := c.(interface{ CloseWrite() error }); ok {
+					half.CloseWrite() // if it fails, the deadline ends the wait
+				}
+				io.Copy(io.Discard, io.LimitReader(c, maxGreeting))
+			}
 			li.events.close()
 			return li, werr
 		}
@@ -125,7 +189,12 @@ func (li *LocalInstance) serve() {
 func (li *LocalInstance) handle(c net.Conn) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(5 * time.Second))
-	data, err := io.ReadAll(io.LimitReader(c, maxLocalMessage+1))
+	if g, err := json.Marshal(localGreeting{PID: os.Getpid()}); err == nil {
+		c.Write(append(g, '\n')) // a caller that has gone is found by the read
+	}
+	// The message is one line: it is complete without waiting for the other end
+	// to close, and whatever happens to the connection after it.
+	data, err := bufio.NewReader(io.LimitReader(c, maxLocalMessage+1)).ReadBytes('\n')
 	if err != nil || len(data) > maxLocalMessage {
 		return
 	}

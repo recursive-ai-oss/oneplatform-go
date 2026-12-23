@@ -65,8 +65,8 @@ func WithActivationToken(token string) InstanceOption {
 	return func(c *instanceConfig) { c.token = token }
 }
 
-// WithInstanceBus uses the bus at address instead of the session bus.
-func WithInstanceBus(address string) InstanceOption {
+// WithInstanceBusAddress uses the bus at address instead of the session bus.
+func WithInstanceBusAddress(address string) InstanceOption {
 	return func(c *instanceConfig) { c.addr = address }
 }
 
@@ -81,11 +81,11 @@ type Instance struct {
 	closed  bool
 }
 
-// InstancePath returns the object path the application interface of id is
+// instancePath returns the object path the application interface of id is
 // exported on: the id with dots as slashes and dashes as underscores,
 // "org.example.My-App" being "/org/example/My_App" (the Desktop Entry
 // specification's D-Bus Activation).
-func InstancePath(id string) dbus.ObjectPath {
+func instancePath(id string) dbus.ObjectPath {
 	return dbus.ObjectPath("/" + strings.NewReplacer(".", "/", "-", "_").Replace(id))
 }
 
@@ -97,7 +97,7 @@ func InstancePath(id string) dbus.ObjectPath {
 // otherwise) and returns an Instance with Primary false; its program should
 // exit.
 func Acquire(ctx context.Context, id string, args []string, opts ...InstanceOption) (*Instance, error) {
-	if !dbus.ValidBusName(id) || strings.HasPrefix(id, ":") || !InstancePath(id).Valid() {
+	if !dbus.ValidBusName(id) || strings.HasPrefix(id, ":") || !instancePath(id).Valid() {
 		return nil, fmt.Errorf("%w: %q", ErrInvalidID, id)
 	}
 	var cfg instanceConfig
@@ -121,7 +121,7 @@ func Acquire(ctx context.Context, id string, args []string, opts ...InstanceOpti
 	if err != nil {
 		return nil, err
 	}
-	in := &Instance{conn: conn, id: id, path: InstancePath(id), events: newQueue[Activation]()}
+	in := &Instance{conn: conn, id: id, path: instancePath(id), events: newQueue[Activation]()}
 	// Export before claiming the name so that a call arriving the moment we
 	// become owner finds the object.
 	if err := conn.Export(in.path, in.iface()); err != nil {
@@ -245,7 +245,7 @@ func (in *Instance) iface() dbus.Interface {
 		}
 		return
 	}
-	bad := &dbus.Error{Name: dbus.ErrNameInvalidArgs, Text: "bad arguments"}
+	bad := &dbus.Error{Name: dbus.ErrorNameInvalidArgs, Text: "bad arguments"}
 	return dbus.Interface{
 		Name: appIface,
 		Methods: []dbus.Method{

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func startBus(tb testing.TB) string {
 		tb.Fatal(err)
 	}
 	cmd := exec.Command(path, "--nofork", "--config-file="+conf, "--print-address=1")
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir}
+	cmd.Env = daemonEnv(dir)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		tb.Fatal(err)
@@ -88,4 +89,16 @@ func shortTemp(pattern string) (string, error) {
 		return dir, nil
 	}
 	return os.MkdirTemp("", pattern)
+}
+
+// daemonEnv is all a test's bus daemon is given: its own home and XDG folders,
+// so nothing it starts can reach the files of whoever runs the test.
+func daemonEnv(dir string) []string {
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir}
+	for _, v := range []string{"XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"} {
+		sub := filepath.Join(dir, strings.ToLower(v))
+		_ = os.MkdirAll(sub, 0o700)
+		env = append(env, v+"="+sub)
+	}
+	return env
 }

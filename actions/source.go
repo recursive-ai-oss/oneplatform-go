@@ -2,40 +2,30 @@ package actions
 
 import (
 	"fmt"
+	"recursiveai.org/go/oneplatform/event"
 	"strings"
 
 	"recursiveai.org/go/oneplatform/gamepad"
 	"recursiveai.org/go/oneplatform/keys"
 )
 
-// MouseButton is a mouse button.
-type MouseButton uint8
-
-// The mouse buttons. Back and Forward are the thumb buttons.
-const (
-	MouseLeft MouseButton = iota
-	MouseRight
-	MouseMiddle
-	MouseBack
-	MouseForward
-	numMouseButtons
-)
+const numMouseButtons = event.ButtonForward + 1
 
 var mouseNames = [numMouseButtons]string{"Left", "Right", "Middle", "Back", "Forward"}
 
-// String returns the button's name: "Left", "Middle".
-func (b MouseButton) String() string {
+// mouseName is a button as bindings spell it: "Left", "Middle".
+func mouseName(b event.Button) string {
 	if b < numMouseButtons {
 		return mouseNames[b]
 	}
 	return fmt.Sprintf("MouseButton(%d)", uint8(b))
 }
 
-// ParseMouseButton reads a button by its String name, ignoring case.
-func ParseMouseButton(s string) (MouseButton, bool) {
+// ParseMouseButton reads a button as bindings spell it ("Left", "Back"), ignoring case.
+func ParseMouseButton(s string) (event.Button, bool) {
 	for i, n := range mouseNames {
 		if strings.EqualFold(n, s) {
-			return MouseButton(i), true
+			return event.Button(i), true
 		}
 	}
 	return 0, false
@@ -133,7 +123,7 @@ func Key(k keys.Key) Source {
 }
 
 // Mouse is a mouse button.
-func Mouse(b MouseButton) Source {
+func Mouse(b event.Button) Source {
 	if b >= numMouseButtons {
 		return Source{}
 	}
@@ -187,7 +177,7 @@ func signOf(s int) int8 {
 // Kind returns the kind of control.
 func (s Source) Kind() SourceKind { return s.kind }
 
-// Code returns the control's number: the [keys.Key], [MouseButton],
+// Code returns the control's number: the [keys.Key], [event.Button],
 // [gamepad.Button], [gamepad.Axis] or [Region] value, and for the wheel 0 for
 // vertical and 1 for horizontal.
 func (s Source) Code() int { return int(s.code) }
@@ -208,7 +198,7 @@ func (s Source) String() string {
 	case KindKey:
 		return "key:" + keys.Key(s.code).String()
 	case KindMouse:
-		return "mouse:" + MouseButton(s.code).String()
+		return "mouse:" + mouseName(event.Button(s.code))
 	case KindPadButton:
 		return "pad:" + gamepad.Button(s.code).String()
 	case KindPadAxis:
@@ -300,7 +290,7 @@ func (s Source) Describe() string {
 	case KindKey:
 		return describeKey(keys.Key(s.code))
 	case KindMouse:
-		return MouseButton(s.code).String() + " mouse"
+		return mouseName(event.Button(s.code)) + " mouse"
 	case KindPadButton:
 		return "Pad " + gamepad.Button(s.code).String()
 	case KindPadAxis:

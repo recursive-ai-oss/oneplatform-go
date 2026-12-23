@@ -37,7 +37,7 @@ type frame struct {
 var fnMsgSendStret uintptr
 
 func loadArch() error {
-	if fnMsgSendStret = symbol("objc_msgSend_stret"); fnMsgSendStret == 0 {
+	if fnMsgSendStret = lookup("objc_msgSend_stret"); fnMsgSendStret == 0 {
 		return errors.New("darwin: missing symbol objc_msgSend_stret")
 	}
 	return nil

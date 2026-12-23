@@ -9,8 +9,8 @@ import (
 	"os"
 	"time"
 
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/keys"
-	"recursiveai.org/go/oneplatform/wayland"
 	"recursiveai.org/go/oneplatform/xkb"
 )
 
@@ -50,6 +50,15 @@ const (
 	CursorNESWResize Cursor = 28
 	CursorNWSEResize Cursor = 29
 	CursorAllScroll  Cursor = 32
+	CursorContext    Cursor = 2
+	CursorCell       Cursor = 7
+	CursorVText      Cursor = 10
+	CursorAlias      Cursor = 11
+	CursorCopy       Cursor = 12
+	CursorColResize  Cursor = 30
+	CursorRowResize  Cursor = 31
+	CursorZoomIn     Cursor = 33
+	CursorZoomOut    Cursor = 34
 )
 
 // Seat is the user's input devices: pointer, keyboard and touch.
@@ -67,12 +76,21 @@ type Seat struct {
 	// move, resize, clipboard write or activation.
 	serial uint32
 
-	ptrFocus   *Window
+	ptrFocus *Window
+	// ptrHidden is the window under the pointer that hid itself: a compositor
+	// need not send leave for a surface unmapped by a null buffer.
+	ptrHidden  *Window
 	ptrX, ptrY float64 // surface-logical coordinates of the pointer
 	enterSer   uint32
 	cursor     Cursor
-	cursorDev  *wayland.WpCursorShapeDeviceV1
-	lastClick  time.Time
+	ddm        *wayland.DataDeviceManager
+	ddev       *wayland.DataDevice
+	source     *dragSource // the drag this client started
+	// pressSerial is the latest button or touch press, which a drag needs.
+	pressSerial uint32
+	themed      *themeCursors // set where the client draws the pointer
+	cursorDev   *wayland.WpCursorShapeDeviceV1
+	lastClick   time.Time
 
 	// Scroll accumulated until wl_pointer.frame, in notches: raw is the
 	// plain axis value, notch the value of an event that names notches
@@ -97,8 +115,10 @@ type Seat struct {
 	lockOn *Window
 	cons   *wayland.ZwpPointerConstraintsV1
 
-	ti textInput
-	dd dataState
+	ti       textInput
+	dd       dataState
+	drag     *Drag // the drag over one of our surfaces
+	hasDrops bool  // there is a data device to receive drags on
 }
 
 // ErrNoSeat is returned by input operations on a compositor without a seat.
@@ -178,13 +198,13 @@ func (s *Seat) forget(w *Window) {
 func (s *Seat) bindPointer() {
 	p := s.proxy.GetPointer()
 	s.ptr = p
-	if s.d.cursor != nil {
+	if s.d.cursor != nil && shapesByCompositor() {
 		s.cursorDev = s.d.cursor.GetPointer(p)
 	}
 	p.OnEnter(func(serial uint32, surf *wayland.Surface, x, y wayland.Fixed) {
 		w := s.d.windows[surf]
 		s.serial, s.enterSer = serial, serial
-		s.ptrFocus = w
+		s.ptrFocus, s.ptrHidden = w, nil
 		s.ptrX, s.ptrY = x.Float64(), y.Float64()
 		s.applyCursor()
 		if w != nil {
@@ -193,7 +213,7 @@ func (s *Seat) bindPointer() {
 	})
 	p.OnLeave(func(serial uint32, surf *wayland.Surface) {
 		w := s.ptrFocus
-		s.ptrFocus = nil
+		s.ptrFocus, s.ptrHidden = nil, nil
 		if w != nil {
 			w.hoverClose = false
 			w.emit(PointerEvent{Kind: PointerLeave, X: s.ptrX, Y: s.ptrY})
@@ -201,12 +221,16 @@ func (s *Seat) bindPointer() {
 	})
 	p.OnMotion(func(_ uint32, x, y wayland.Fixed) {
 		s.ptrX, s.ptrY = x.Float64(), y.Float64()
+		s.pointerBack()
 		if w := s.ptrFocus; w != nil {
 			s.pointerEvent(w, PointerMove)
 		}
 	})
 	p.OnButton(func(serial, _ uint32, button uint32, state wayland.PointerButtonState) {
 		s.serial = serial
+		if state == wayland.PointerButtonStatePressed {
+			s.pressSerial = serial
+		}
 		w := s.ptrFocus
 		if w == nil {
 			return
@@ -255,6 +279,29 @@ func (s *Seat) bindPointer() {
 		w.emit(ScrollEvent{DX: dx, DY: -dy})
 	})
 	s.bindRelative()
+	s.bindGestures(p)
+}
+
+// pointerHidden takes the pointer away from a window that is unmapping.
+func (s *Seat) pointerHidden(w *Window) {
+	if s.ptrFocus != w {
+		return
+	}
+	s.ptrFocus, s.ptrHidden = nil, w
+	w.hoverClose = false
+	w.emit(PointerEvent{Kind: PointerLeave, X: s.ptrX, Y: s.ptrY})
+}
+
+// pointerBack gives the pointer back to a window shown again under it, at the
+// first motion after.
+func (s *Seat) pointerBack() {
+	w := s.ptrHidden
+	if w == nil || w.hidden {
+		return
+	}
+	s.ptrFocus, s.ptrHidden = w, nil
+	s.applyCursor()
+	s.pointerEvent(w, PointerEnter)
 }
 
 func (s *Seat) pointerEvent(w *Window, k PointerKind) {
@@ -382,7 +429,9 @@ func (s *Seat) setShape(c Cursor) {
 	}
 	if s.cursorDev != nil {
 		s.cursorDev.SetShape(s.enterSer, wayland.WpCursorShapeDeviceV1Shape(c))
+		return
 	}
+	s.themeCursor(c)
 }
 
 // ---- relative motion and pointer lock ----
@@ -451,6 +500,9 @@ func (s *Seat) bindKeyboard() {
 		// left it at the end: read from offset 0 explicitly.
 		km, err := readKeymap(io.NewSectionReader(fd, 0, int64(size)), size)
 		if err != nil {
+			if os.Getenv("WAYLAND_DEBUG") != "" {
+				fmt.Fprintln(os.Stderr, "wl: keymap:", err)
+			}
 			return // keep the keymap we have; a malformed one must not end the connection
 		}
 		s.km, s.xst = km, km.NewState()
@@ -566,7 +618,7 @@ func (s *Seat) bindTouch() {
 	s.touch = t
 	touchWin := map[int32]*Window{}
 	t.OnDown(func(serial, _ uint32, surf *wayland.Surface, id int32, x, y wayland.Fixed) {
-		s.serial = serial
+		s.serial, s.pressSerial = serial, serial
 		w := s.d.windows[surf]
 		if w == nil || len(touchWin) >= 64 {
 			return

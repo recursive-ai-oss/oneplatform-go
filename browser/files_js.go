@@ -3,8 +3,9 @@
 package browser
 
 import (
+	"recursiveai.org/go/oneplatform/internal/errs"
+
 	"context"
-	"errors"
 	"sort"
 	"strings"
 	"sync"
@@ -28,7 +29,9 @@ type FileArea struct {
 }
 
 // Files is the page's file area.
-var Files = &FileArea{kind: "memory", files: map[string][]byte{}}
+func Files() *FileArea { return files }
+
+var files = &FileArea{kind: "memory", files: map[string][]byte{}}
 
 // FileStatus says how the area is persisting.
 type FileStatus struct {
@@ -52,7 +55,7 @@ const (
 
 // ErrStorageUnavailable means IndexedDB cannot be opened (private browsing
 // modes, a sandboxed frame).
-var ErrStorageUnavailable = errors.New("browser: indexedDB is not available")
+var ErrStorageUnavailable = errs.Unsupported("browser: indexedDB is not available")
 
 // Open loads the stored files into memory from IndexedDB, creating the
 // database on first use. Call it before the program starts reading; it waits

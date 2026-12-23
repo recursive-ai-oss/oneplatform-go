@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/wayland"
 )
 
 // GPU presentation over zwp_linux_dmabuf_v1: a renderer exports its images as
@@ -284,6 +284,8 @@ func (w *Window) PresentDmabuf(ctx context.Context, b *DmabufBuffer, ready *os.F
 	}
 	w.surf.Attach(b.buf, 0, 0)
 	b.busy = true
+	w.presented = true
+	w.pixelSizeDone()
 	if len(damage) == 0 {
 		w.surf.DamageBuffer(0, 0, int32(b.Width), int32(b.Height))
 	}

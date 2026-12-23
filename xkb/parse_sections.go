@@ -214,6 +214,7 @@ func (p *parser) compat() {
 			}
 			ri := b.defInterp
 			ri.act = nil
+			unknown := false
 			switch {
 			case p.tok.kind == tIdent && strings.EqualFold(p.tok.text, "any"):
 				p.advance()
@@ -221,9 +222,9 @@ func (p *parser) compat() {
 			case p.tok.kind == tIdent:
 				name := p.tok
 				s, ok := ParseKeysym(name.text)
-				if !ok {
-					p.fail(name, "unknown keysym %q", name.text)
-				}
+				// An interpretation of a keysym this table does not have can
+				// match no key: it is read and dropped.
+				unknown = !ok
 				p.advance()
 				ri.sym = s
 			case p.tok.kind == tInt:
@@ -256,6 +257,9 @@ func (p *parser) compat() {
 			}
 			p.close("}")
 			p.expectP(";")
+			if unknown {
+				continue
+			}
 			if len(b.interps) >= maxInterprets {
 				p.fail(p.tok, "more than %d interpret statements", maxInterprets)
 			}
@@ -289,10 +293,9 @@ func (p *parser) keysym() Keysym {
 		return p.intKeysym()
 	case tIdent:
 		t := p.advance()
-		s, ok := ParseKeysym(t.text)
-		if !ok {
-			p.fail(t, "unknown keysym %q", t.text)
-		}
+		// A compositor's keymap may name keysyms newer than the table here.
+		// Such a level has no symbol; the rest of the keymap still works.
+		s, _ := ParseKeysym(t.text)
 		return s
 	}
 	p.fail(p.tok, "expected a keysym, found %s", describe(p.tok))
@@ -313,7 +316,9 @@ func (p *parser) symbolList() [][]Keysym {
 				if len(lv) >= maxLevelSyms {
 					p.fail(p.tok, "more than %d keysyms in a level", maxLevelSyms)
 				}
-				lv = append(lv, p.keysym())
+				if s := p.keysym(); s != NoSymbol {
+					lv = append(lv, s)
+				}
 				if !p.acceptP(",") {
 					break
 				}

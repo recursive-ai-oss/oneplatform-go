@@ -5,6 +5,8 @@ package darwin
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -15,6 +17,7 @@ import (
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/keys"
+	"recursiveai.org/go/oneplatform/menu"
 	"recursiveai.org/go/oneplatform/placement"
 
 	ns "recursiveai.org/go/oneplatform/internal/ffi/darwin"
@@ -58,6 +61,54 @@ func TestGeometry(t *testing.T) {
 	}
 }
 
+// The screens are listed with the primary first, at the desktop's origin.
+func TestDisplays(t *testing.T) {
+	desktop(t)
+	var ds []backend.Display
+	onMain(func() {
+		b, _ := start(t)
+		defer b.Close()
+		ds = b.Displays()
+	})
+	if len(ds) == 0 || !ds[0].Primary || ds[0].Bounds.X != 0 || ds[0].Bounds.Y != 0 {
+		t.Fatalf("displays %+v", ds)
+	}
+	for i, d := range ds {
+		if d.Name == "" || d.Scale < 1 || d.Primary != (i == 0) || d.WorkArea.Width <= 0 || d.WorkArea.Intersect(d.Bounds) != d.WorkArea {
+			t.Errorf("display %d: %+v", i, d)
+		}
+	}
+}
+
+// The screen notification, sent to the delegate by hand, reports a change once
+// and nothing when the screens are as they were.
+func TestDisplaysChanged(t *testing.T) {
+	desktop(t)
+	onMain(func() {
+		b, r := start(t)
+		defer b.Close()
+		tell := func() int {
+			ns.Send(appDel, "applicationDidChangeScreenParameters:", 0)
+			pump(t, b, 100*time.Millisecond)
+			n := 0
+			for _, e := range r.events {
+				if _, ok := e.(event.DisplaysChanged); ok {
+					n++
+				}
+			}
+			return n
+		}
+		if n := tell(); n != 0 {
+			t.Errorf("%d events with nothing changed", n)
+		}
+		b.seen = backend.DisplayWatch{}
+		tell()
+		if n := tell(); n != 1 {
+			t.Errorf("%d events for one change", n)
+		}
+	})
+}
+
 func TestModifierSides(t *testing.T) {
 	for _, c := range []struct {
 		key   keys.Key
@@ -89,7 +140,7 @@ func (r *recorder) has(want event.Event) bool { return slices.Contains(r.events,
 
 func start(t *testing.T) (*be, *recorder) {
 	r := &recorder{}
-	b, err := newBackend(backend.Config{ServerDecorations: true,
+	b, err := newBackend(backend.Config{
 		Getenv: func(k string) string {
 			if k == "ONEPLATFORM_PASTEBOARD" {
 				return "org.recursiveai.oneplatform.test"
@@ -132,7 +183,7 @@ func TestWindowInputAndText(t *testing.T) {
 	onMain(func() {
 		b, r := start(t)
 		defer b.Close()
-		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "Test 日本", Width: 400, Height: 300, Logical: true, Resizable: true})
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "Test 日本", Width: 400, Height: 300, Resizable: true})
 		if err != nil {
 			panic(err)
 		}
@@ -145,10 +196,10 @@ func TestWindowInputAndText(t *testing.T) {
 		if !ns.Bool(ns.ID(w.Native().Window), "isKindOfClass:", ns.Class("CAMetalLayer")) {
 			t.Error("the native handle is not a CAMetalLayer")
 		}
-		if err := w.Present(backend.Frame{Pixels: make([]byte, 400*300*4), Width: 400, Height: 300}); err != nil {
+		if err := w.Present(backend.Frame{Pix: make([]byte, 400*300*4), Width: 400, Height: 300}); err != nil {
 			t.Error(err)
 		}
-		if w.Present(backend.Frame{Pixels: make([]byte, 4), Width: 400, Height: 300}) == nil {
+		if w.Present(backend.Frame{Pix: make([]byte, 4), Width: 400, Height: 300}) == nil {
 			t.Error("a short frame was accepted")
 		}
 
@@ -213,13 +264,13 @@ func TestWindowChanges(t *testing.T) {
 	onMain(func() {
 		b, r := start(t)
 		defer b.Close()
-		bw, err := b.NewWindow(backend.WindowSpec{ID: 7, Title: "Changes", Width: 400, Height: 300, Logical: true, Resizable: true})
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 7, Title: "Changes", Width: 400, Height: 300, Resizable: true})
 		if err != nil {
 			panic(err)
 		}
 		pump(t, b, 300*time.Millisecond)
 		tg := event.Target{Window: 7}
-		bw.RequestSize(520, 340)
+		bw.Resize(520, 340)
 		bw.SetSizeLimits(0, 0, 500, 320)
 		if err := bw.MoveTo(100, 120); err != nil {
 			panic(err)
@@ -232,7 +283,7 @@ func TestWindowChanges(t *testing.T) {
 			t.Errorf("events %+v", r.events)
 		}
 
-		popup, err := b.NewWindow(backend.WindowSpec{ID: 8, Role: backend.Popup, Parent: bw, Width: 100, Height: 50, Logical: true,
+		popup, err := b.NewWindow(backend.WindowSpec{ID: 8, Role: backend.Popup, Parent: bw, Width: 100, Height: 50,
 			Popup: &backend.PopupSpec{Anchor: placement.Rect{X: 10, Y: 10, Width: 20, Height: 20}, AnchorEdge: placement.BottomLeft, Gravity: placement.BottomRight}})
 		if err != nil {
 			panic(err)
@@ -266,6 +317,18 @@ func TestWindowChanges(t *testing.T) {
 			t.Error(err)
 		}
 
+		// A close asked for while Pump waits, with no AppKit event to end the
+		// wait (a timer here, accessibility on a desktop), is delivered at once.
+		w := bw.(*win)
+		ns.SendF(w.win, "performSelector:withObject:afterDelay:", []uintptr{ns.Sel("performClose:"), 0}, 0.2)
+		t0 := time.Now()
+		if err := b.Pump(context.Background(), 5*time.Second); err != nil {
+			t.Error(err)
+		}
+		if d := time.Since(t0); d > 2*time.Second || !r.has(event.CloseRequested{Target: tg}) {
+			t.Errorf("close request after %v: %+v", d, r.events)
+		}
+
 		bw.Close()
 		bw.Close()
 		if !popup.Snapshot().Closed || len(b.wins) != 0 || len(owners) != 0 {
@@ -293,14 +356,14 @@ func TestPasteboard(t *testing.T) {
 		d := c.(backend.DataClipboard)
 		items := map[string][]byte{"image/png": []byte("\x89PNG\r\n\x1a\nnot really"), "text/html": []byte("<b>x</b>"),
 			"application/x-test": {0, 1, 2}, "text/uri-list": []byte("# two files\r\nfile:///tmp/a%20b\r\nfile:///tmp/c\r\n")}
-		if err := d.SetData(0, items); err != nil {
-			panic(err)
+		if !d.SetData(0, items) {
+			t.Error("SetData refused")
 		}
 		for mime, want := range items {
 			if mime == "text/uri-list" {
 				want = []byte("file:///tmp/a%20b\r\nfile:///tmp/c\r\n")
 			}
-			if got, err := d.Data(0, mime); string(got) != string(want) || err != nil {
+			if got, err := d.GetData(0, mime); string(got) != string(want) || err != nil {
 				t.Errorf("%s: %q %v", mime, got, err)
 			}
 		}
@@ -310,7 +373,7 @@ func TestPasteboard(t *testing.T) {
 				t.Errorf("%s not offered in %v", mime, offered)
 			}
 		}
-		if got, err := d.Data(0, "audio/none"); got != nil || err != nil {
+		if got, err := d.GetData(0, "audio/none"); got != nil || err != nil {
 			t.Errorf("absent: %v %v", got, err)
 		}
 		if c.Supports(1) || c.SetText(1, "x") {
@@ -353,5 +416,197 @@ func TestDockTile(t *testing.T) {
 			t.Error(err)
 		}
 		check("", 0, false)
+	})
+}
+
+// A hidden window leaves the screen and comes back, an owned one to its owner,
+// and a reopen while none is on screen is reported as such.
+func TestHideShowAndReopen(t *testing.T) {
+	desktop(t)
+	onMain(func() {
+		b, r := start(t)
+		defer b.Close()
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "Owner", Width: 300, Height: 200})
+		if err != nil {
+			panic(err)
+		}
+		bd, err := b.NewWindow(backend.WindowSpec{ID: 2, Role: backend.Dialog, Parent: bw, Title: "Owned", Width: 200, Height: 100})
+		if err != nil {
+			panic(err)
+		}
+		check := func(w *win, on bool) {
+			t.Helper()
+			pump(t, b, 500*time.Millisecond)
+			if ns.Bool(w.win, "isVisible") != on || w.Snapshot().Hidden == on {
+				t.Errorf("%s: visible %t, hidden %t, want visible %t", w.title, ns.Bool(w.win, "isVisible"), w.Snapshot().Hidden, on)
+			}
+		}
+		owner, owned := bw.(*win), bd.(*win)
+		for _, w := range []*win{owned, owner} {
+			if err := w.SetVisible(false); err != nil {
+				t.Error(err)
+			}
+			check(w, false)
+		}
+		r.events = nil
+		ns.Send(appDel, "applicationShouldHandleReopen:hasVisibleWindows:", b.app, 0)
+		pump(t, b, 200*time.Millisecond)
+		if !r.has(event.AppReopened{}) {
+			t.Errorf("no reopen among %v", r.events)
+		}
+		for _, w := range []*win{owner, owned} {
+			if err := w.SetVisible(true); err != nil {
+				t.Error(err)
+			}
+			check(w, true)
+		}
+		if ns.Send(owned.win, "parentWindow") != owner.win {
+			t.Error("the owned window lost its owner")
+		}
+	})
+}
+
+// The content view's gesture methods, called with an object that answers as an
+// NSEvent does, and the power-off notification, posted to this process alone:
+// nothing is touched and nobody logs out.
+func TestGesturesAndSessionEnding(t *testing.T) {
+	desktop(t)
+	onMain(func() {
+		b, r := start(t)
+		defer b.Close()
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "Gestures", Width: 300, Height: 200})
+		if err != nil {
+			panic(err)
+		}
+		w := bw.(*win)
+		var phase uintptr
+		var magnification, dx float64
+		var rotation float32
+		number := func(sel, types string, v func() float64) ns.Method {
+			return ns.Method{Sel: sel, Types: types, Do: func(c *ns.Call) { c.ReturnPoint(ns.Point{X: v()}) }}
+		}
+		if _, err := ns.NewClass("OnePlatformTestGesture", "NSObject", nil, []ns.Method{
+			{Sel: "phase", Types: "Q@:", Do: func(c *ns.Call) { c.Return(phase) }},
+			{Sel: "modifierFlags", Types: "Q@:", Do: func(c *ns.Call) { c.Return(0) }},
+			{Sel: "locationInWindow", Types: encPoint + "@:", Do: func(c *ns.Call) { c.ReturnPoint(ns.Point{X: 10, Y: 180}) }},
+			number("magnification", "d@:", func() float64 { return magnification }),
+			// A float comes back in the low half of the register.
+			number("rotation", "f@:", func() float64 { return math.Float64frombits(uint64(math.Float32bits(rotation))) }),
+			number("deltaX", "d@:", func() float64 { return dx }),
+			number("deltaY", "d@:", func() float64 { return 0 }),
+		}); err != nil {
+			panic(err)
+		}
+		fake := ns.New("OnePlatformTestGesture")
+		defer ns.Release(fake)
+		pump(t, b, 300*time.Millisecond)
+		r.events = nil
+		send := func(sel string, p uintptr) {
+			phase = p
+			ns.Send(w.view, sel, fake)
+		}
+		send("magnifyWithEvent:", 1)
+		magnification = 0.5
+		send("magnifyWithEvent:", 4)
+		magnification = 0
+		send("rotateWithEvent:", 1)
+		rotation = -15
+		send("rotateWithEvent:", 4)
+		rotation = 0
+		send("rotateWithEvent:", 8)
+		send("magnifyWithEvent:", 8)
+		dx = 1
+		send("swipeWithEvent:", 0)
+		send("smartMagnifyWithEvent:", 0)
+		center := ns.Send(ns.Send(ns.Class("NSWorkspace"), "sharedWorkspace"), "notificationCenter")
+		ns.Send(center, "postNotificationName:object:", ns.Constant("NSWorkspaceWillPowerOffNotification"), 0)
+		pump(t, b, 200*time.Millisecond)
+		var got []string
+		var last event.Pinch
+		for _, e := range r.events {
+			switch e := e.(type) {
+			case event.Pinch:
+				last = e
+				got = append(got, fmt.Sprintf("pinch %d %g %g", e.Phase, e.Scale, e.Rotation))
+			case event.Swipe:
+				got = append(got, fmt.Sprintf("swipe %g %g", e.DX, e.DY))
+			case event.SmartMagnify:
+				got = append(got, "smart-magnify")
+			case event.Lifecycle:
+				if e.State == event.SessionEnding {
+					got = append(got, "session-ending")
+				}
+			}
+		}
+		want := []string{"pinch 0 1 0", "pinch 1 1.5 0", "pinch 1 1.5 15", "pinch 2 1.5 15", "swipe -1 0", "smart-magnify", "session-ending"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got %q\nwant %q", got, want)
+		}
+		if last.X != 10 || last.Y != 20 {
+			t.Errorf("at %g,%g", last.X, last.Y)
+		}
+	})
+}
+
+// The program is let run while a menu is tracked, and can close it from there.
+func TestMenuLoopHandlerClosesAMenu(t *testing.T) {
+	desktop(t)
+	onMain(func() {
+		b, r := start(t)
+		defer b.Close()
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "Menu", Width: 300, Height: 200})
+		if err != nil {
+			panic(err)
+		}
+		w := bw.(*win)
+		pump(t, b, 300*time.Millisecond)
+		r.events = nil
+		turns := 0
+		b.SetMenuLoopHandler(func() {
+			if turns++; turns == 5 {
+				w.EndContextMenu("b")
+			}
+		})
+		if err := w.ShowContextMenu([]menu.Item{{ID: "a", Label: "A"}, {ID: "b", Label: "B"}}, 20, 20); err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		pump(t, b, 2*time.Second)
+		if turns < 5 || !r.has(event.ContextMenuClosed{Target: w.target(), ID: "b"}) {
+			t.Errorf("%d turns in %v, events %v", turns, time.Since(start), r.events)
+		}
+	})
+}
+
+// A transparent window draws what is behind it through.
+func TestTransparentWindow(t *testing.T) {
+	desktop(t)
+	onMain(func() {
+		b, _ := start(t)
+		defer b.Close()
+		bw, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "Glass", Width: 200, Height: 100, Transparent: true,
+			Decorations: backend.DecorNone})
+		if err != nil {
+			panic(err)
+		}
+		w := bw.(*win)
+		pix := make([]byte, 200*100*4)
+		for i := 3; i < len(pix); i += 4 {
+			pix[i] = 128
+		}
+		if err := w.Present(backend.Frame{Pix: pix, Width: 200, Height: 100}); err != nil {
+			t.Error(err)
+		}
+		pump(t, b, 300*time.Millisecond)
+		if !w.Snapshot().Transparent || ns.Bool(w.win, "isOpaque") || ns.Bool(w.layer, "isOpaque") {
+			t.Error("the window or its layer is opaque")
+		}
+		if a := ns.Float(ns.Send(w.win, "backgroundColor"), "alphaComponent"); a != 0 {
+			t.Error("background alpha", a)
+		}
+		// kCGImageAlphaPremultipliedFirst.
+		if info := ns.Func("CGImageGetAlphaInfo", []uintptr{uintptr(ns.Send(w.pixels, "contents"))}); info != 2 {
+			t.Error("the picture's alpha is", info)
+		}
 	})
 }

@@ -11,36 +11,55 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"strings"
 
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/errs"
 	"recursiveai.org/go/oneplatform/internal/portalreq"
 )
 
 // maxScreenshotFile bounds the file the portal hands back.
+const screenshotIface = "org.freedesktop.portal.Screenshot"
+
 const maxScreenshotFile = 256 << 20
 
-func portalCapture(ctx context.Context, cfg config) (*Image, error) {
+// portalShot asks the portal for a screenshot and returns its answer.
+func portalShot(ctx context.Context, cfg config, modal bool) (portalreq.Response, error) {
+	var none portalreq.Response
 	c := cfg.bus
 	if c == nil {
 		addr, err := dbus.SessionAddress()
 		if err != nil {
-			return nil, &UnavailableError{Service: serviceName, Requirement: "a session bus (DBUS_SESSION_BUS_ADDRESS) and the desktop's XDG Screenshot portal"}
+			return none, &UnavailableError{Service: serviceName, Requirement: "a session bus (DBUS_SESSION_BUS_ADDRESS) and the desktop's XDG Screenshot portal"}
 		}
 		if c, err = dbus.Dial(ctx, addr); err != nil {
-			return nil, &UnavailableError{Service: serviceName, Requirement: "a reachable session bus: " + err.Error()}
+			return none, &UnavailableError{Service: serviceName, Requirement: "a reachable session bus: " + err.Error()}
 		}
 		defer c.Close()
 	}
 	c.RegisterPortalApp(ctx)
 	vi, _ := dbus.MakeVariant(cfg.interactive)
-	r, err := portalreq.Do(ctx, c, "org.freedesktop.portal.Screenshot", "Screenshot", []any{cfg.parent},
-		map[string]dbus.Variant{"interactive": vi})
+	opts := map[string]dbus.Variant{"interactive": vi}
+	if modal {
+		opts["modal"], _ = dbus.MakeVariant(true)
+	}
+	r, err := portalreq.Do(ctx, c, screenshotIface, "Screenshot", []any{cfg.parentString()}, opts)
 	if err != nil {
 		var de *dbus.Error
-		if errors.As(err, &de) && (de.Name == dbus.ErrNameUnknownMethod || de.Name == dbus.ErrNameUnknownInterface ||
-			de.Name == dbus.ErrNameUnknownObject || de.Name == dbus.ErrNameServiceUnknown || de.Name == dbus.ErrNameNameHasNoOwner) {
-			return nil, &UnavailableError{Service: serviceName, Requirement: "the desktop's XDG Screenshot portal backend (xdg-desktop-portal and a backend for your desktop)"}
+		if errors.As(err, &de) && (de.Name == dbus.ErrorNameUnknownMethod || de.Name == dbus.ErrorNameUnknownInterface ||
+			de.Name == dbus.ErrorNameUnknownObject || de.Name == dbus.ErrorNameServiceUnknown || de.Name == dbus.ErrorNameNameHasNoOwner ||
+			de.Name == "org.freedesktop.portal.Error.NotFound") {
+			return none, &UnavailableError{Service: serviceName, Interface: screenshotIface, BusName: portalreq.Dest,
+				Requirement: "the desktop's XDG Screenshot portal backend (xdg-desktop-portal and a backend for your desktop)"}
 		}
+		return none, err
+	}
+	return r, nil
+}
+
+func portalCapture(ctx context.Context, cfg config) (*Image, error) {
+	r, err := portalShot(ctx, cfg, false)
+	if err != nil {
 		return nil, err
 	}
 	if r.Code == 1 {
@@ -53,7 +72,24 @@ func portalCapture(ctx context.Context, cfg config) (*Image, error) {
 	return readScreenshot(uri)
 }
 
-// readScreenshot reads the PNG the portal wrote and deletes it.
+func portalFile(ctx context.Context, cfg config) (string, error) {
+	r, err := portalShot(ctx, cfg, true)
+	if err != nil {
+		return "", err
+	}
+	if r.Code == 1 {
+		return "", errs.ErrCanceled
+	}
+	if r.Code != 0 {
+		return "", fmt.Errorf("capture: the portal ended the screenshot request (code %d)", r.Code)
+	}
+	uri, _ := r.Results["uri"].Value.(string)
+	if !strings.HasPrefix(uri, "file:") {
+		return "", fmt.Errorf("capture: the portal returned %q, not a file URI", uri)
+	}
+	return uri, nil
+}
+
 func readScreenshot(uri string) (*Image, error) {
 	u, err := url.Parse(uri)
 	if err != nil || u.Scheme != "file" || u.Path == "" {

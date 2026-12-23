@@ -15,9 +15,17 @@ import (
 // choice is Wayland when WAYLAND_DISPLAY names a socket that exists, X11
 // otherwise, headless when neither is set; an explicit backend never falls back.
 func openBackend(cfg appConfig, sink func(event.Event)) (backend.Backend, error) {
-	bc := backend.Config{DisplayName: cfg.displayName, Getenv: Getenv, ServerDecorations: cfg.serverDecorations, Accessory: cfg.accessory, Sink: sink,
-		StickDeadZone: cfg.stickDeadZone, TriggerDeadZone: cfg.triggerDeadZone}
-	kind := cfg.backend
+	bc := backend.Config{DisplayName: cfg.displayName, Getenv: cfg.env, Accessory: cfg.accessory, Sink: sink,
+		StickDeadZone: float32(cfg.deadZones.Stick), TriggerDeadZone: float32(cfg.deadZones.Trigger),
+		HeadlessMenus: cfg.headlessMenus}
+	kind := backend.Kind(cfg.backend)
+	if name := bc.Getenv("ONEPLATFORM_BACKEND"); kind == backend.Auto && name != "" {
+		k, err := backendNamed(name)
+		if err != nil {
+			return nil, err
+		}
+		kind = k
+	}
 	if kind == backend.Auto {
 		kind = autoKind(bc)
 	}
@@ -26,6 +34,19 @@ func openBackend(cfg appConfig, sink func(event.Event)) (backend.Backend, error)
 		return nil, fmt.Errorf("%w: %s on %s", ErrBackendUnavailable, kind, runtime.GOOS)
 	}
 	return f(bc)
+}
+
+// backendNamed reads the ONEPLATFORM_BACKEND variable, which chooses the
+// backend for a program that did not: "auto" or a backend's name, in any case.
+func backendNamed(name string) (backend.Kind, error) {
+	var names []string
+	for _, k := range []backend.Kind{backend.Auto, backend.Headless, backend.Wayland, backend.X11, backend.Win32, backend.Cocoa, backend.Browser} {
+		if strings.EqualFold(name, k.String()) {
+			return k, nil
+		}
+		names = append(names, k.String())
+	}
+	return 0, fmt.Errorf("%w: ONEPLATFORM_BACKEND=%q; the names are %s", ErrBackendUnavailable, name, strings.Join(names, ", "))
 }
 
 func autoKind(bc backend.Config) backend.Kind {

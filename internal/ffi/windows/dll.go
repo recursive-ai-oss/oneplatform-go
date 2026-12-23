@@ -6,38 +6,18 @@ import (
 	"errors"
 	"syscall"
 	"unicode/utf16"
-	"unsafe"
 )
-
-// Proc is a lazily bound DLL entry point.
-type Proc struct{ p *syscall.LazyProc }
-
-func lazy(dll *syscall.LazyDLL, name string) Proc { return Proc{dll.NewProc(name)} }
-
-// Available reports whether the entry point exists on this system.
-func (p Proc) Available() bool { return p.p.Find() == nil }
-
-// Call invokes the procedure with raw word arguments and returns r1 and the
-// last-error value. Pointer arguments must be converted with uintptr(unsafe.Pointer(x))
-// in the argument list of this very call by the caller inside this package.
-func (p Proc) Call(args ...uintptr) (uintptr, syscall.Errno) {
-	if err := p.p.Find(); err != nil {
-		return 0, syscall.ERROR_PROC_NOT_FOUND
-	}
-	r, _, e := syscall.SyscallN(p.p.Addr(), args...)
-	return r, e
-}
 
 // ErrNotFound is returned when an entry point is missing.
 var ErrNotFound = errors.New("windows: entry point not available")
 
 var (
-	user32   = syscall.NewLazyDLL("user32.dll")
-	gdi32    = syscall.NewLazyDLL("gdi32.dll")
-	kernel32 = syscall.NewLazyDLL("kernel32.dll")
-	imm32    = syscall.NewLazyDLL("imm32.dll")
-	dwmapi   = syscall.NewLazyDLL("dwmapi.dll")
-	ole32    = syscall.NewLazyDLL("ole32.dll")
+	user32   = systemLibrary("user32.dll")
+	gdi32    = systemLibrary("gdi32.dll")
+	kernel32 = systemLibrary("kernel32.dll")
+	imm32    = systemLibrary("imm32.dll")
+	dwmapi   = systemLibrary("dwmapi.dll")
+	ole32    = systemLibrary("ole32.dll")
 )
 
 // UTF16 converts s to a NUL-terminated UTF-16 slice. A NUL inside s ends it
@@ -62,22 +42,6 @@ func FromUTF16(u []uint16) string {
 		}
 	}
 	return string(utf16.Decode(u))
-}
-
-// ptrAt turns an address the system returned into a pointer without the
-// uintptr-to-Pointer conversion go vet rejects; the memory is not Go's.
-func ptrAt(addr uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&addr)) }
-
-// maxOSBlock bounds any block read back from system memory (256 MiB).
-const maxOSBlock = 256 << 20
-
-// OSBytes views n bytes of system-owned memory at addr. The caller must not
-// use the slice after the memory is released. n is bounded by maxOSBlock.
-func OSBytes(addr uintptr, n int) []byte {
-	if addr == 0 || n <= 0 || n > maxOSBlock {
-		return nil
-	}
-	return unsafe.Slice((*byte)(ptrAt(addr)), n)
 }
 
 func b2u(b bool) uintptr {

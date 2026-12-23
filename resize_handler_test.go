@@ -1,7 +1,6 @@
 package oneplatform_test
 
 import (
-	"context"
 	"testing"
 
 	"recursiveai.org/go/oneplatform"
@@ -15,10 +14,10 @@ func TestHeadlessResizeHandlerAndClipboard(t *testing.T) {
 	}
 	defer a.Close()
 
-	if !a.Clipboard().SetText("copied", oneplatform.SelectionClipboard) {
+	if a.Clipboard().SetText("copied") != nil {
 		t.Fatal("set refused")
 	}
-	if got, err := a.Clipboard().Text(oneplatform.SelectionClipboard); got != "copied" || err != nil {
+	if got, err := a.Clipboard().Text(); got != "copied" || err != nil {
 		t.Errorf("text %q, %v", got, err)
 	}
 
@@ -28,8 +27,8 @@ func TestHeadlessResizeHandlerAndClipboard(t *testing.T) {
 	}
 	var sizes [][2]int
 	w.SetResizeHandler(func(e event.Resize) { sizes = append(sizes, [2]int{e.Width, e.Height}) })
-	w.RequestSize(321, 234)
-	if err := a.Pump(context.Background(), -1); err != nil {
+	w.Resize(321, 234)
+	if err := a.Poll(); err != nil {
 		t.Fatal(err)
 	}
 	queued := 0
@@ -42,8 +41,8 @@ func TestHeadlessResizeHandlerAndClipboard(t *testing.T) {
 		t.Errorf("handler saw %v, %d events queued", sizes, queued)
 	}
 	w.SetResizeHandler(nil)
-	w.RequestSize(300, 200)
-	a.Pump(context.Background(), -1)
+	w.Resize(300, 200)
+	a.Poll()
 	if len(sizes) != 1 {
 		t.Errorf("a removed handler ran: %v", sizes)
 	}

@@ -18,7 +18,7 @@ func ExampleApp_headless() {
 		return
 	}
 	defer app.Close()
-	win, _ := app.NewWindow(oneplatform.Title("Hello"), oneplatform.Size(400, 300))
+	win, _ := app.NewWindow(oneplatform.WithTitle("Hello"), oneplatform.WithSize(400, 300))
 	app.Injector().Key(win, keys.KeyA, true)
 	app.Injector().Text(win, "a")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -26,11 +26,12 @@ func ExampleApp_headless() {
 	n := 0
 	for ev := range app.Events(ctx) {
 		fmt.Println(ev.Kind())
-		if n++; n == 2 {
+		if n++; n == 3 {
 			break
 		}
 	}
 	// Output:
+	// resize
 	// key
 	// text
 }
@@ -53,6 +54,7 @@ func ExampleInjector_touch() {
 		}
 	}
 	// Output:
+	// resize
 	// touch
 	// pointer-move
 	// pointer-button true
@@ -72,22 +74,17 @@ func ExampleWindow_PresentDMABuf() {
 	// true
 }
 
-type chanSource struct{ ch chan event.Event }
-
-func (s chanSource) Events() <-chan event.Event { return s.ch }
-func (s chanSource) Close() error               { return nil }
-
-func ExampleWithDeviceSource() {
-	src := chanSource{make(chan event.Event, 4)}
-	app, _ := oneplatform.New(oneplatform.WithBackend(oneplatform.BackendHeadless),
-		oneplatform.WithDeviceSource(func(wake func()) (oneplatform.DeviceSource, error) { return src, nil }))
+// A program that asks for gamepads takes their changes from the same events as
+// keys and pointers, and their state from the manager.
+func ExampleApp_Gamepads() {
+	app, _ := oneplatform.New(oneplatform.WithBackend(oneplatform.BackendHeadless), oneplatform.WithGamepadDevices(true))
 	defer app.Close()
-	src.ch <- event.QuitRequested{}
-	_ = app.Pump(context.Background(), -1)
-	ev, _ := app.Next()
-	fmt.Println(ev.Kind(), app.QuitRequested())
-	// Output:
-	// quit-requested true
+	_ = app.Poll()
+	if pads := app.Gamepads(); pads != nil {
+		for _, p := range pads.Pads() {
+			fmt.Println(p.Name)
+		}
+	}
 }
 
 func ExampleWindow_DMABufFormats() {
@@ -108,8 +105,8 @@ func ExampleClipboard_SetData() {
 		return
 	}
 	defer app.Close()
-	// Only macOS carries data beside text so far.
-	err = app.Clipboard().SetData(map[string][]byte{"text/html": []byte("<b>hi</b>")}, oneplatform.SelectionClipboard)
-	fmt.Println(errors.Is(err, oneplatform.ErrUnsupported))
-	// Output: true
+	set := app.Clipboard().SetData(map[string][]byte{oneplatform.MIMEText: []byte("hi"), "text/html": []byte("<b>hi</b>")})
+	html, err := app.Clipboard().Data("text/html")
+	fmt.Println(set, string(html), err)
+	// Output: <nil> <b>hi</b> <nil>
 }

@@ -23,6 +23,7 @@ const (
 	AccessWrite
 )
 
+// String returns the access as introspection XML spells it.
 func (a Access) String() string {
 	switch a {
 	case AccessReadWrite:
@@ -172,17 +173,23 @@ func (c *Conn) serve(call *Message) {
 	if err != nil {
 		var e *Error
 		if !errors.As(err, &e) {
-			e = &Error{Name: ErrNameFailed, Text: err.Error()}
+			e = &Error{Name: ErrorNameFailed, Text: err.Error()}
 		}
 		reply = call.NewError(e.Name, e.Text)
 	} else {
-		reply = call.NewReply(body...)
-		reply.Signature = sig
+		reply = call.NewReply()
+		// A file a handler returns travels beside the reply.
+		for i, v := range body {
+			if f, ok := v.(*os.File); ok {
+				body[i] = reply.AddFile(f)
+			}
+		}
+		reply.Body, reply.Signature = body, sig
 	}
 	if c.Send(context.Background(), reply) != nil {
 		// The reply may fail to encode (a handler returned a value that does
 		// not fit its signature); tell the caller rather than leave it hanging.
-		if e := call.NewError(ErrNameFailed, "the method's reply could not be encoded"); err == nil {
+		if e := call.NewError(ErrorNameFailed, "the method's reply could not be encoded"); err == nil {
 			_ = c.Send(context.Background(), e)
 		}
 	}
@@ -205,15 +212,15 @@ func (c *Conn) handle(call *Message) ([]any, Signature, error) {
 		return c.peer(call)
 	case ifaceIntrospectable:
 		if o == nil && len(kids) == 0 {
-			return nil, "", rpcErr(ErrNameUnknownObject, "no object at %s", call.Path)
+			return nil, "", rpcErr(ErrorNameUnknownObject, "no object at %s", call.Path)
 		}
 		if call.Member != "Introspect" {
-			return nil, "", rpcErr(ErrNameUnknownMethod, "no method %s on %s", call.Member, call.Interface)
+			return nil, "", rpcErr(ErrorNameUnknownMethod, "no method %s on %s", call.Member, call.Interface)
 		}
 		return []any{introspectXML(o, kids)}, "s", nil
 	}
 	if o == nil {
-		return nil, "", rpcErr(ErrNameUnknownObject, "no object at %s", call.Path)
+		return nil, "", rpcErr(ErrorNameUnknownObject, "no object at %s", call.Path)
 	}
 	if call.Interface == ifaceProperties {
 		return o.properties(call)
@@ -229,15 +236,15 @@ func (c *Conn) handle(call *Message) ([]any, Signature, error) {
 				return runMethod(m, call)
 			}
 		}
-		return nil, "", rpcErr(ErrNameUnknownMethod, "no method %s at %s", call.Member, call.Path)
+		return nil, "", rpcErr(ErrorNameUnknownMethod, "no method %s at %s", call.Member, call.Path)
 	}
 	in := o.ifaces[call.Interface]
 	if in == nil {
-		return nil, "", rpcErr(ErrNameUnknownInterface, "no interface %s at %s", call.Interface, call.Path)
+		return nil, "", rpcErr(ErrorNameUnknownInterface, "no interface %s at %s", call.Interface, call.Path)
 	}
 	m := in.method(call.Member)
 	if m == nil {
-		return nil, "", rpcErr(ErrNameUnknownMethod, "no method %s on %s", call.Member, call.Interface)
+		return nil, "", rpcErr(ErrorNameUnknownMethod, "no method %s on %s", call.Member, call.Interface)
 	}
 	return runMethod(m, call)
 }
@@ -253,10 +260,10 @@ func (in *Interface) method(name string) *Method {
 
 func runMethod(m *Method, call *Message) ([]any, Signature, error) {
 	if len(m.In) > 0 && call.Signature != concatSigs(m.In) {
-		return nil, "", rpcErr(ErrNameInvalidArgs, "%s takes (%s), got (%s)", m.Name, concatSigs(m.In), call.Signature)
+		return nil, "", rpcErr(ErrorNameInvalidArgs, "%s takes (%s), got (%s)", m.Name, concatSigs(m.In), call.Signature)
 	}
 	if len(m.In) == 0 && call.Signature != "" && len(m.Out) > 0 {
-		return nil, "", rpcErr(ErrNameInvalidArgs, "%s takes no arguments, got (%s)", m.Name, call.Signature)
+		return nil, "", rpcErr(ErrorNameInvalidArgs, "%s takes no arguments, got (%s)", m.Name, call.Signature)
 	}
 	body, err := m.Handler(call)
 	if err != nil {
@@ -299,7 +306,7 @@ func (c *Conn) peer(call *Message) ([]any, Signature, error) {
 	case "GetMachineId":
 		return []any{machineID()}, "s", nil
 	}
-	return nil, "", rpcErr(ErrNameUnknownMethod, "no method %s on %s", call.Member, ifacePeer)
+	return nil, "", rpcErr(ErrorNameUnknownMethod, "no method %s on %s", call.Member, ifacePeer)
 }
 
 // machineID reads the D-Bus machine id; without one it returns the all-zero
@@ -317,12 +324,12 @@ func machineID() string {
 
 func (o *object) properties(call *Message) ([]any, Signature, error) {
 	bad := func(want string) error {
-		return rpcErr(ErrNameInvalidArgs, "%s takes (%s), got (%s)", call.Member, want, call.Signature)
+		return rpcErr(ErrorNameInvalidArgs, "%s takes (%s), got (%s)", call.Member, want, call.Signature)
 	}
 	lookup := func(iface string) (*Interface, error) {
 		in := o.ifaces[iface]
 		if in == nil {
-			return nil, rpcErr(ErrNameUnknownInterface, "no interface %s", iface)
+			return nil, rpcErr(ErrorNameUnknownInterface, "no interface %s", iface)
 		}
 		return in, nil
 	}
@@ -332,11 +339,11 @@ func (o *object) properties(call *Message) ([]any, Signature, error) {
 				return &in.Properties[i], nil
 			}
 		}
-		return nil, rpcErr(ErrNameUnknownProperty, "no property %s on %s", name, in.Name)
+		return nil, rpcErr(ErrorNameUnknownProperty, "no property %s on %s", name, in.Name)
 	}
 	read := func(p *Property) (Variant, error) {
 		if p.Access == AccessWrite || p.Get == nil {
-			return Variant{}, rpcErr(ErrNameFailed, "property %s cannot be read", p.Name)
+			return Variant{}, rpcErr(ErrorNameFailed, "property %s cannot be read", p.Name)
 		}
 		v, err := p.Get()
 		if err != nil {
@@ -397,14 +404,14 @@ func (o *object) properties(call *Message) ([]any, Signature, error) {
 			return nil, "", err
 		}
 		if p.Access == AccessRead || p.Set == nil {
-			return nil, "", rpcErr(ErrNamePropertyReadOnly, "property %s is read-only", name)
+			return nil, "", rpcErr(ErrorNamePropertyReadOnly, "property %s is read-only", name)
 		}
 		if v.Sig != p.Signature {
-			return nil, "", rpcErr(ErrNameInvalidArgs, "property %s has type %s, got %s", name, p.Signature, v.Sig)
+			return nil, "", rpcErr(ErrorNameInvalidArgs, "property %s has type %s, got %s", name, p.Signature, v.Sig)
 		}
 		return nil, "", p.Set(v)
 	}
-	return nil, "", rpcErr(ErrNameUnknownMethod, "no method %s on %s", call.Member, ifaceProperties)
+	return nil, "", rpcErr(ErrorNameUnknownMethod, "no method %s on %s", call.Member, ifaceProperties)
 }
 
 const introspectHeader = `<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"

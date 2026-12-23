@@ -83,6 +83,7 @@ type Loop struct {
 	nextHK   int
 	taskbar  uint32
 	tracking bool
+	listen   func(msg uint32, wp, lp uintptr)
 }
 
 // New starts a loop thread.
@@ -151,6 +152,9 @@ func dispatch(h uintptr, msg uint32, wp, lp uintptr) uintptr {
 }
 
 func (l *Loop) proc(h uintptr, msg uint32, wp, lp uintptr) uintptr {
+	if l.listen != nil {
+		l.listen(msg, wp, lp)
+	}
 	switch {
 	case msg == msgTasks:
 		for {
@@ -224,6 +228,15 @@ func (l *Loop) Do(fn func()) bool {
 		return false
 	}
 }
+
+// Listen shows fn every message of the loop's window, on the loop thread,
+// before the loop handles it. fn must not wait for the loop.
+func (l *Loop) Listen(fn func(msg uint32, wp, lp uintptr)) bool {
+	return l.Do(func() { l.listen = fn })
+}
+
+// Window is the loop's hidden top-level window.
+func (l *Loop) Window() uintptr { return l.hwnd }
 
 // Close removes every icon and hotkey and ends the thread. It is safe to call
 // more than once.

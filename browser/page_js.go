@@ -8,6 +8,7 @@ import (
 
 	"recursiveai.org/go/oneplatform"
 	"recursiveai.org/go/oneplatform/gamepad"
+	"recursiveai.org/go/oneplatform/internal/backend"
 	jsbackend "recursiveai.org/go/oneplatform/internal/js"
 )
 
@@ -34,9 +35,11 @@ func GamepadAt(slot int) (g Gamepad, ok bool) {
 
 // Canvas returns the canvas element a window draws into, for a program that
 // takes it over for WebGL or WebGPU. Ask for a drawing context only on a
-// window opened with oneplatform.SoftwareSurface, which leaves the canvas to
+// window opened with oneplatform.WithSoftwareSurface, which leaves the canvas to
 // the program; Present uses a 2D context.
-func Canvas(h oneplatform.Handle) (js.Value, bool) { return jsbackend.CanvasOf(h) }
+func Canvas(h oneplatform.Handle) (js.Value, bool) {
+	return jsbackend.CanvasOf(backend.Handle{Kind: backend.Kind(h.Kind), Display: h.Display, Window: h.Window})
+}
 
 // --- animation frames ---
 

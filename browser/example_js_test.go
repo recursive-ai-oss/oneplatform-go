@@ -30,12 +30,12 @@ func ExampleDialWebSocket() {
 
 // Files keeps bytes across page reloads.
 func ExampleFileArea() {
-	if err := browser.Files.Open(context.Background()); err != nil {
+	if err := browser.Files().Open(context.Background()); err != nil {
 		return // memory only
 	}
-	_ = browser.Files.Write("settings/theme", []byte("dark"))
-	b, _ := browser.Files.Read("settings/theme")
-	fmt.Println(string(b), browser.Files.List("settings/"))
+	_ = browser.Files().Write("settings/theme", []byte("dark"))
+	b, _ := browser.Files().Read("settings/theme")
+	fmt.Println(string(b), browser.Files().List("settings/"))
 }
 
 // A development build answers messages a tool posts from the page.

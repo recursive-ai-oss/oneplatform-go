@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func startBus(tb testing.TB) (addr, dir string) {
 		tb.Fatal(err)
 	}
 	cmd := exec.Command(path, "--nofork", "--config-file="+conf, "--print-address=1")
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir}
+	cmd.Env = daemonEnv(dir)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		tb.Fatal(err)
@@ -375,7 +376,8 @@ func TestGnomeKeyring(t *testing.T) {
 	}
 	cmd := exec.Command(bin, "--foreground", "--components=secrets", "--unlock")
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "XDG_RUNTIME_DIR=" + run,
-		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_CONFIG_HOME=" + filepath.Join(home, "cfg"), "DBUS_SESSION_BUS_ADDRESS=" + addr}
+		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_CONFIG_HOME=" + filepath.Join(home, "cfg"),
+		"XDG_CACHE_HOME=" + filepath.Join(home, "cache"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "DBUS_SESSION_BUS_ADDRESS=" + addr}
 	cmd.Stdin = bytes.NewReader([]byte("\n"))
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -407,10 +409,61 @@ func TestGnomeKeyring(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Label != "Test secret" || items[0].Attributes["account"] != "ada" {
 		t.Fatalf("search: %+v %v", items, err)
 	}
+	// An empty value replaces the old one in a real keyring too.
+	if _, err := c.Store(testCtx(t), "Test secret", attrs, nil); err != nil {
+		t.Fatalf("store empty: %v", err)
+	}
+	if s, err := c.Lookup(testCtx(t), attrs); err != nil || len(s.Value) != 0 {
+		t.Fatalf("lookup empty: %q %v", s.Value, err)
+	}
 	if n, err := c.Delete(testCtx(t), attrs); err != nil || n != 1 {
 		t.Fatalf("delete: %d %v", n, err)
 	}
 	if _, err := c.Lookup(testCtx(t), attrs); !errors.Is(err, secret.ErrNotFound) {
 		t.Fatalf("after delete: %v", err)
+	}
+}
+
+// daemonEnv is all a test's bus daemon is given: its own home and XDG folders,
+// so nothing it starts can reach the files of whoever runs the test.
+func daemonEnv(dir string) []string {
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir}
+	for _, v := range []string{"XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"} {
+		sub := filepath.Join(dir, strings.ToLower(v))
+		_ = os.MkdirAll(sub, 0o700)
+		env = append(env, v+"="+sub)
+	}
+	return env
+}
+
+// A call without attributes would act on every program's secrets, or on one
+// picked at will.
+func TestNoAttributesRefused(t *testing.T) {
+	addr, _ := startBus(t)
+	startFake(t, addr, false)
+	c, err := secret.Open(testCtx(t), secret.WithConn(dial(t, addr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for _, app := range []string{"one", "two"} {
+		if _, err := c.Store(testCtx(t), app, map[string]string{"app": app}, []byte(app)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, attrs := range []map[string]string{nil, {}, {"app": ""}, {"app": "", "user": ""}} {
+		if n, err := c.Delete(testCtx(t), attrs); n != 0 || !errors.Is(err, secret.ErrAttributes) {
+			t.Errorf("delete %v: %d %v", attrs, n, err)
+		}
+		if _, err := c.Lookup(testCtx(t), attrs); !errors.Is(err, secret.ErrAttributes) {
+			t.Errorf("lookup %v: %v", attrs, err)
+		}
+		if _, err := c.Store(testCtx(t), "x", attrs, []byte("x")); !errors.Is(err, secret.ErrAttributes) {
+			t.Errorf("store %v: %v", attrs, err)
+		}
+	}
+	items, err := c.Search(testCtx(t), nil)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("items: %+v %v", items, err)
 	}
 }

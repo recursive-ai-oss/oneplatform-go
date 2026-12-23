@@ -8,9 +8,6 @@ type Bridge interface {
 	// Close disconnects the window from the accessibility service. It is
 	// safe to call twice and returns the first error.
 	Close() error
-	// Activations counts the times an assistive technology asked for the
-	// window's tree.
-	Activations() int
 	// Err returns the error that ended the bridge, nil while it works.
 	Err() error
 }

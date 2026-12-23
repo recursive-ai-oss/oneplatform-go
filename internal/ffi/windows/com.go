@@ -2,11 +2,6 @@
 
 package windows
 
-import (
-	"syscall"
-	"unsafe"
-)
-
 // GUID is a COM interface or class identifier
 // (https://learn.microsoft.com/windows/win32/api/guiddef/ns-guiddef-guid).
 type GUID struct {
@@ -34,27 +29,6 @@ func hex32(v uint32) string {
 		v >>= 4
 	}
 	return string(b[:])
-}
-
-// maxVtableIndex bounds a method index, so a wrong index cannot read far past a table.
-const maxVtableIndex = 512
-
-// VtblCall calls method index of the COM object obj (a pointer to a pointer to
-// its method table), passing obj as the first argument
-// (https://learn.microsoft.com/windows/win32/com/com-objects-and-interfaces).
-// The table is system or provider memory, never Go's. Later units that talk
-// COM (UI Automation, shell) build their typed wrappers on it.
-func VtblCall(obj uintptr, index int, args ...uintptr) HRESULT {
-	if obj == 0 || index < 0 || index >= maxVtableIndex {
-		return HRESULT(-2147467261) // E_POINTER
-	}
-	vt := *(*uintptr)(ptrAt(obj))
-	fn := *(*uintptr)(ptrAt(vt + uintptr(index)*unsafe.Sizeof(uintptr(0))))
-	all := make([]uintptr, 0, len(args)+1)
-	all = append(all, obj)
-	all = append(all, args...)
-	r, _, _ := syscall.SyscallN(fn, all...)
-	return HRESULT(int32(r))
 }
 
 // Release calls IUnknown::Release (vtable slot 2).

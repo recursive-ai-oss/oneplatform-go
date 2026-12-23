@@ -3,24 +3,32 @@
 package linux
 
 import (
+	"bytes"
 	"context"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"recursiveai.org/go/oneplatform/x11"
+	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/x11"
 )
 
-// maxClipText bounds the text read from or served to other clients.
-const maxClipText = 4 << 20
+// maxClipText bounds the text served to other clients, maxClipData the data of
+// any one selection.
+const (
+	maxClipText = 4 << 20
+	maxClipData = 64 << 20
+)
 
 // x11Clip implements the CLIPBOARD and PRIMARY selections (ICCCM section 2):
 // ownership through a hidden window, conversion on request, and INCR
 // transfers when the data does not fit one request.
 type x11Clip struct {
 	b      *x11Backend
-	own    [2]string
-	owned  [2]bool
+	own    [3]map[string][]byte // what we serve, by MIME type: clipboard, primary, drag
+	owned  [3]bool
 	notify *x11.SelectionNotifyEvent
 	incr   map[incrKey]*incrOut
 	in     *incrIn
@@ -41,7 +49,6 @@ type incrIn struct {
 	prop x11.Atom
 	buf  []byte
 	done bool
-	size int
 	fail bool
 }
 
@@ -51,13 +58,24 @@ func (c *x11Clip) selAtom(sel int) x11.Atom {
 	if sel == 1 {
 		return x11.AtomPrimary
 	}
+	if sel == selDrag {
+		return c.b.atom("XdndSelection")
+	}
 	return c.b.atom("CLIPBOARD")
 }
 
 func (c *x11Clip) Supports(sel int) bool { return sel == 0 || sel == 1 }
 
 func (c *x11Clip) SetText(sel int, text string) bool {
-	if !c.Supports(sel) || len(text) > maxClipText {
+	if len(text) > maxClipText {
+		return false
+	}
+	return c.SetData(sel, map[string][]byte{backend.TextMIME: []byte(text)})
+}
+
+// SetData takes ownership of the selection, offering each item as a target.
+func (c *x11Clip) SetData(sel int, items map[string][]byte) bool {
+	if !c.Supports(sel) {
 		return false
 	}
 	b := c.b
@@ -71,7 +89,7 @@ func (c *x11Clip) SetText(sel int, text string) bool {
 	if err != nil || o != b.helper {
 		return false
 	}
-	c.own[sel], c.owned[sel] = text, true
+	c.own[sel], c.owned[sel] = maps.Clone(items), true
 	return true
 }
 
@@ -82,12 +100,15 @@ func (c *x11Clip) selIndex(a x11.Atom) int {
 	if a == c.b.atom("CLIPBOARD") {
 		return 0
 	}
+	if a == c.b.atom("XdndSelection") {
+		return selDrag
+	}
 	return -1
 }
 
 func (c *x11Clip) onClear(e *x11.SelectionClearEvent) {
 	if i := c.selIndex(e.Selection); i >= 0 {
-		c.owned[i], c.own[i] = false, ""
+		c.owned[i], c.own[i] = false, nil
 	}
 }
 
@@ -128,35 +149,54 @@ func (c *x11Clip) onRequest(e *x11.SelectionRequestEvent) {
 		reply(0)
 		return
 	}
+	text, hasText := c.own[i][backend.TextMIME]
 	switch {
 	case e.Target == b.atom("TARGETS"):
-		b.setPropAtoms(e.Requestor, prop, x11.AtomAtom, b.atom("TARGETS"), b.atom("TIMESTAMP"), b.atom("UTF8_STRING"),
-			b.atom("text/plain;charset=utf-8"), b.atom("text/plain"), x11.AtomString, b.atom("TEXT"))
+		targets := []x11.Atom{b.atom("TARGETS"), b.atom("TIMESTAMP")}
+		if hasText {
+			targets = append(targets, b.atom("UTF8_STRING"), b.atom("text/plain;charset=utf-8"), b.atom("text/plain"), x11.AtomString, b.atom("TEXT"))
+		}
+		for _, m := range slices.Sorted(maps.Keys(c.own[i])) {
+			if m != backend.TextMIME {
+				targets = append(targets, b.atom(m))
+			}
+		}
+		b.setPropAtoms(e.Requestor, prop, x11.AtomAtom, targets...)
 		reply(prop)
 	case e.Target == b.atom("TIMESTAMP"):
 		b.setCard32(e.Requestor, prop, x11.AtomInteger, uint32(b.now))
 		reply(prop)
-	case c.textTarget(e.Target):
-		data := []byte(c.own[i])
-		typ := b.atom("UTF8_STRING")
+	case hasText && c.textTarget(e.Target):
 		if e.Target == x11.AtomString {
-			typ = x11.AtomString
-			data = latin1(c.own[i])
-		}
-		limit := b.c.MaxRequestBytes() - 1024
-		if len(data) > limit {
-			// INCR: announce the size, then send chunks as the requestor deletes the property.
-			_ = b.c.ChangeWindowAttributes(e.Requestor, x11.WindowAttributes{Mask: x11.CWEventMask, EventMask: x11.MaskPropertyChange})
-			b.setCard32(e.Requestor, prop, b.atom("INCR"), uint32(len(data)))
-			c.incr[incrKey{e.Requestor, prop}] = &incrOut{data: data, typ: typ}
-			reply(prop)
+			c.send(e.Requestor, prop, x11.AtomString, latin1(string(text)), reply)
 			return
 		}
-		_ = b.c.ChangeProperty(x11.PropModeReplace, e.Requestor, prop, typ, 8, data)
-		reply(prop)
+		c.send(e.Requestor, prop, b.atom("UTF8_STRING"), text, reply)
 	default:
+		for m, data := range c.own[i] {
+			if b.atom(m) == e.Target {
+				c.send(e.Requestor, prop, e.Target, data, reply)
+				return
+			}
+		}
 		reply(0)
 	}
+}
+
+// send puts data in the requestor's property, by INCR when it does not fit one
+// request (ICCCM section 2.7.2).
+func (c *x11Clip) send(w x11.Window, prop, typ x11.Atom, data []byte, reply func(x11.Atom)) {
+	b := c.b
+	if len(data) > b.c.MaxRequestBytes()-1024 {
+		// Announce the size, then send chunks as the requestor deletes the property.
+		_ = b.c.ChangeWindowAttributes(w, x11.WindowAttributes{Mask: x11.CWEventMask, EventMask: x11.MaskPropertyChange})
+		b.setCard32(w, prop, b.atom("INCR"), uint32(len(data)))
+		c.incr[incrKey{w, prop}] = &incrOut{data: data, typ: typ}
+		reply(prop)
+		return
+	}
+	_ = b.c.ChangeProperty(x11.PropModeReplace, w, prop, typ, 8, data)
+	reply(prop)
 }
 
 func latin1(s string) []byte {
@@ -216,7 +256,7 @@ func (c *x11Clip) readChunk() {
 		in.done = true
 		return
 	}
-	if len(in.buf)+len(data) > maxClipText {
+	if len(in.buf)+len(data) > maxClipData {
 		in.fail, in.done = true, true
 		return
 	}
@@ -234,7 +274,7 @@ func (b *x11Backend) readProp(w x11.Window, prop x11.Atom, del bool) (data []byt
 			return nil, 0, false
 		}
 		typ = p.Type
-		if len(data)+len(p.Value) > maxClipText+4 {
+		if len(data)+len(p.Value) > maxClipData+4 {
 			return nil, typ, false
 		}
 		data = append(data, p.Value...)
@@ -251,11 +291,16 @@ func (b *x11Backend) readProp(w x11.Window, prop x11.Atom, del bool) (data []byt
 
 // convert asks the owner to convert the selection to target and returns the data.
 func (c *x11Clip) convert(sel int, target x11.Atom) ([]byte, x11.Atom, bool) {
+	return c.convertFrom(c.selAtom(sel), target, x11.CurrentTime)
+}
+
+// convertFrom is convert for any selection, such as a drag's.
+func (c *x11Clip) convertFrom(selection, target x11.Atom, at x11.Timestamp) ([]byte, x11.Atom, bool) {
 	b := c.b
 	prop := b.atom("ONEPLATFORM_SELECTION")
 	c.notify = nil
 	_ = b.c.DeleteProperty(b.helper, prop)
-	if err := b.c.ConvertSelection(b.helper, c.selAtom(sel), target, prop, x11.CurrentTime); err != nil {
+	if err := b.c.ConvertSelection(b.helper, selection, target, prop, at); err != nil {
 		return nil, 0, false
 	}
 	if !b.waitFor(3*time.Second, func() bool { return c.notify != nil }) {
@@ -292,7 +337,7 @@ func (c *x11Clip) GetText(sel int) (string, error) {
 		return "", nil
 	}
 	if c.owned[sel] {
-		return c.own[sel], nil
+		return string(c.own[sel][backend.TextMIME]), nil
 	}
 	b := c.b
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -348,7 +393,14 @@ func (c *x11Clip) Offered(sel int) ([]string, error) {
 		return nil, nil
 	}
 	if c.owned[sel] {
-		return []string{"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING"}, nil
+		var out []string
+		for _, m := range slices.Sorted(maps.Keys(c.own[sel])) {
+			out = append(out, m)
+			if m == backend.TextMIME {
+				out = append(out, "text/plain", "UTF8_STRING", "STRING")
+			}
+		}
+		return out, nil
 	}
 	data, _, ok := c.convert(sel, b.atom("TARGETS"))
 	if !ok {
@@ -363,6 +415,24 @@ func (c *x11Clip) Offered(sel int) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// GetData returns the selection converted to the target named mime.
+func (c *x11Clip) GetData(sel int, mime string) ([]byte, error) {
+	if !c.Supports(sel) {
+		return nil, nil
+	}
+	if c.owned[sel] {
+		return bytes.Clone(c.own[sel][mime]), nil
+	}
+	if offered, known := c.targets(sel); !known || !offered[mime] {
+		return nil, nil
+	}
+	data, _, ok := c.convert(sel, c.b.atom(mime))
+	if !ok {
+		return nil, nil
+	}
+	return data, nil
 }
 
 // maxOffered bounds how many targets of a selection owner are looked up.

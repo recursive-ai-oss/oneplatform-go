@@ -10,12 +10,15 @@ import (
 	"time"
 
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/accel"
+	"recursiveai.org/go/oneplatform/internal/dbusmenu"
+	"recursiveai.org/go/oneplatform/menu"
+	"recursiveai.org/go/oneplatform/placement"
 )
 
 const (
 	sniIface      = "org.kde.StatusNotifierItem"
 	sniPath       = dbus.ObjectPath("/StatusNotifierItem")
-	menuIface     = "com.canonical.dbusmenu"
 	menuPath      = dbus.ObjectPath("/MenuBar")
 	watcherPath   = dbus.ObjectPath("/StatusNotifierWatcher")
 	watcherKDE    = "org.kde.StatusNotifierWatcher"
@@ -67,7 +70,7 @@ type TrayOptions struct {
 	// Status is the item's prominence; the zero value is [TrayActive].
 	Status TrayStatus
 	// Menu is the context menu.
-	Menu []MenuItem
+	Menu []menu.Item
 	// IconFile is the path of an .ico file; it is used on Windows when set,
 	// before Icons, and ignored elsewhere.
 	IconFile string
@@ -98,7 +101,7 @@ type TrayEvent struct {
 	// X and Y are the screen position of the click for the activation kinds,
 	// as the host reports them (often 0, 0).
 	X, Y int
-	// ItemID is the [MenuItem.ID] of a [TrayEventMenuItem].
+	// ItemID is the [menu.Item.ID] of a [TrayEventMenuItem].
 	ItemID string
 	// Delta and Horizontal describe a [TrayEventScroll]: the amount and
 	// whether it was a horizontal scroll.
@@ -114,8 +117,9 @@ type Tray struct {
 	own    bool
 	name   string
 	events *queue[TrayEvent]
-	menu   *dbusMenu
+	menu   *dbusmenu.Menu
 	subs   []*dbus.Subscription
+	native nativeTray // the icon where the services are not on a bus
 
 	mu       sync.Mutex
 	opts     TrayOptions
@@ -141,9 +145,24 @@ type sniTooltip struct {
 // tray host. The icon is removed when the Tray or the Desktop closes, and
 // registers again if the tray host restarts.
 func (d *Desktop) NewTray(ctx context.Context, o TrayOptions) (*Tray, error) {
+	if d.native != nil {
+		n, err := d.native.newTray(ctx, o)
+		if err != nil {
+			return nil, err
+		}
+		t := &Tray{d: d, opts: o, native: n, events: newQueue[TrayEvent]()}
+		d.keepTray(t)
+		go func() {
+			for ev := range n.Events() {
+				t.events.push(ev)
+			}
+			t.events.close()
+		}()
+		return t, nil
+	}
 	t := &Tray{d: d, opts: o, events: newQueue[TrayEvent]()}
 	t.pixmaps = convertIcons(o.Icons)
-	t.menu = newDBusMenu(o.Menu, func(id string) { t.events.push(TrayEvent{Kind: TrayEventMenuItem, ItemID: id}) })
+	t.menu = dbusmenu.New(o.Menu, false, func(id string) { t.events.push(TrayEvent{Kind: TrayEventMenuItem, ItemID: id}) })
 
 	// One connection per icon: the item's object path is fixed
 	// (/StatusNotifierItem), so two icons cannot share a connection.
@@ -194,7 +213,7 @@ func (d *Desktop) NewTray(ctx context.Context, o TrayOptions) (*Tray, error) {
 		if m.Store(&name, &old, &new) == nil && new != "" {
 			rctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			t.register(rctx, svc)
+			t.registerAgain(rctx, svc)
 		}
 	})
 	if err == nil {
@@ -203,6 +222,7 @@ func (d *Desktop) NewTray(ctx context.Context, o TrayOptions) (*Tray, error) {
 	if !d.onClose(func() { t.Close() }) {
 		return fail(ErrClosed)
 	}
+	d.keepTray(t)
 	return t, nil
 }
 
@@ -249,6 +269,21 @@ func (t *Tray) register(ctx context.Context, svc string) error {
 	return unavailable(err, svc, svc, "a system tray host")
 }
 
+// registerAgain registers with a watcher that has just appeared. It can own
+// its name before it answers calls, so a failure is tried again for two
+// seconds.
+func (t *Tray) registerAgain(ctx context.Context, svc string) {
+	for try := 0; try < 10 && t.register(ctx, svc) != nil; try++ {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.conn.Done():
+			return
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
 // Events returns the channel of what the user does to the icon; it is closed
 // when the tray closes.
 func (t *Tray) Events() <-chan TrayEvent { return t.events.out }
@@ -288,7 +323,7 @@ func (t *Tray) export() error {
 				var delta int32
 				var orient string
 				if err := call.Store(&delta, &orient); err != nil {
-					return nil, &dbus.Error{Name: dbus.ErrNameInvalidArgs, Text: "Scroll(i, s)"}
+					return nil, &dbus.Error{Name: dbus.ErrorNameInvalidArgs, Text: "Scroll(i, s)"}
 				}
 				t.events.push(TrayEvent{Kind: TrayEventScroll, Delta: int(delta), Horizontal: orient == "horizontal"})
 				return nil, nil
@@ -324,7 +359,7 @@ func (t *Tray) export() error {
 	if err := t.conn.Export(sniPath, sni); err != nil {
 		return err
 	}
-	return t.conn.Export(menuPath, t.menuInterface())
+	return t.conn.Export(menuPath, t.menu.Interface())
 }
 
 // emit sends a signal, ignoring a closed connection: the item may be going
@@ -340,6 +375,10 @@ func (t *Tray) SetTitle(title string) {
 	t.mu.Lock()
 	t.opts.Title = title
 	t.mu.Unlock()
+	if t.native != nil {
+		t.update()
+		return
+	}
 	t.emit(sniPath, sniIface, "NewTitle")
 }
 
@@ -348,6 +387,10 @@ func (t *Tray) SetIconName(name string) {
 	t.mu.Lock()
 	t.opts.IconName = name
 	t.mu.Unlock()
+	if t.native != nil {
+		t.update()
+		return
+	}
 	t.emit(sniPath, sniIface, "NewIcon")
 }
 
@@ -355,8 +398,12 @@ func (t *Tray) SetIconName(name string) {
 func (t *Tray) SetIcons(icons []image.Image) {
 	px := convertIcons(icons)
 	t.mu.Lock()
-	t.pixmaps = px
+	t.pixmaps, t.opts.Icons = px, icons
 	t.mu.Unlock()
+	if t.native != nil {
+		t.update()
+		return
+	}
 	t.emit(sniPath, sniIface, "NewIcon")
 }
 
@@ -365,6 +412,10 @@ func (t *Tray) SetTooltip(tip Tooltip) {
 	t.mu.Lock()
 	t.opts.Tooltip = tip
 	t.mu.Unlock()
+	if t.native != nil {
+		t.update()
+		return
+	}
 	t.emit(sniPath, sniIface, "NewToolTip")
 }
 
@@ -373,14 +424,137 @@ func (t *Tray) SetStatus(s TrayStatus) {
 	t.mu.Lock()
 	t.opts.Status = s
 	t.mu.Unlock()
+	if t.native != nil {
+		t.update()
+		return
+	}
 	t.emit(sniPath, sniIface, "NewStatus", s.String())
 }
 
 // SetMenu replaces the context menu. Items whose ID is unchanged keep their
 // identity at the host.
-func (t *Tray) SetMenu(items []MenuItem) {
-	rev := t.menu.set(items)
-	t.emit(menuPath, menuIface, "LayoutUpdated", rev, int32(0))
+func (t *Tray) SetMenu(items []menu.Item) {
+	t.mu.Lock()
+	t.opts.Menu = items
+	t.mu.Unlock()
+	if t.native != nil {
+		t.native.SetMenu(items)
+		return
+	}
+	rev := t.menu.Set(items)
+	t.emit(menuPath, dbusmenu.Iface, "LayoutUpdated", rev, int32(0))
+}
+
+// Update replaces the item's title, icons, tooltip, status and menu; o.ID is
+// ignored.
+func (t *Tray) Update(o TrayOptions) {
+	if t.native == nil {
+		t.SetTitle(o.Title)
+		t.SetIconName(o.IconName)
+		t.SetIcons(o.Icons)
+		t.SetTooltip(o.Tooltip)
+		t.SetStatus(o.Status)
+		t.SetMenu(o.Menu)
+		return
+	}
+	t.mu.Lock()
+	o.ID = t.opts.ID
+	t.opts = o
+	t.mu.Unlock()
+	t.update()
+	t.native.SetMenu(o.Menu)
+}
+
+func (t *Tray) update() {
+	t.mu.Lock()
+	o := t.opts
+	t.mu.Unlock()
+	t.native.Update(o)
+}
+
+// Trays returns every icon [Desktop.NewTray] made, oldest first, those since
+// closed included. It is for tests and tools that inspect a running program.
+func (d *Desktop) Trays() []*Tray {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]*Tray(nil), d.shown...)
+}
+
+func (d *Desktop) keepTray(t *Tray) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.native != nil {
+		// The system keeps one icon: a new one replaces the last.
+		for _, old := range d.shown {
+			old.mu.Lock()
+			old.closed = true
+			old.mu.Unlock()
+		}
+	}
+	d.shown = append(d.shown, t)
+}
+
+// Closed reports whether the icon has been removed.
+func (t *Tray) Closed() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.closed
+}
+
+// Menu returns the menu as last set. The caller must not change it.
+// With [Tray.Choose] it lets a test or tool inspect and drive a running program.
+func (t *Tray) Menu() []menu.Item {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.opts.Menu
+}
+
+// Choose runs the menu item at path as if the user had picked it: path lists
+// the labels from the top menu down. It
+// reports false for an item that does not exist, is hidden or disabled, or
+// opens a submenu, and for a closed tray. It is for tests and tools that drive
+// a running program.
+func (t *Tray) Choose(path ...string) bool {
+	t.mu.Lock()
+	items, closed := t.opts.Menu, t.closed
+	t.mu.Unlock()
+	if closed {
+		return false
+	}
+	if _, drawn := t.native.(*standTray); t.native != nil && !drawn {
+		return t.native.Choose(path...)
+	}
+	for i, name := range path {
+		var hit *menu.Item
+		for k := range items {
+			if items[k].Kind != menu.Separator && !items[k].Hidden && accel.PlainLabel(items[k].Label) == accel.PlainLabel(name) {
+				hit = &items[k]
+				break
+			}
+		}
+		if hit == nil || hit.Disabled {
+			return false
+		}
+		if i == len(path)-1 {
+			if len(hit.Children) > 0 {
+				return false
+			}
+			t.events.push(TrayEvent{Kind: TrayEventMenuItem, ItemID: hit.ID})
+			return true
+		}
+		items = hit.Children
+	}
+	return false
+}
+
+// Bounds returns the icon's rectangle in desktop pixels where the system tells
+// it; on a session bus it does not and the result is false.
+func (t *Tray) Bounds() (placement.Rect, bool) {
+	if t.native != nil {
+		r, ok := t.native.Bounds()
+		return placement.Rect{X: r.Min.X, Y: r.Min.Y, Width: r.Dx(), Height: r.Dy()}, ok
+	}
+	return placement.Rect{}, false
 }
 
 // Close removes the icon from the tray and ends the event channel. It is safe
@@ -393,6 +567,9 @@ func (t *Tray) Close() error {
 	}
 	t.closed = true
 	t.mu.Unlock()
+	if t.native != nil {
+		return t.native.Close()
+	}
 	t.shutdown()
 	return nil
 }
@@ -414,132 +591,4 @@ func (t *Tray) shutdown() {
 		}
 	}
 	t.events.close()
-}
-
-// menuInterface builds the com.canonical.dbusmenu interface (version 3).
-func (t *Tray) menuInterface() dbus.Interface {
-	m := t.menu
-	bad := func(text string) error { return &dbus.Error{Name: dbus.ErrNameInvalidArgs, Text: text} }
-	return dbus.Interface{
-		Name: menuIface,
-		Methods: []dbus.Method{
-			{Name: "GetLayout",
-				In:  []dbus.Arg{{Name: "parentId", Signature: "i"}, {Name: "recursionDepth", Signature: "i"}, {Name: "propertyNames", Signature: "as"}},
-				Out: []dbus.Arg{{Name: "revision", Signature: "u"}, {Name: "layout", Signature: "(ia{sv}av)"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var parent, depth int32
-					var names []string
-					if err := call.Store(&parent, &depth, &names); err != nil {
-						return nil, bad("GetLayout(i, i, as)")
-					}
-					rev, node, ok := m.layout(parent, depth, names)
-					if !ok {
-						return nil, bad("unknown menu item")
-					}
-					return []any{rev, node}, nil
-				}},
-			{Name: "GetGroupProperties",
-				In:  []dbus.Arg{{Name: "ids", Signature: "ai"}, {Name: "propertyNames", Signature: "as"}},
-				Out: []dbus.Arg{{Name: "properties", Signature: "a(ia{sv})"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var ids []int32
-					var names []string
-					if err := call.Store(&ids, &names); err != nil {
-						return nil, bad("GetGroupProperties(ai, as)")
-					}
-					return []any{m.groupProps(ids, names)}, nil
-				}},
-			{Name: "GetProperty",
-				In:  []dbus.Arg{{Name: "id", Signature: "i"}, {Name: "name", Signature: "s"}},
-				Out: []dbus.Arg{{Name: "value", Signature: "v"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var id int32
-					var name string
-					if err := call.Store(&id, &name); err != nil {
-						return nil, bad("GetProperty(i, s)")
-					}
-					g := m.groupProps([]int32{id}, []string{name})
-					if len(g) == 0 || len(g[0].Props) == 0 {
-						return nil, bad("no such property")
-					}
-					return []any{g[0].Props[name]}, nil
-				}},
-			{Name: "Event",
-				In: []dbus.Arg{{Name: "id", Signature: "i"}, {Name: "eventId", Signature: "s"}, {Name: "data", Signature: "v"}, {Name: "timestamp", Signature: "u"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var id int32
-					var kind string
-					var data dbus.Variant
-					var ts uint32
-					if err := call.Store(&id, &kind, &data, &ts); err != nil {
-						return nil, bad("Event(i, s, v, u)")
-					}
-					if !m.event(id, kind) {
-						return nil, bad("unknown menu item")
-					}
-					return nil, nil
-				}},
-			{Name: "EventGroup",
-				In:  []dbus.Arg{{Name: "events", Signature: "a(isvu)"}},
-				Out: []dbus.Arg{{Name: "idErrors", Signature: "ai"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var evs []menuEvent
-					if err := call.Store(&evs); err != nil {
-						return nil, bad("EventGroup(a(isvu))")
-					}
-					errs := []int32{}
-					for _, e := range evs {
-						if !m.event(e.ID, e.Kind) {
-							errs = append(errs, e.ID)
-						}
-					}
-					return []any{errs}, nil
-				}},
-			{Name: "AboutToShow",
-				In:  []dbus.Arg{{Name: "id", Signature: "i"}},
-				Out: []dbus.Arg{{Name: "needUpdate", Signature: "b"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var id int32
-					if err := call.Store(&id); err != nil {
-						return nil, bad("AboutToShow(i)")
-					}
-					return []any{false}, nil
-				}},
-			{Name: "AboutToShowGroup",
-				In:  []dbus.Arg{{Name: "ids", Signature: "ai"}},
-				Out: []dbus.Arg{{Name: "updatesNeeded", Signature: "ai"}, {Name: "idErrors", Signature: "ai"}},
-				Handler: func(call *dbus.Message) ([]any, error) {
-					var ids []int32
-					if err := call.Store(&ids); err != nil {
-						return nil, bad("AboutToShowGroup(ai)")
-					}
-					errs := []int32{}
-					for _, id := range ids {
-						if len(m.groupProps([]int32{id}, nil)) == 0 {
-							errs = append(errs, id)
-						}
-					}
-					return []any{[]int32{}, errs}, nil
-				}},
-		},
-		Signals: []dbus.Signal{
-			{Name: "ItemsPropertiesUpdated", Args: []dbus.Arg{{Name: "updatedProps", Signature: "a(ia{sv})"}, {Name: "removedProps", Signature: "a(ias)"}}},
-			{Name: "LayoutUpdated", Args: []dbus.Arg{{Name: "revision", Signature: "u"}, {Name: "parent", Signature: "i"}}},
-			{Name: "ItemActivationRequested", Args: []dbus.Arg{{Name: "id", Signature: "i"}, {Name: "timestamp", Signature: "u"}}},
-		},
-		Properties: []dbus.Property{
-			{Name: "Version", Signature: "u", Access: dbus.AccessRead, Get: func() (any, error) { return uint32(3), nil }},
-			{Name: "TextDirection", Signature: "s", Access: dbus.AccessRead, Get: func() (any, error) { return "ltr", nil }},
-			{Name: "Status", Signature: "s", Access: dbus.AccessRead, Get: func() (any, error) { return "normal", nil }},
-			{Name: "IconThemePath", Signature: "as", Access: dbus.AccessRead, Get: func() (any, error) { return []string{}, nil }},
-		},
-	}
-}
-
-// menuEvent is one element of an EventGroup call, (isvu).
-type menuEvent struct {
-	ID    int32
-	Kind  string
-	Data  dbus.Variant
-	Stamp uint32
 }

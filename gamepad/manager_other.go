@@ -1,4 +1,4 @@
-//go:build !linux && !windows
+//go:build !linux && !windows && !(darwin && !ios && (amd64 || arm64))
 
 package gamepad
 

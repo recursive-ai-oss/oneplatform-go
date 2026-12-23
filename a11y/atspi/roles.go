@@ -1,6 +1,9 @@
 package atspi
 
-import "recursiveai.org/go/oneplatform/a11y"
+import (
+	"recursiveai.org/go/oneplatform/a11y"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
+)
 
 // AT-SPI2 Role enumeration values used by the mapping: the numbering of
 // AtspiRole in at-spi2-core's atspi-constants.h and of the org.a11y.atspi
@@ -149,6 +152,7 @@ var roleMap = [...]struct {
 	a11y.RoleRegion:           {roleLandmark, "region"},
 	a11y.RoleSearch:           {roleLandmark, "search"},
 	a11y.RoleForm:             {roleForm, "form"},
+	a11y.RoleRowGroup:         {rolePanel, "rowgroup"},
 }
 
 func isTextRole(r a11y.Role) bool {
@@ -179,15 +183,19 @@ const (
 	stExpanded      = 10
 	stFocusable     = 11
 	stFocused       = 12
+	stHorizontal    = 14
 	stModal         = 16
 	stMultiLine     = 17
+	stMultiSelect   = 18
 	stOpaque        = 19
+	stPressed       = 20
 	stResizable     = 21
 	stSelectable    = 22
 	stSelected      = 23
 	stSensitive     = 24
 	stShowing       = 25
 	stSingleLine    = 26
+	stVertical      = 29
 	stVisible       = 30
 	stIndeterminate = 32
 	stRequired      = 33
@@ -229,6 +237,9 @@ func stateBits(n *a11y.Node, focused bool) uint64 {
 	}
 	if n.States.Has(a11y.StateChecked) {
 		b |= bit(stChecked)
+		if n.Role == a11y.RoleToggleButton {
+			b |= bit(stPressed)
+		}
 	}
 	if n.States.Has(a11y.StateMixed) {
 		b |= bit(stIndeterminate)
@@ -239,6 +250,18 @@ func stateBits(n *a11y.Node, focused bool) uint64 {
 		b |= bit(stCheckable)
 	case a11y.RoleMenuButton:
 		b |= bit(stHasPopup)
+	}
+	if n.States.Has(a11y.StateHasPopup) {
+		b |= bit(stHasPopup)
+	}
+	if n.States.Has(a11y.StateHorizontal) {
+		b |= bit(stHorizontal)
+	}
+	if n.States.Has(a11y.StateVertical) {
+		b |= bit(stVertical)
+	}
+	if a11ytree.Multiselectable(n) {
+		b |= bit(stMultiSelect)
 	}
 	if n.States.Has(a11y.StateExpandable) {
 		b |= bit(stExpandable)

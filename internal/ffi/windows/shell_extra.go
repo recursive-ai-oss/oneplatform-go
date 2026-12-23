@@ -4,7 +4,6 @@ package windows
 
 import (
 	"syscall"
-	"unsafe"
 )
 
 var (
@@ -46,7 +45,7 @@ func KillTimer(h uintptr, id uintptr) { pKillTimer.Call(h, id) }
 // processes, such as "TaskbarCreated".
 func RegisterWindowMessage(name string) uint32 {
 	u := UTF16(name)
-	r, _ := pRegisterWindowMessage.Call(ptr(unsafe.Pointer(&u[0])))
+	r, _ := pRegisterWindowMessage.invoke(elems(u))
 	return uint32(r)
 }
 
@@ -71,11 +70,11 @@ var (
 func CreateSolidBrush(bgr uint32) uintptr { r, _ := pCreateSolidBrush.Call(uintptr(bgr)); return r }
 
 // FillRect fills a rectangle with a brush.
-func FillRect(dc uintptr, r Rect, brush uintptr) { pFillRect.Call(dc, ptr(unsafe.Pointer(&r)), brush) }
+func FillRect(dc uintptr, r Rect, brush uintptr) { pFillRect.invoke(val(dc), ref(&r), val(brush)) }
 
 // FrameRect draws a one-pixel border with a brush.
 func FrameRect(dc uintptr, r Rect, brush uintptr) {
-	pFrameRect.Call(dc, ptr(unsafe.Pointer(&r)), brush)
+	pFrameRect.invoke(val(dc), ref(&r), val(brush))
 }
 
 var (
@@ -85,8 +84,9 @@ var (
 
 // EnumWindows calls f for each top-level window until f returns false.
 func EnumWindows(f func(h uintptr) bool) {
-	cb := syscall.NewCallback(func(h, _ uintptr) uintptr { return b2u(f(h)) })
-	pEnumWindows.Call(cb, 0)
+	id, done := enumerating(f)
+	defer done()
+	pEnumWindows.Call(windowEnum(), id)
 }
 
 // IsWindowVisible reports the WS_VISIBLE state of a window and its parents.

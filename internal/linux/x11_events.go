@@ -8,14 +8,17 @@ import (
 
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/x11"
 	"recursiveai.org/go/oneplatform/keys"
-	"recursiveai.org/go/oneplatform/x11"
 )
 
 func (b *x11Backend) winFor(id x11.Window) *x11Win { return b.wins[id] }
 
 // handle turns one X event into window events and bookkeeping.
 func (b *x11Backend) handle(ev x11.Event) {
+	if b.src != nil && b.src.handle(ev) {
+		return
+	}
 	switch e := ev.(type) {
 	case *x11.KeyEvent:
 		if w := b.winFor(e.Event); w != nil {
@@ -93,12 +96,15 @@ func (b *x11Backend) handle(ev x11.Event) {
 		}
 	case *x11.XIDeviceEvent:
 		b.onXIDevice(e)
+	case *x11.XIGestureEvent:
+		b.onXIGesture(e)
 	case *x11.XIRawEvent:
 		b.onXIRaw(e)
 	case *x11.MappingNotifyEvent:
 		b.loadKeyboard(context.Background())
 	case *x11.RRScreenChangeNotifyEvent:
 		b.loadDPI(context.Background())
+		b.sink(event.DisplaysChanged{})
 	}
 }
 
@@ -125,7 +131,7 @@ func (b *x11Backend) onButton(e *x11.ButtonEvent) {
 	t := event.Target{Window: w.id}
 	switch e.Button {
 	case 1, 2, 3, 8, 9:
-		btn := map[uint8]event.Button{1: event.Left, 2: event.Middle, 3: event.Right, 8: event.Back, 9: event.Forward}[e.Button]
+		btn := map[uint8]event.Button{1: event.ButtonLeft, 2: event.ButtonMiddle, 3: event.ButtonRight, 8: event.ButtonBack, 9: event.ButtonForward}[e.Button]
 		if down {
 			w.onMotion(float32(e.EventX), float32(e.EventY))
 		}
@@ -343,6 +349,9 @@ func (b *x11Backend) onClientMessage(e *x11.ClientMessageEvent) {
 		return
 	}
 	d := e.Words32()
+	if w.onDrag(e.Type, d[:]) {
+		return
+	}
 	switch e.Type {
 	case b.atom("WM_PROTOCOLS"):
 		switch x11.Atom(d[0]) {

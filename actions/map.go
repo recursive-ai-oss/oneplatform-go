@@ -497,7 +497,8 @@ func (m *Map) IsContextActive(name string) bool {
 }
 
 // SetActive switches exactly the named contexts on. Actions of the others
-// read as not held and get no presses. It fails, changing nothing, when a
+// read as not held and get no presses; one held when its context goes off
+// reports Released at the next Update. It fails, changing nothing, when a
 // name is unknown.
 func (m *Map) SetActive(contexts ...string) error {
 	for _, n := range contexts {

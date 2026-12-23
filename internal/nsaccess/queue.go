@@ -1,6 +1,10 @@
 package nsaccess
 
-import "recursiveai.org/go/oneplatform/a11y"
+import (
+	"cmp"
+
+	"recursiveai.org/go/oneplatform/a11y"
+)
 
 // MaxPending bounds the notifications held until the next flush. Beyond it the
 // oldest is dropped.
@@ -11,7 +15,8 @@ const MaxPending = 4096
 const maxDepth = 256
 
 // Add appends n to the pending notifications. Repeats are merged, only the
-// last focus change is kept and every announcement stays, in order.
+// last focus change is kept, and every announcement stays in order, as does
+// every change of a live region that says something else.
 func Add(q []a11y.Notification, n a11y.Notification) []a11y.Notification {
 	switch n.Kind {
 	case a11y.NotifyAnnounce:
@@ -24,7 +29,7 @@ func Add(q []a11y.Notification, n a11y.Notification) []a11y.Notification {
 		}
 	default:
 		for _, o := range q {
-			if o.Kind == n.Kind && o.Node == n.Node {
+			if o.Kind == n.Kind && o.Node == n.Node && (n.Kind != a11y.NotifyLiveRegion || o.Text == n.Text) {
 				return q
 			}
 		}
@@ -127,4 +132,24 @@ func AnnouncementPriority(p a11y.Priority) int {
 		return priorityHigh
 	}
 	return priorityMedium
+}
+
+// Announcement is what a notification has VoiceOver say: the text of an
+// announcement, or what a live region says now. NSAccessibility has no live
+// regions, so their changes are announced. node may be nil.
+func Announcement(n a11y.Notification, node *a11y.Node) (text string, p a11y.Priority, ok bool) {
+	switch n.Kind {
+	case a11y.NotifyAnnounce:
+		return n.Text, n.Priority, true
+	case a11y.NotifyLiveRegion:
+		if node == nil || node.Live == a11y.LiveOff || node.States.Has(a11y.StatePassword) {
+			return "", 0, false
+		}
+		text = cmp.Or(n.Text, node.Value, node.Text, node.Name)
+		if node.Live == a11y.LiveAssertive || node.Live == a11y.LiveDefault && node.Role == a11y.RoleAlert {
+			p = a11y.PriorityAssertive
+		}
+		return text, p, text != ""
+	}
+	return "", 0, false
 }

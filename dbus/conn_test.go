@@ -1,70 +1,23 @@
 package dbus_test
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"recursiveai.org/go/oneplatform/dbus"
+	"recursiveai.org/go/oneplatform/internal/testbus"
 )
-
-const busConfig = `<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
- "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <type>session</type>
-  <listen>unix:path=%s</listen>
-  <auth>EXTERNAL</auth>
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow eavesdrop="true"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>
-`
 
 // startBus runs a private dbus-daemon for the test and returns its address.
 // The test is skipped when the daemon is not installed.
 func startBus(tb testing.TB) string {
 	tb.Helper()
-	path, err := exec.LookPath("dbus-daemon")
-	if err != nil {
-		tb.Skip("dbus-daemon is not installed")
-	}
-	dir, err := os.MkdirTemp("", "dbustest-")
-	if err != nil {
-		tb.Fatal(err)
-	}
-	conf := filepath.Join(dir, "bus.conf")
-	if err := os.WriteFile(conf, []byte(fmt.Sprintf(busConfig, filepath.Join(dir, "bus"))), 0o600); err != nil {
-		tb.Fatal(err)
-	}
-	cmd := exec.Command(path, "--nofork", "--config-file="+conf, "--print-address=1")
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir}
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		tb.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		tb.Fatal(err)
-	}
-	tb.Cleanup(func() {
-		cmd.Process.Kill()
-		cmd.Wait()
-		os.RemoveAll(dir)
-	})
-	addr, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil && err != io.EOF || addr == "" {
-		tb.Fatalf("dbus-daemon printed no address: %v", err)
-	}
-	return addr[:len(addr)-1]
+	return testbus.Start(tb)
 }
 
 func dial(tb testing.TB, addr string, opts ...dbus.Option) *dbus.Conn {
@@ -96,7 +49,7 @@ func TestCallAndErrors(t *testing.T) {
 	}
 	_, err = c.GetNameOwner(ctx5(t), "org.example.Absent")
 	var e *dbus.Error
-	if !errors.As(err, &e) || e.Name != dbus.ErrNameNameHasNoOwner {
+	if !errors.As(err, &e) || e.Name != dbus.ErrorNameNameHasNoOwner {
 		t.Fatalf("GetNameOwner = %v", err)
 	}
 	// A cancelled context ends the wait with its error and leaves the connection usable.
@@ -141,13 +94,13 @@ func TestSignalsExportAndDispatcher(t *testing.T) {
 	if err := reply.Store(&sum); err != nil || sum != 42 {
 		t.Fatalf("Sum = %d, %v", sum, err)
 	}
-	if _, err := obj.Call(ctx5(t), "org.example.Kit.Sum", "x"); !isRemote(err, dbus.ErrNameInvalidArgs) {
+	if _, err := obj.Call(ctx5(t), "org.example.Kit.Sum", "x"); !isRemote(err, dbus.ErrorNameInvalidArgs) {
 		t.Fatalf("wrong arguments: %v", err)
 	}
 	if _, err := obj.Call(ctx5(t), "org.freedesktop.DBus.Properties.Set", "org.example.Kit", "Level", dbus.Variant{Sig: "u", Value: uint32(9)}); err != nil || level.Load() != 9 {
 		t.Fatalf("Set: %v level=%d", err, level.Load())
 	}
-	if _, err := obj.Call(ctx5(t), "org.freedesktop.DBus.Properties.Set", "org.example.Kit", "Level", dbus.Variant{Sig: "s", Value: "x"}); !isRemote(err, dbus.ErrNameInvalidArgs) {
+	if _, err := obj.Call(ctx5(t), "org.freedesktop.DBus.Properties.Set", "org.example.Kit", "Level", dbus.Variant{Sig: "s", Value: "x"}); !isRemote(err, dbus.ErrorNameInvalidArgs) {
 		t.Fatalf("Set with the wrong type: %v", err)
 	}
 	if _, err := client.Object("org.example.Svc", "/org/example").Call(ctx5(t), "org.freedesktop.DBus.Introspectable.Introspect"); err != nil {

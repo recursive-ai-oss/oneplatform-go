@@ -2,9 +2,14 @@ package shell_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"time"
 
+	"recursiveai.org/go/oneplatform"
+	"recursiveai.org/go/oneplatform/event"
+	"recursiveai.org/go/oneplatform/menu"
 	"recursiveai.org/go/oneplatform/shell"
 )
 
@@ -22,91 +27,199 @@ func ExampleFileURIPath() {
 	// Output: /tmp/café menu.txt true
 }
 
-func ExampleInstancePath() {
-	fmt.Println(shell.InstancePath("org.example.My-App"))
-	// Output: /org/example/My_App
-}
-
-func ExampleParentX11() {
-	fmt.Println(shell.ParentX11(0x1a2b))
+// A dialog for a window this library did not make.
+func ExampleParentFunc() {
+	var p shell.Parent = shell.ParentFunc(func() string { return "x11:1a2b" })
+	fmt.Println(p.PortalParent())
 	// Output: x11:1a2b
 }
 
-// A tray icon with a menu; events arrive on a channel.
+// A tray icon with a menu. The app's goroutine stays in the event loop;
+// choices arrive on a channel, read on a goroutine of its own, and App.Post
+// brings them back. On macOS and Windows, waiting for a channel or a dialog on
+// the app's goroutine stops the program.
 func ExampleDesktop_NewTray() {
-	ctx := context.Background()
-	d, err := shell.Open(ctx)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer d.Close()
-	tray, err := d.NewTray(ctx, shell.TrayOptions{
-		ID: "org.example.App", Title: "Example", IconName: "dialog-information",
-		Menu: []shell.MenuItem{{ID: "open", Label: "Open"}, {Kind: shell.MenuSeparator}, {ID: "quit", Label: "Quit"}},
-	})
-	if err != nil {
-		log.Fatal(err) // errors.Is(err, shell.ErrUnavailable) when the desktop has no tray
-	}
-	for e := range tray.Events() {
-		if e.Kind == shell.TrayEventMenuItem && e.ItemID == "quit" {
-			return
+	// The stand-in keeps the icon in memory, so that this example runs anywhere
+	// and can choose from the menu itself. Leave it out for the system's tray.
+	standIn := shell.NewStandIn()
+	err := oneplatform.Run(func(app *oneplatform.App) error {
+		d, err := shell.Open(context.Background(), shell.WithStandIn(standIn))
+		if err != nil {
+			return err
 		}
+		defer d.Close()
+
+		tray, err := d.NewTray(context.Background(), shell.TrayOptions{
+			ID: "org.example.App", Title: "Example", IconName: "dialog-information",
+			Menu: []menu.Item{{ID: "open", Label: "Open"}, {Kind: menu.Separator}, {ID: "quit", Label: "Quit"}},
+		})
+		if err != nil {
+			return err // errors.Is(err, shell.ErrUnavailable): the desktop has no tray
+		}
+		go func() {
+			for e := range tray.Events() {
+				app.Post(func() {
+					if e.Kind == shell.TrayEventMenuItem {
+						fmt.Println("chose", e.ItemID)
+						if e.ItemID == "quit" {
+							app.RequestQuit()
+						}
+					}
+				})
+			}
+		}()
+		tray.Choose("Quit") // what a click on the item does
+
+		for ev := range app.Events(context.Background()) {
+			if _, ok := ev.(event.QuitRequested); ok {
+				return nil
+			}
+		}
+		return app.Err()
+	}, oneplatform.WithBackend(oneplatform.BackendHeadless)) // leave this out in a real program
+	if err != nil {
+		log.Fatal(err)
 	}
+	// Output: chose quit
 }
 
-// Show a notification and wait for a button.
+// A notification with a button.
 func ExampleDesktop_Notify() {
-	ctx := context.Background()
-	d, err := shell.Open(ctx, shell.WithPortalApp(portalApp("org.example.App")))
+	standIn := shell.NewStandIn() // in memory; leave it out to show the notification
+	err := oneplatform.Run(func(app *oneplatform.App) error {
+		d, err := shell.Open(context.Background(), shell.WithStandIn(standIn))
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+
+		events := d.NotificationEvents()
+		go func() {
+			for e := range events {
+				app.Post(func() {
+					if !e.Closed {
+						fmt.Println("clicked", e.ID, e.Action)
+						app.RequestQuit()
+					}
+				})
+			}
+		}()
+		go func() {
+			// Showing may wait for the system, or ask the person first.
+			err := d.Notify(context.Background(), shell.Notification{
+				ID: "build", Title: "Build finished",
+				Actions: []shell.NotificationAction{{ID: "open", Label: "Open"}},
+			})
+			app.Post(func() {
+				if err != nil {
+					log.Print(err)
+					app.RequestQuit()
+					return
+				}
+				standIn.ClickNotification("build", "open") // the person, in this example
+			})
+		}()
+
+		for ev := range app.Events(context.Background()) {
+			if _, ok := ev.(event.QuitRequested); ok {
+				return nil
+			}
+		}
+		return app.Err()
+	}, oneplatform.WithBackend(oneplatform.BackendHeadless)) // leave this out in a real program
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer d.Close()
-	events, err := d.NotificationEvents(ctx)
-	if err != nil {
-		log.Fatal(err)
-	}
-	d.Notify(ctx, shell.Notification{ID: "build", Title: "Build finished", Actions: []shell.NotificationAction{{ID: "open", Label: "Open"}}})
-	e := <-events
-	fmt.Println(e.ID, e.Action)
+	// Output: clicked build open
 }
 
-// Choose files with the portal's dialog.
+// A file dialog for a window. It waits for the person, so it runs on a
+// goroutine and posts the answer.
 func ExampleDesktop_OpenFile() {
-	ctx := context.Background()
-	d, err := shell.Open(ctx)
+	standIn := shell.NewStandIn() // answers in memory; leave it out for the system's dialog
+	err := oneplatform.Run(func(app *oneplatform.App) error {
+		d, err := shell.Open(context.Background(), shell.WithStandIn(standIn))
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+
+		win, err := app.NewWindow(oneplatform.WithTitle("Pictures"))
+		if err != nil {
+			return err
+		}
+		go func() {
+			sel, err := d.OpenFile(context.Background(), shell.FileDialog{
+				Parent: win, Title: "Pick pictures", Multiple: true,
+				Filters: []shell.FileFilter{{Name: "Images", MIMETypes: []string{"image/png", "image/jpeg"}}},
+			})
+			app.Post(func() {
+				switch {
+				case errors.Is(err, shell.ErrCanceled):
+					fmt.Println("canceled")
+				case err != nil:
+					log.Print(err)
+				default:
+					fmt.Println(len(sel.Paths), "chosen")
+				}
+				app.RequestQuit()
+			})
+		}()
+		// The person, in this example: dismiss the dialog once it is up.
+		go func() {
+			for standIn.CancelDialog(0) != nil {
+				time.Sleep(time.Millisecond)
+			}
+		}()
+
+		for ev := range app.Events(context.Background()) {
+			if _, ok := ev.(event.QuitRequested); ok {
+				return nil
+			}
+		}
+		return app.Err()
+	}, oneplatform.WithBackend(oneplatform.BackendHeadless)) // leave this out in a real program
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer d.Close()
-	sel, err := d.OpenFile(ctx, shell.FileDialog{
-		Title: "Pick pictures", Multiple: true, CurrentFilter: 0,
-		Filters: []shell.FileFilter{{Name: "Images", MIMETypes: []string{"image/png", "image/jpeg"}}},
+	// Output: canceled
+}
+
+// Bind a global shortcut; the desktop asks the person to confirm it, so both
+// the asking and the waiting happen off the app's goroutine.
+func ExampleDesktop_NewShortcutSession() {
+	err := oneplatform.Run(func(app *oneplatform.App) error {
+		d, err := shell.Open(context.Background())
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+
+		go func() {
+			ctx := context.Background()
+			s, err := d.NewShortcutSession(ctx)
+			if err == nil {
+				_, err = s.Bind(ctx, []shell.Shortcut{{ID: "toggle", Description: "Show or hide", Trigger: "CTRL+ALT+k"}})
+			}
+			if err != nil {
+				app.Post(func() { log.Print(err) })
+				return
+			}
+			// Closing the Desktop ends the session and this loop.
+			for e := range s.Events() {
+				app.Post(func() { fmt.Println(e.ID, e.Pressed) })
+			}
+		}()
+
+		for ev := range app.Events(context.Background()) {
+			if _, ok := ev.(event.QuitRequested); ok {
+				return nil
+			}
+		}
+		return app.Err()
 	})
 	if err != nil {
-		log.Fatal(err) // shell.ErrCancelled when the user dismissed it
-	}
-	fmt.Println(sel.Paths)
-}
-
-// Bind a global shortcut; the desktop asks the user to confirm it.
-func ExampleDesktop_NewShortcutSession() {
-	ctx := context.Background()
-	d, err := shell.Open(ctx)
-	if err != nil {
 		log.Fatal(err)
-	}
-	defer d.Close()
-	s, err := d.NewShortcutSession(ctx)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer s.Close()
-	if _, err := s.Bind(ctx, []shell.Shortcut{{ID: "toggle", Description: "Show or hide", Trigger: "CTRL+ALT+k"}}); err != nil {
-		log.Fatal(err)
-	}
-	for e := range s.Events() {
-		fmt.Println(e.ID, e.Pressed)
 	}
 }
 

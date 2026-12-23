@@ -5,6 +5,7 @@ package windows
 import (
 	"encoding/binary"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -77,6 +78,8 @@ var (
 	pAttachThreadInput             = lazy(user32, "AttachThreadInput")
 	pBringWindowToTop              = lazy(user32, "BringWindowToTop")
 	pGetClassNameW                 = lazy(user32, "GetClassNameW")
+	pGetGUIThreadInfo              = lazy(user32, "GetGUIThreadInfo")
+	pSendMessageTimeoutW           = lazy(user32, "SendMessageTimeoutW")
 	pCreateIconIndirect            = lazy(user32, "CreateIconIndirect")
 	pDestroyIcon                   = lazy(user32, "DestroyIcon")
 )
@@ -85,8 +88,12 @@ var (
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registerclassexw)
 // and returns its atom, or 0 and the error.
 func RegisterClassEx(c *WndClassEx) (uint16, error) {
+	// The system may keep a menu name's address, which Go memory cannot offer.
+	if c.MenuName != nil {
+		return 0, &LastError{"RegisterClassExW", syscall.EINVAL}
+	}
 	c.Size = uint32(unsafe.Sizeof(*c))
-	r, e := pRegisterClassExW.Call(ptr(unsafe.Pointer(c)))
+	r, e := pRegisterClassExW.invoke(ref(c))
 	if r == 0 {
 		return 0, &LastError{"RegisterClassExW", e}
 	}
@@ -95,15 +102,14 @@ func RegisterClassEx(c *WndClassEx) (uint16, error) {
 
 // UnregisterClass removes a class (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-unregisterclassw).
 func UnregisterClass(name *uint16, instance uintptr) {
-	pUnregisterClassW.Call(ptr(unsafe.Pointer(name)), instance)
+	pUnregisterClassW.invoke(ref(name), val(instance))
 }
 
 // CreateWindowEx creates a window
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-createwindowexw).
 // class and title are NUL-terminated UTF-16.
 func CreateWindowEx(exStyle uint32, class, title *uint16, style uint32, x, y, w, h int32, parent, menu, instance uintptr) (uintptr, error) {
-	r, e := pCreateWindowExW.Call(uintptr(exStyle), ptr(unsafe.Pointer(class)), ptr(unsafe.Pointer(title)), uintptr(style),
-		uintptr(x), uintptr(y), uintptr(w), uintptr(h), parent, menu, instance, 0)
+	r, e := pCreateWindowExW.invoke(val(uintptr(exStyle)), ref(class), ref(title), val(uintptr(style)), val(uintptr(x)), val(uintptr(y)), val(uintptr(w)), val(uintptr(h)), val(parent), val(menu), val(instance), val(0))
 	if r == 0 {
 		return 0, &LastError{"CreateWindowExW", e}
 	}
@@ -127,39 +133,28 @@ func NewCallback(f func(h uintptr, msg uint32, wp, lp uintptr) uintptr) uintptr 
 	return syscall.NewCallback(func(h uintptr, msg uint32, wp, lp uintptr) uintptr { return f(h, msg, wp, lp) })
 }
 
-// NewEnumMonitorsCallback wraps a MONITORENUMPROC; see EnumDisplayMonitors.
-func NewEnumMonitorsCallback(f func(mon uintptr, rc Rect) bool) uintptr {
-	return syscall.NewCallback(func(mon, dc, rc, _ uintptr) uintptr {
-		if rc == 0 {
-			return 1
-		}
-		r := *(*Rect)(ptrAt(rc))
-		return b2u(f(mon, r))
-	})
-}
-
 // GetMessage waits for a message of the calling thread
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getmessagew).
 // It returns false when WM_QUIT arrives.
 func GetMessage(m *Msg) bool {
-	r, _ := pGetMessageW.Call(ptr(unsafe.Pointer(m)), 0, 0, 0)
+	r, _ := pGetMessageW.invoke(ref(m), val(0), val(0), val(0))
 	return int32(r) > 0
 }
 
 // PeekMessage looks at the thread's queue
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-peekmessagew).
 func PeekMessage(m *Msg, remove bool) bool {
-	r, _ := pPeekMessageW.Call(ptr(unsafe.Pointer(m)), 0, 0, 0, b2u(remove))
+	r, _ := pPeekMessageW.invoke(ref(m), val(0), val(0), val(0), val(b2u(remove)))
 	return r != 0
 }
 
 // TranslateMessage turns key messages into character messages
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-translatemessage).
-func TranslateMessage(m *Msg) { pTranslateMessage.Call(ptr(unsafe.Pointer(m))) }
+func TranslateMessage(m *Msg) { pTranslateMessage.invoke(ref(m)) }
 
 // DispatchMessage sends m to its window procedure
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-dispatchmessagew).
-func DispatchMessage(m *Msg) { pDispatchMessageW.Call(ptr(unsafe.Pointer(m))) }
+func DispatchMessage(m *Msg) { pDispatchMessageW.invoke(ref(m)) }
 
 // PostQuitMessage ends the calling thread's message loop
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-postquitmessage).
@@ -194,7 +189,7 @@ func SetWindowPos(h, after uintptr, x, y, w, ht int32, flags uint32) bool {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowrect).
 func GetWindowRect(h uintptr) (Rect, bool) {
 	var r Rect
-	ok, _ := pGetWindowRect.Call(h, ptr(unsafe.Pointer(&r)))
+	ok, _ := pGetWindowRect.invoke(val(h), ref(&r))
 	return r, ok != 0
 }
 
@@ -202,7 +197,7 @@ func GetWindowRect(h uintptr) (Rect, bool) {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getclientrect).
 func GetClientRect(h uintptr) (Rect, bool) {
 	var r Rect
-	ok, _ := pGetClientRect.Call(h, ptr(unsafe.Pointer(&r)))
+	ok, _ := pGetClientRect.invoke(val(h), ref(&r))
 	return r, ok != 0
 }
 
@@ -210,7 +205,7 @@ func GetClientRect(h uintptr) (Rect, bool) {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-clienttoscreen).
 func ClientToScreen(h uintptr, p Point) Point {
 	pCl := p
-	pClientToScreen.Call(h, ptr(unsafe.Pointer(&pCl)))
+	pClientToScreen.invoke(val(h), ref(&pCl))
 	return pCl
 }
 
@@ -218,7 +213,7 @@ func ClientToScreen(h uintptr, p Point) Point {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-screentoclient).
 func ScreenToClient(h uintptr, p Point) Point {
 	pCl := p
-	pScreenToClient.Call(h, ptr(unsafe.Pointer(&pCl)))
+	pScreenToClient.invoke(val(h), ref(&pCl))
 	return pCl
 }
 
@@ -230,7 +225,7 @@ func ScreenToClient(h uintptr, p Point) Point {
 func AdjustWindowRectExForDpi(r Rect, style, exStyle uint32, dpi uint32) Rect {
 	rr := r
 	if pAdjustWindowRectExForDpi.Available() {
-		pAdjustWindowRectExForDpi.Call(ptr(unsafe.Pointer(&rr)), uintptr(style), 0, uintptr(exStyle), uintptr(dpi))
+		pAdjustWindowRectExForDpi.invoke(ref(&rr), val(uintptr(style)), val(0), val(uintptr(exStyle)), val(uintptr(dpi)))
 	}
 	return rr
 }
@@ -239,7 +234,7 @@ func AdjustWindowRectExForDpi(r Rect, style, exStyle uint32, dpi uint32) Rect {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setwindowtextw).
 func SetWindowText(h uintptr, s string) {
 	u := UTF16(s)
-	pSetWindowTextW.Call(h, ptr(unsafe.Pointer(&u[0])))
+	pSetWindowTextW.invoke(val(h), elems(u))
 }
 
 // GetWindowLongPtr reads a window attribute
@@ -294,7 +289,7 @@ func AttachThreadInput(from, to uint32, attach bool) bool {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowthreadprocessid).
 func WindowThreadProcess(h uintptr) (tid, pid uint32) {
 	var p uint32
-	t, _ := pGetWindowThreadProcessId.Call(h, ptr(unsafe.Pointer(&p)))
+	t, _ := pGetWindowThreadProcessId.invoke(val(h), ref(&p))
 	return uint32(t), p
 }
 
@@ -310,7 +305,7 @@ func ReleaseCapture() { pReleaseCapture.Call() }
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-trackmouseevent).
 func TrackMouseLeave(h uintptr) {
 	t := TrackMouseEventData{Size: uint32(unsafe.Sizeof(TrackMouseEventData{})), Flags: TME_LEAVE, HWND: h}
-	pTrackMouseEvent.Call(ptr(unsafe.Pointer(&t)))
+	pTrackMouseEvent.invoke(ref(&t))
 }
 
 // LoadCursor loads a system cursor by IDC_ constant
@@ -328,14 +323,14 @@ func ClipCursor(r *Rect) {
 		pClipCursor.Call(0)
 		return
 	}
-	pClipCursor.Call(ptr(unsafe.Pointer(r)))
+	pClipCursor.invoke(ref(r))
 }
 
 // GetCursorPos returns the cursor in screen coordinates
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getcursorpos).
 func GetCursorPos() Point {
 	var p Point
-	pGetCursorPos.Call(ptr(unsafe.Pointer(&p)))
+	pGetCursorPos.invoke(ref(&p))
 	return p
 }
 
@@ -370,7 +365,7 @@ func MonitorFromWindow(h uintptr, flags uint32) uintptr {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getmonitorinfow).
 func GetMonitorInfo(mon uintptr) (MonitorInfo, bool) {
 	mi := MonitorInfo{Size: uint32(unsafe.Sizeof(MonitorInfo{}))}
-	r, _ := pGetMonitorInfoW.Call(mon, ptr(unsafe.Pointer(&mi)))
+	r, _ := pGetMonitorInfoW.invoke(val(mon), ref(&mi))
 	return mi, r != 0
 }
 
@@ -378,13 +373,12 @@ func GetMonitorInfo(mon uintptr) (MonitorInfo, bool) {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enumdisplaymonitors).
 func MonitorInfos() []MonitorInfo {
 	var out []MonitorInfo
-	cb := NewEnumMonitorsCallback(func(mon uintptr, _ Rect) bool {
+	enumMonitors(func(mon uintptr) bool {
 		if mi, ok := GetMonitorInfo(mon); ok && len(out) < 64 {
 			out = append(out, mi)
 		}
 		return true
 	})
-	pEnumDisplayMonitors.Call(0, 0, cb, 0)
 	for i, m := range out { // MONITORINFOF_PRIMARY is 1
 		if m.Flags&1 != 0 && i > 0 {
 			out[0], out[i] = out[i], out[0]
@@ -398,7 +392,7 @@ func MonitorInfos() []MonitorInfo {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow, SPI_GETWORKAREA).
 func PrimaryWorkArea() Rect {
 	var r Rect
-	pSystemParametersInfoW.Call(SPI_GETWORKAREA, 0, ptr(unsafe.Pointer(&r)), 0)
+	pSystemParametersInfoW.invoke(val(SPI_GETWORKAREA), val(0), ref(&r), val(0))
 	return r
 }
 
@@ -421,18 +415,18 @@ func InvalidateRect(h uintptr, r *Rect) {
 		pInvalidateRect.Call(h, 0, 0)
 		return
 	}
-	pInvalidateRect.Call(h, ptr(unsafe.Pointer(r)), 0)
+	pInvalidateRect.invoke(val(h), ref(r), val(0))
 }
 
 // BeginPaint starts painting and returns the device context
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-beginpaint).
 func BeginPaint(h uintptr, ps *PaintStruct) uintptr {
-	r, _ := pBeginPaint.Call(h, ptr(unsafe.Pointer(ps)))
+	r, _ := pBeginPaint.invoke(val(h), ref(ps))
 	return r
 }
 
 // EndPaint ends painting (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-endpaint).
-func EndPaint(h uintptr, ps *PaintStruct) { pEndPaint.Call(h, ptr(unsafe.Pointer(ps))) }
+func EndPaint(h uintptr, ps *PaintStruct) { pEndPaint.invoke(val(h), ref(ps)) }
 
 // IsZoomed reports a maximized window (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-iszoomed).
 func IsZoomed(h uintptr) bool { r, _ := pIsZoomed.Call(h); return r != 0 }
@@ -451,7 +445,7 @@ func GetKeyState(vk int) int16 { r, _ := pGetKeyState.Call(uintptr(vk)); return 
 // GetKeyboardState fills the 256 key states of the thread
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getkeyboardstate).
 func GetKeyboardState(s *[256]byte) bool {
-	r, _ := pGetKeyboardState.Call(ptr(unsafe.Pointer(&s[0])))
+	r, _ := pGetKeyboardState.invoke(elems(s[:]))
 	return r != 0
 }
 
@@ -460,8 +454,7 @@ func GetKeyboardState(s *[256]byte) bool {
 // It returns the UTF-16 units and the API's result (negative for a dead key).
 func ToUnicodeEx(vk, scan uint32, state *[256]byte, flags uint32, layout uintptr) ([]uint16, int) {
 	var buf [16]uint16
-	r, _ := pToUnicodeEx.Call(uintptr(vk), uintptr(scan), ptr(unsafe.Pointer(&state[0])), ptr(unsafe.Pointer(&buf[0])),
-		uintptr(len(buf)), uintptr(flags), layout)
+	r, _ := pToUnicodeEx.invoke(val(uintptr(vk)), val(uintptr(scan)), elems(state[:]), elems(buf[:]), val(uintptr(len(buf))), val(uintptr(flags)), val(layout))
 	n := int(int32(r))
 	if n <= 0 || n > len(buf) {
 		return nil, n
@@ -490,7 +483,7 @@ func RegisterRawMouse(h uintptr, on bool) bool {
 		d.Flags = RIDEV_REMOVE
 		d.Target = 0
 	}
-	r, _ := pRegisterRawInputDevices.Call(ptr(unsafe.Pointer(&d)), 1, unsafe.Sizeof(d))
+	r, _ := pRegisterRawInputDevices.invoke(ref(&d), val(1), val(unsafe.Sizeof(d)))
 	return r != 0
 }
 
@@ -502,7 +495,7 @@ func RawMouseDelta(lparam uintptr) (dx, dy int32, ok bool) {
 	// buttons u32, rawbuttons u32, lastX i32, lastY i32, extra u32.
 	var buf [64]byte
 	size := uint32(len(buf))
-	r, _ := pGetRawInputData.Call(lparam, RID_INPUT, ptr(unsafe.Pointer(&buf[0])), ptr(unsafe.Pointer(&size)), 24)
+	r, _ := pGetRawInputData.invoke(val(lparam), val(RID_INPUT), elems(buf[:]), ref(&size), val(24))
 	if int32(r) <= 0 || r < 24+24 {
 		return 0, 0, false
 	}
@@ -519,7 +512,7 @@ func RawMouseDelta(lparam uintptr) (dx, dy int32, ok bool) {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getpointertype).
 func PointerKind(id uint32) uint32 {
 	var t uint32
-	if r, _ := pGetPointerType.Call(uintptr(id), ptr(unsafe.Pointer(&t))); r == 0 {
+	if r, _ := pGetPointerType.invoke(val(uintptr(id)), ref(&t)); r == 0 {
 		return 0
 	}
 	return t
@@ -529,7 +522,7 @@ func PointerKind(id uint32) uint32 {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getpointerinfo).
 func GetPointerInfo(id uint32) (PointerInfo, bool) {
 	var pi PointerInfo
-	r, _ := pGetPointerInfo.Call(uintptr(id), ptr(unsafe.Pointer(&pi)))
+	r, _ := pGetPointerInfo.invoke(val(uintptr(id)), ref(&pi))
 	return pi, r != 0
 }
 
@@ -537,7 +530,7 @@ func GetPointerInfo(id uint32) (PointerInfo, bool) {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getpointertouchinfo).
 func GetPointerTouchInfo(id uint32) (PointerTouchInfo, bool) {
 	var pi PointerTouchInfo
-	r, _ := pGetPointerTouchInfo.Call(uintptr(id), ptr(unsafe.Pointer(&pi)))
+	r, _ := pGetPointerTouchInfo.invoke(val(uintptr(id)), ref(&pi))
 	return pi, r != 0
 }
 
@@ -545,7 +538,7 @@ func GetPointerTouchInfo(id uint32) (PointerTouchInfo, bool) {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getpointerpeninfo).
 func GetPointerPenInfo(id uint32) (PointerPenInfo, bool) {
 	var pi PointerPenInfo
-	r, _ := pGetPointerPenInfo.Call(uintptr(id), ptr(unsafe.Pointer(&pi)))
+	r, _ := pGetPointerPenInfo.invoke(val(uintptr(id)), ref(&pi))
 	return pi, r != 0
 }
 
@@ -560,7 +553,7 @@ func SetLayeredAlpha(h uintptr, alpha byte) bool {
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getclassnamew).
 func ClassName(h uintptr) string {
 	var b [256]uint16
-	n, _ := pGetClassNameW.Call(h, ptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+	n, _ := pGetClassNameW.invoke(val(h), elems(b[:]), val(uintptr(len(b))))
 	if n == 0 || int(n) > len(b) {
 		return ""
 	}
@@ -586,7 +579,7 @@ func CreateIcon(w, h int, bgra []byte) (uintptr, error) {
 		Color uintptr
 	}
 	ii := iconInfo{Icon: 1, Mask: mask, Color: color}
-	r, e := pCreateIconIndirect.Call(ptr(unsafe.Pointer(&ii)))
+	r, e := pCreateIconIndirect.invoke(ref(&ii))
 	DeleteObject(color)
 	DeleteObject(mask)
 	if r == 0 {
@@ -613,8 +606,33 @@ func CursorShowing() (showing bool, cursor uintptr) {
 		Pt          Point
 	}{}
 	ci.Size = uint32(unsafe.Sizeof(ci))
-	if r, _ := pGetCursorInfo.Call(ptr(unsafe.Pointer(&ci))); r == 0 {
+	if r, _ := pGetCursorInfo.invoke(ref(&ci)); r == 0 {
 		return false, 0
 	}
 	return ci.Flags&1 != 0, ci.Cursor
+}
+
+// ForegroundFocus returns the active and the focused window of the thread that
+// has the foreground: the focused one is where typed keys go
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getguithreadinfo).
+func ForegroundFocus() (active, focus uintptr, ok bool) {
+	var info struct {
+		Size, Flags                                        uint32
+		Active, Focus, Capture, MenuOwner, MoveSize, Caret uintptr
+		CaretRect                                          Rect
+	}
+	info.Size = uint32(unsafe.Sizeof(info))
+	r, _ := pGetGUIThreadInfo.invoke(val(0), ref(&info))
+	return info.Active, info.Focus, r != 0
+}
+
+// Answers reports whether a window's thread handles a message sent to it within
+// the time given
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendmessagetimeoutw).
+func Answers(h uintptr, within time.Duration) bool {
+	const wmNull, abortIfHung = 0, 2
+	var result uintptr
+	r, _ := pSendMessageTimeoutW.invoke(val(h), val(wmNull), val(0), val(0), val(abortIfHung),
+		val(uintptr(within.Milliseconds())), ref(&result))
+	return r != 0
 }

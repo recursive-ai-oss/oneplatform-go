@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"time"
@@ -17,8 +18,8 @@ import (
 	"recursiveai.org/go/oneplatform/event"
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/internal/linux/wl"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/wayland"
 )
 
 func init() { backend.Register(backend.Wayland, open) }
@@ -27,7 +28,7 @@ type wlBackend struct {
 	d       *wl.Display
 	sink    func(event.Event)
 	cfg     backend.Config
-	windows map[int]*wlWindow
+	windows map[event.WindowID]*wlWindow
 	clip    *clipboard
 	kw      kwin
 }
@@ -52,8 +53,10 @@ func open(cfg backend.Config) (backend.Backend, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", backend.ErrNoDisplay, err)
 	}
-	b := &wlBackend{d: d, sink: cfg.Sink, cfg: cfg, windows: map[int]*wlWindow{}}
+	b := &wlBackend{d: d, sink: cfg.Sink, cfg: cfg, windows: map[event.WindowID]*wlWindow{}}
 	b.kw.b = b
+	d.ForeignV1 = cfg.Getenv("ONEPLATFORM_XDG_FOREIGN") == "1"
+	d.OnOutputs(func() { b.emit(event.DisplaysChanged{}) })
 	if s := d.Seat(); s != nil {
 		b.clip = &clipboard{b: b}
 	}
@@ -65,10 +68,7 @@ func (b *wlBackend) Kind() backend.Kind { return backend.Wayland }
 func (b *wlBackend) Pump(ctx context.Context, timeout time.Duration) error {
 	switch {
 	case timeout < 0:
-		// Poll: a context that is already about to end reads what is queued.
-		c, cancel := context.WithTimeout(ctx, time.Millisecond)
-		defer cancel()
-		return b.step(ctx, c)
+		return b.d.Poll(ctx)
 	case timeout > 0:
 		c, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
@@ -122,7 +122,7 @@ func (b *wlBackend) NewWindow(spec backend.WindowSpec) (backend.Window, error) {
 		scale = max(outs[0].Scale, 1)
 	}
 	lw, lh := spec.Width, spec.Height
-	if !spec.Logical {
+	if spec.Pixels {
 		lw, lh = (lw+scale-1)/scale, (lh+scale-1)/scale
 	}
 	var err error
@@ -138,7 +138,19 @@ func (b *wlBackend) NewWindow(spec backend.WindowSpec) (backend.Window, error) {
 		return nil, err
 	}
 	w.win.SetHandler(w.onEvent)
+	if len(spec.Icons) > 0 {
+		w.SetIcon(spec.Icons, "") // not every compositor takes window icons
+	}
 	b.windows[spec.ID] = w
+	// The first configure says how large the window is, so wait for it: a
+	// program may draw as soon as it has the window.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	for i := 0; i < 3 && !w.win.Configured(); i++ {
+		if b.d.Roundtrip(ctx) != nil {
+			break
+		}
+	}
 	return w, nil
 }
 
@@ -148,14 +160,17 @@ func (w *wlWindow) newToplevel(spec backend.WindowSpec, lw, lh int) error {
 		MinWidth: spec.MinW, MinHeight: spec.MinH, MaxWidth: spec.MaxW, MaxHeight: spec.MaxH,
 		NoResize:   !spec.Resizable,
 		Borderless: spec.Decorations == backend.DecorNone,
-		// "Client" means the library draws the frame: asked for outright, or
-		// implied by turning server decorations off.
-		ClientFrame: spec.Decorations == backend.DecorClient || (spec.Decorations == backend.DecorAuto && !w.b.cfg.ServerDecorations),
+		// "Client" means the library draws the frame.
+		ClientFrame: spec.Decorations == backend.DecorClient,
 		Fullscreen:  spec.Fullscreen,
+	}
+	if spec.Pixels {
+		cfg.PixelWidth, cfg.PixelHeight = spec.Width, spec.Height
 	}
 	if p := spec.Placement; p != nil {
 		if p.Width > 0 && p.Height > 0 {
 			cfg.Width, cfg.Height = p.Width, p.Height
+			cfg.PixelWidth, cfg.PixelHeight = 0, 0 // a placement is logical here
 		}
 		cfg.Maximized = p.State == placement.Maximized
 		cfg.Fullscreen = cfg.Fullscreen || p.State == placement.Fullscreen
@@ -216,7 +231,17 @@ func (w *wlWindow) newOverlay(spec backend.WindowSpec, lw, lh int) error {
 	case 2:
 		kb = 1 // exclusive
 	}
+	var pw, ph int
+	if spec.Pixels {
+		if lw > 0 {
+			pw = spec.Width
+		}
+		if lh > 0 {
+			ph = spec.Height
+		}
+	}
 	win, err := w.b.d.NewLayer(wl.LayerConfig{
+		PixelWidth: pw, PixelHeight: ph,
 		Namespace: o.Namespace, Layer: layer, Anchor: uint32(o.Anchors), Width: lw, Height: lh,
 		Margin:        [4]int{o.MarginTop, o.MarginRight, o.MarginBottom, o.MarginLeft},
 		ExclusiveZone: o.ExclusiveZone, Keyboard: kb, ClickThrough: o.ClickThrough,
@@ -299,4 +324,46 @@ func (c *clipboard) Offered(n int) ([]string, error) {
 	}
 	c.sync()
 	return s.Offered(), nil
+}
+
+// SetData offers each item under its MIME type, text under every name of it.
+func (c *clipboard) SetData(n int, items map[string][]byte) bool {
+	s := c.sel(n)
+	if s == nil {
+		return false
+	}
+	data := maps.Clone(items)
+	if t, ok := items[backend.TextMIME]; ok {
+		for _, m := range textTypes {
+			data[m] = t
+		}
+	}
+	return s.Set(data) == nil
+}
+
+// GetData reads one MIME type from the selection's owner.
+func (c *clipboard) GetData(n int, mime string) ([]byte, error) {
+	s := c.sel(n)
+	if s == nil {
+		return nil, nil
+	}
+	c.sync()
+	if !slices.Contains(s.Offered(), mime) {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return s.ReadNow(ctx, mime, 64<<20)
+}
+
+// Displays lists the outputs. Wayland names no primary; the first is taken.
+func (b *wlBackend) Displays() []backend.Display {
+	var out []backend.Display
+	for i, o := range b.d.Outputs() {
+		s := max(o.Scale, 1)
+		r := placement.Rect{X: o.X, Y: o.Y, Width: o.Width / s, Height: o.Height / s}
+		out = append(out, backend.Display{Name: o.Name, Bounds: r, WorkArea: r, Scale: float32(s), Primary: i == 0})
+	}
+	backend.NameDisplays(out)
+	return out
 }

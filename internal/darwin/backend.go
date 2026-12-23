@@ -17,6 +17,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -49,17 +50,25 @@ const (
 const wakeSubtype = 0x4f50
 
 type be struct {
-	cfg    backend.Config
-	app    ns.ID
-	mode   ns.ID // NSDefaultRunLoopMode
-	woke   atomic.Bool
-	closed atomic.Bool
+	cfg  backend.Config
+	app  ns.ID
+	mode ns.ID // NSDefaultRunLoopMode
+	woke atomic.Bool
+	// sawWake says the pump in progress has taken a wake off the queue.
+	sawWake bool
+	closed  atomic.Bool
 
-	evs   []event.Event
-	wins  []*win
-	keyst keys.State
+	evs      []event.Event
+	menus    []*contextMenu // waiting for Pump
+	tracking *contextMenu
+	wins     []*win
+	keyst    keys.State
+	seen     backend.DisplayWatch
 	// delivering is set while events are delivered from inside a live resize.
 	delivering bool
+	menuTurn   func() // keeps the program going while a menu is tracked
+	// waiting is set while Pump blocks for the next AppKit event.
+	waiting bool
 }
 
 // The backend that owns the process's windows, and the objects AppKit calls
@@ -87,6 +96,7 @@ func newBackend(cfg backend.Config) (backend.Backend, error) {
 	if err != nil {
 		return nil, err
 	}
+	b.seen.Changed(b.Displays()) // what later news is compared with
 	active = b
 	return b, nil
 }
@@ -106,20 +116,75 @@ func (b *be) start() error {
 	if appDel == 0 {
 		appDel = ns.New("OnePlatformAppDelegate")
 		ns.Send(b.app, "setDelegate:", appDel)
+		center := ns.Send(ns.Send(ns.Class("NSWorkspace"), "sharedWorkspace"), "notificationCenter")
+		ns.Send(center, "addObserver:selector:name:object:", appDel, ns.Sel("workspaceWillPowerOff:"),
+			ns.Constant("NSWorkspaceWillPowerOffNotification"), 0)
 		ns.Send(b.app, "finishLaunching")
 	}
 	b.mode = ns.Constant("NSDefaultRunLoopMode")
-	if wake != 0 {
-		return nil
-	}
-	// +otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:
-	e := ns.SendF(ns.Class("NSEvent"), "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:",
-		[]uintptr{eventApplicationDefined, 0, 0, 0, wakeSubtype, 0, 0}, 0, 0, 0)
-	if e == 0 {
+	if !makeWake() {
 		return fmt.Errorf("%w: cannot create the wake event", backend.ErrNoDisplay)
 	}
-	wake = ns.Retain(e)
 	return nil
+}
+
+// makeWake creates the event that wakes a waiting run loop, once.
+func makeWake() bool {
+	if wake == 0 {
+		// +otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:
+		wake = ns.Retain(ns.SendF(ns.Class("NSEvent"), "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:",
+			[]uintptr{eventApplicationDefined, 0, 0, 0, wakeSubtype, 0, 0}, 0, 0, 0))
+	}
+	return wake != 0
+}
+
+// SetMenuLoopHandler sets what runs while a popup menu is tracked.
+func (b *be) SetMenuLoopHandler(fn func()) { b.menuTurn = fn }
+
+// every performs fn on the main thread at intervals until stop is called, in
+// the run loop modes of menus and modal panels too.
+func every(interval time.Duration, fn func()) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			_ = OnMain(ctx, func() {
+				if ctx.Err() == nil {
+					fn()
+				}
+			})
+		}
+	}()
+	return cancel
+}
+
+// KeepModalAwake wakes a modal loop at intervals until stop is called. A button
+// of a modal panel pressed through accessibility stops the loop without an
+// event, and the loop only looks after one (NSApplication, stopModal). Call it
+// before the loop is entered; the wakes are performed by the loop itself.
+func KeepModalAwake() (stop func()) {
+	return every(100*time.Millisecond, func() {
+		if makeWake() {
+			ns.Send(ns.Send(ns.Class("NSApplication"), "sharedApplication"), "postEvent:atStart:", wake, 0)
+		}
+	})
+}
+
+// StopModal ends the running modal loop with NSModalResponseAbort. Call it on
+// the main thread, only while such a loop runs.
+func StopModal() {
+	app := ns.Send(ns.Class("NSApplication"), "sharedApplication")
+	ns.Send(app, "stopModalWithCode:", ^uintptr(1000)) // -1001
+	// The loop looks at the code after its next event.
+	if makeWake() {
+		ns.Send(app, "postEvent:atStart:", wake, 1)
+	}
 }
 
 func (b *be) Kind() backend.Kind { return backend.Cocoa }
@@ -139,6 +204,12 @@ func (b *be) emit(e event.Event) {
 		}
 	}
 	b.evs = append(b.evs, e)
+	// A delegate method can run while Pump waits for an AppKit event, as for a
+	// close pressed through accessibility. No event follows by itself, so the
+	// wait is ended.
+	if b.waiting && ns.IsMainThread() {
+		b.Wake()
+	}
 }
 
 func (b *be) drain() int {
@@ -171,10 +242,22 @@ func (b *be) Pump(ctx context.Context, timeout time.Duration) error {
 	if timeout > 0 {
 		deadline = time.Now().Add(timeout)
 	}
+	if len(b.menus) > 0 {
+		b.trackMenus()
+	}
 	poll := timeout < 0 || len(b.evs) > 0
-	if b.woke.Swap(false) {
+	// A Wake ends a wait. A poll takes its event off AppKit's queue too, so it
+	// puts the flag back for the next wait.
+	b.sawWake = false
+	if b.woke.Load() {
 		poll = true
 	}
+	defer func() {
+		woken := b.woke.Swap(false) || b.sawWake
+		if woken && timeout < 0 {
+			b.woke.Store(true)
+		}
+	}()
 	for {
 		done := false
 		ns.Pool(func() {
@@ -197,7 +280,9 @@ func (b *be) Pump(ctx context.Context, timeout time.Duration) error {
 				}
 			}
 			// NSEventMaskAny is NSUIntegerMax.
+			b.waiting = !poll && len(b.evs) == 0
 			ev := ns.Send(b.app, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uintptr(0), until, b.mode, 1)
+			b.waiting = false
 			if ev != 0 {
 				if b.dispatch(ev) {
 					poll = true
@@ -235,7 +320,9 @@ func (b *be) dispatch(ev ns.ID) bool {
 	switch ns.Send(ev, "type") {
 	case eventApplicationDefined:
 		if ns.Send(ev, "subtype")&0xffff == wakeSubtype {
-			return b.woke.Swap(false)
+			woken := b.woke.Swap(false)
+			b.sawWake = b.sawWake || woken
+			return woken
 		}
 	case eventKeyUp:
 		// NSApplication does not forward a key-up while Command is held.
@@ -248,6 +335,40 @@ func (b *be) dispatch(ev ns.ID) bool {
 	}
 	ns.Send(b.app, "sendEvent:", ev)
 	return false
+}
+
+// Displays returns every screen, the primary first, in desktop points.
+func (b *be) Displays() []backend.Display {
+	var out []backend.Display
+	ns.Pool(func() {
+		list, h := screens()
+		for i, s := range list {
+			name, _ := ns.GoString(ns.Send(s, "localizedName"), 1024)
+			if name == "" {
+				// The number the capture package gives such a screen: its
+				// display ID.
+				if n := ns.Send(ns.Send(s, "deviceDescription"), "objectForKey:", ns.String("NSScreenNumber")); n != 0 {
+					name = "Display " + strconv.FormatUint(uint64(uint32(ns.Send(n, "unsignedIntValue"))), 10)
+				}
+			}
+			scale := ns.Float(s, "backingScaleFactor")
+			if scale <= 0 {
+				scale = 1
+			}
+			out = append(out, backend.Display{Name: name, Bounds: toDesktop(ns.GetRect(s, "frame"), h),
+				WorkArea: toDesktop(ns.GetRect(s, "visibleFrame"), h), Scale: float32(scale), Primary: i == 0})
+		}
+	})
+	backend.NameDisplays(out)
+	return out
+}
+
+// checkDisplays reports a change of the screens once, however often AppKit
+// says their parameters changed.
+func (b *be) checkDisplays() {
+	if b.seen.Changed(b.Displays()) {
+		b.emit(event.DisplaysChanged{})
+	}
 }
 
 // Wake makes a Pump in progress, or the next one, return. It is safe from any

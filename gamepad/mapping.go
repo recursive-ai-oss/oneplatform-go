@@ -265,6 +265,7 @@ func parseSource(v string) (source, error) {
 // a bit mask: up 1, right 2, down 4, left 8. A mapping that names an input
 // the report lacks reads it as released, zero, or centred.
 type Report struct {
+	// Buttons, Axes and Hats are indexed as the mapping numbers them.
 	Buttons []bool
 	Axes    []float64
 	Hats    []uint8

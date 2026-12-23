@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"recursiveai.org/go/oneplatform/event"
 	"strings"
 	"testing"
 
@@ -92,7 +93,7 @@ func TestRebindAndFileRoundTrip(t *testing.T) {
 	if !m.Observe(actions.KeyEvent(keys.KeyJ, true)) {
 		t.Fatal("capture did not swallow the key")
 	}
-	if got.Source != actions.Key(keys.KeyJ) || got.Cancelled {
+	if got.Source != actions.Key(keys.KeyJ) || got.Canceled {
 		t.Fatalf("result = %+v", got)
 	}
 	path := filepath.Join(t.TempDir(), "nested", "bindings.txt")
@@ -133,7 +134,7 @@ func TestErrors(t *testing.T) {
 func TestParseRoundTrip(t *testing.T) {
 	for _, b := range []actions.Binding{actions.Wasd, actions.Arrows, actions.DPad, actions.LeftStick, actions.RightStick,
 		actions.Single(actions.Wheel(-1, true)), actions.Single(actions.Touch(actions.RegionBottom)),
-		actions.Pair(actions.PadAxis(gamepad.RightTrigger, -1), actions.Mouse(actions.MouseBack))} {
+		actions.Pair(actions.PadAxis(gamepad.RightTrigger, -1), actions.Mouse(event.ButtonBack))} {
 		got, err := actions.ParseBinding(b.String())
 		if err != nil || got != b {
 			t.Errorf("%s: %v %v", b, got, err)
@@ -195,4 +196,19 @@ func Example() {
 	x, y := m.Vector("move")
 	fmt.Println(jump.Pressed(), x, y)
 	// Output: true 1 0
+}
+
+func TestContextOffReleasesOnce(t *testing.T) {
+	m := newMap(t)
+	m.Observe(actions.KeyEvent(keys.KeySpace, true))
+	m.Update(800, 600)
+	if err := m.SetActive(); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false} {
+		m.Update(800, 600)
+		if m.Held("jump") || m.Pressed("jump") || m.Released("jump") != want {
+			t.Fatalf("update %d: held=%v pressed=%v released=%v", i, m.Held("jump"), m.Pressed("jump"), m.Released("jump"))
+		}
+	}
 }

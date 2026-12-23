@@ -45,12 +45,13 @@ func WithMaxMessageSize(n int) Option { return func(c *config) { c.maxMsg = n } 
 // method calls, see [Conn.SetDispatcher].
 func WithDispatcher(d func(func())) Option { return func(c *config) { c.dispatcher = d } }
 
-// WithAnonymousAuth lets the connection fall back to the ANONYMOUS mechanism
-// when the server rejects EXTERNAL.
-func WithAnonymousAuth() Option { return func(c *config) { c.anonymous = true } }
+// WithAnonymousAuth, when on, lets the connection fall back to the ANONYMOUS
+// mechanism when the server rejects EXTERNAL. The default is off.
+func WithAnonymousAuth(on bool) Option { return func(c *config) { c.anonymous = on } }
 
-// WithoutFDs disables negotiating unix file descriptor passing.
-func WithoutFDs() Option { return func(c *config) { c.noFDs = true } }
+// WithFDs says whether to negotiate unix file descriptor passing. The default
+// is on, where the system can pass descriptors.
+func WithFDs(on bool) Option { return func(c *config) { c.noFDs = !on } }
 
 // HandlerPanic is the error [WithHandlerFailure] reports for a panic in a
 // signal handler or exported method.
@@ -304,6 +305,9 @@ func (c *Conn) Send(ctx context.Context, m *Message) error {
 }
 
 func (c *Conn) write(ctx context.Context, m *Message) error {
+	if len(m.Files) > MaxFiles {
+		return invalid("message carries %d file descriptors, at most %d", len(m.Files), MaxFiles)
+	}
 	if len(m.Files) > 0 && !c.fdOK {
 		return fmt.Errorf("%w: the bus did not agree to pass file descriptors", ErrUnsupported)
 	}
@@ -348,6 +352,11 @@ func (c *Conn) Call(ctx context.Context, m *Message) (*Message, error) {
 	}
 	if m.Flags&FlagNoReplyExpected != 0 {
 		return nil, invalid("a call with NoReplyExpected has no reply to wait for; use Send")
+	}
+	// Nothing is sent for a context that has already ended: a quick reply would
+	// otherwise race the cancellation.
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if m.Serial == 0 {
 		m.Serial = c.nextSerial()

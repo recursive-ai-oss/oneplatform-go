@@ -23,7 +23,7 @@ func openTest(t *testing.T) (backend.Backend, *[]event.Event) {
 	}
 	var evs []event.Event
 	f, _ := backend.Lookup(backend.Wayland)
-	b, err := f(backend.Config{DisplayName: path, Getenv: os.Getenv, ServerDecorations: true,
+	b, err := f(backend.Config{DisplayName: path, Getenv: os.Getenv,
 		Sink: func(e event.Event) { evs = append(evs, e) }})
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func pumpUntil(t *testing.T, b backend.Backend, what string, cond func() bool) {
 func TestWindowLifecycle(t *testing.T) {
 	b, evs := openTest(t)
 	w, err := b.NewWindow(backend.WindowSpec{ID: 7, Title: "backend test", AppID: "org.example.wlbackend",
-		Width: 320, Height: 240, Logical: true, Resizable: true})
+		Width: 320, Height: 240, Resizable: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestWindowLifecycle(t *testing.T) {
 	for i := range pix {
 		pix[i] = 0x80
 	}
-	if err := w.Present(backend.Frame{Pixels: pix, Width: 320, Height: 240, Stride: 320 * 4}); err != nil {
+	if err := w.Present(backend.Frame{Pix: pix, Width: 320, Height: 240, Stride: 320 * 4}); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.MoveTo(1, 1); err == nil {
@@ -83,7 +83,7 @@ func TestWindowLifecycle(t *testing.T) {
 		defer cancel()
 		n := 0
 		start := time.Now()
-		steps := []func(){func() { w.SetCursorLocked(true); t.Logf("locked=%v", w.Snapshot().CursorLocked) }, func() { w.SetCursorLocked(false) }, w.Maximize, w.Restore, func() { w.SetFullscreen(true) }, func() { w.SetFullscreen(false) }, func() { w.RequestSize(260, 180) }}
+		steps := []func(){func() { w.SetCursorLocked(true); t.Logf("locked=%v", w.Snapshot().CursorLocked) }, func() { w.SetCursorLocked(false) }, w.Maximize, w.Restore, func() { w.SetFullscreen(true) }, func() { w.SetFullscreen(false) }, func() { w.Resize(260, 180) }}
 		for ctx.Err() == nil {
 			_ = b.Pump(ctx, 100*time.Millisecond)
 			for ; n < len(*evs); n++ {
@@ -93,7 +93,7 @@ func TestWindowLifecycle(t *testing.T) {
 					for i := range p {
 						p[i] = byte(r.Width)
 					}
-					_ = w.Present(backend.Frame{Pixels: p, Width: r.Width, Height: r.Height, Stride: r.Width * 4})
+					_ = w.Present(backend.Frame{Pix: p, Width: r.Width, Height: r.Height, Stride: r.Width * 4})
 				}
 			}
 			if k := int(time.Since(start) / (3 * time.Second)); k >= 1 && k <= len(steps) && steps[k-1] != nil {
@@ -107,11 +107,11 @@ func TestWindowLifecycle(t *testing.T) {
 
 func TestOverlayAndPopup(t *testing.T) {
 	b, evs := openTest(t)
-	parent, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "p", Width: 400, Height: 300, Logical: true, Resizable: true})
+	parent, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "p", Width: 400, Height: 300, Resizable: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := func(id int) func() bool {
+	got := func(id event.WindowID) func() bool {
 		return func() bool {
 			for _, e := range *evs {
 				if r, ok := e.(event.Resize); ok && r.Window == id {
@@ -122,7 +122,7 @@ func TestOverlayAndPopup(t *testing.T) {
 		}
 	}
 	pumpUntil(t, b, "parent", got(1))
-	pop, err := b.NewWindow(backend.WindowSpec{ID: 2, Role: backend.Popup, Width: 90, Height: 50, Logical: true, Parent: parent,
+	pop, err := b.NewWindow(backend.WindowSpec{ID: 2, Role: backend.Popup, Width: 90, Height: 50, Parent: parent,
 		Popup: &backend.PopupSpec{Anchor: placement.Rect{X: 10, Y: 10, Width: 60, Height: 20},
 			AnchorEdge: placement.BottomLeft, Gravity: placement.BottomRight}})
 	if err != nil {
@@ -132,7 +132,7 @@ func TestOverlayAndPopup(t *testing.T) {
 	if st := pop.Snapshot(); st.PosInParentX != 10 || st.PosInParentY != 30 {
 		t.Fatalf("popup at %d,%d want 10,30", st.PosInParentX, st.PosInParentY)
 	}
-	ov, err := b.NewWindow(backend.WindowSpec{ID: 3, Role: backend.Overlay, Width: 100, Height: 30, Logical: true,
+	ov, err := b.NewWindow(backend.WindowSpec{ID: 3, Role: backend.Overlay, Width: 100, Height: 30,
 		Overlay: &backend.OverlaySpec{Anchors: 1 | 4, Layer: 1, Namespace: "t", ExclusiveZone: -1}})
 	if err != nil {
 		var ue *backend.OverlayUnavailableError
@@ -174,14 +174,14 @@ func TestClipboardRoundTrip(t *testing.T) {
 // typed error elsewhere.
 func TestKeepAbove(t *testing.T) {
 	b, evs := openTest(t)
-	w, err := b.NewWindow(backend.WindowSpec{ID: 9, Title: "k", AppID: "org.example.keepabove", Width: 200, Height: 100, Logical: true, Resizable: true})
+	w, err := b.NewWindow(backend.WindowSpec{ID: 9, Title: "k", AppID: "org.example.keepabove", Width: 200, Height: 100, Resizable: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer w.Close()
 	pumpUntil(t, b, "resize", func() bool { return len(*evs) > 0 })
 	pix := make([]byte, 200*100*4)
-	if err := w.Present(backend.Frame{Pixels: pix, Width: 200, Height: 100, Stride: 800}); err != nil {
+	if err := w.Present(backend.Frame{Pix: pix, Width: 200, Height: 100, Stride: 800}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 3; i++ { // let the compositor map the window
@@ -218,7 +218,7 @@ func TestClipboardServe(t *testing.T) {
 		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
 	}
 	b, evs := openTest(t)
-	w, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "c", AppID: "org.example.clip", Width: 200, Height: 100, Logical: true, Resizable: true})
+	w, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "c", AppID: "org.example.clip", Width: 200, Height: 100, Resizable: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestClipboardReplace(t *testing.T) {
 		t.Skip("ONEPLATFORM_WL_FOREIGN not set")
 	}
 	b, evs := openTest(t)
-	w, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "c", AppID: "org.example.clip", Width: 200, Height: 100, Logical: true, Resizable: true})
+	w, err := b.NewWindow(backend.WindowSpec{ID: 1, Title: "c", AppID: "org.example.clip", Width: 200, Height: 100, Resizable: true})
 	if err != nil {
 		t.Fatal(err)
 	}

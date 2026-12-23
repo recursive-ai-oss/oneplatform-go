@@ -1,97 +1,112 @@
 package oneplatform
 
 import (
-	"recursiveai.org/go/oneplatform/event"
+	"image"
+	"os"
+	"recursiveai.org/go/oneplatform/gamepad"
+
 	"recursiveai.org/go/oneplatform/internal/backend"
 	"recursiveai.org/go/oneplatform/placement"
 )
 
 // BackendKind names a window system.
-type BackendKind = backend.Kind
+type BackendKind uint8
 
 // The backends a program can ask for.
 const (
 	// BackendAuto picks the best backend of the running system: Wayland when
 	// WAYLAND_DISPLAY is usable, X11 otherwise, on Linux.
-	BackendAuto = backend.Auto
+	BackendAuto BackendKind = iota
 	// BackendHeadless has no screen; windows are values and input comes from
 	// the [Injector].
-	BackendHeadless = backend.Headless
+	BackendHeadless
 	// BackendWayland is a Wayland compositor.
-	BackendWayland = backend.Wayland
+	BackendWayland
 	// BackendX11 is an X server.
-	BackendX11 = backend.X11
+	BackendX11
 	// BackendWin32 is Windows.
-	BackendWin32 = backend.Win32
+	BackendWin32
 	// BackendBrowser is a web page.
-	BackendBrowser = backend.Browser
+	BackendBrowser
 	// BackendCocoa is macOS.
-	BackendCocoa = backend.Cocoa
+	BackendCocoa
+	// BackendAndroid is an Android activity.
+	BackendAndroid
+	// BackendIOS is an iOS application.
+	BackendIOS
 )
+
+// String returns the backend's lower-case name, such as "wayland".
+func (k BackendKind) String() string { return backend.Kind(k).String() }
+
+// The constants are converted to the backends' by number.
+var _ = [1]struct{}{}[int(BackendIOS)-int(backend.IOS)]
 
 // Option configures [New] and [Run].
 type Option func(*appConfig)
 
 type appConfig struct {
-	backend           BackendKind
-	displayName       string
-	serverDecorations bool
-	touchEmulates     bool
-	stickDeadZone     float32
-	triggerDeadZone   float32
-	gamepads          bool
-	devices           func(wake func()) (DeviceSource, error)
-	accessory         bool
-	queueLimit        int
+	backend       BackendKind
+	displayName   string
+	touchEmulates bool
+	deadZones     gamepad.DeadZones
+	gamepads      bool
+	env           func(string) string
+	accessory     bool
+	queueLimit    int
+	schemes       []string
+	documents     bool
+	headlessMenus bool
 }
 
 func defaultConfig() appConfig {
-	return appConfig{serverDecorations: true, touchEmulates: true, stickDeadZone: 0.1, triggerDeadZone: 0.05, queueLimit: 8192}
+	return appConfig{env: os.Getenv, touchEmulates: true, deadZones: gamepad.DeadZones{Stick: 0.1, Trigger: 0.05}, queueLimit: 8192}
 }
 
 // WithBackend selects a backend instead of the automatic choice. Asking for a
 // window system that cannot be reached is an error, never a fallback.
 func WithBackend(k BackendKind) Option { return func(c *appConfig) { c.backend = k } }
 
+// WithHeadlessMenus chooses whether windows of the headless backend act as if
+// the system had context menus and a text edit menu (default false). A menu
+// stays open until
+// [Injector.ChooseContextMenuItem] or [Window.DismissContextMenu] (or their
+// text edit forms) ends it, so a test can drive a program's menus without a
+// display. Other backends ignore it.
+func WithHeadlessMenus(on bool) Option { return func(c *appConfig) { c.headlessMenus = on } }
+
 // WithDisplayName names the display to connect to: an X display such as ":1"
 // or a Wayland socket name. The default is the environment's.
 func WithDisplayName(name string) Option { return func(c *appConfig) { c.displayName = name } }
 
-// WithServerDecorations chooses whether windows get frames from the window
-// system (the default, true) or are left to draw their own.
-func WithServerDecorations(on bool) Option { return func(c *appConfig) { c.serverDecorations = on } }
+// WithEnv sets where the app reads the environment variables that say which
+// window system to use (DISPLAY, WAYLAND_DISPLAY, XDG_RUNTIME_DIR and the
+// like); the default, and nil, is [os.Getenv]. getenv returns "" for a variable
+// that is not set, and is called on the app's goroutine.
+func WithEnv(getenv func(string) string) Option {
+	return func(c *appConfig) {
+		if getenv != nil {
+			c.env = getenv
+		}
+	}
+}
 
 // WithTouchEmulation chooses whether the first touch contact also drives the
 // pointer and the left button (the default, true). Touch events are delivered
 // either way.
 func WithTouchEmulation(on bool) Option { return func(c *appConfig) { c.touchEmulates = on } }
 
-// DeviceSource feeds events from outside the window system, such as gamepads
-// read from device files, into an [App]. Events delivers them already
-// converted to window events; the App drains it in [App.Pump]. Close stops
-// the source and is called by [App.Close].
-type DeviceSource interface {
-	Events() <-chan event.Event
-	Close() error
-}
-
-// WithDeviceSource adds a source of device events. open runs inside [New] and
-// gets a wake function the source calls from any goroutine after it queues an
-// event, so a [App.Pump] in progress returns and drains it. The source is
-// reachable through [App.DeviceSource]. When [WithGamepadDevices] is on, the
-// gamepad package supplies a source this way.
-func WithDeviceSource(open func(wake func()) (DeviceSource, error)) Option {
-	return func(c *appConfig) { c.devices = open }
-}
-
-// WithGamepadDevices turns on reading gamepads from the operating system; off
-// by default.
+// WithGamepadDevices turns on reading gamepads from the operating system
+// (Linux, Windows and macOS); off by default. Their changes arrive as
+// event.GamepadConnected, event.GamepadButton and the rest, and [App.Gamepads]
+// has their state. Other systems ignore it; a web page's pads are read without
+// it.
 func WithGamepadDevices(on bool) Option { return func(c *appConfig) { c.gamepads = on } }
 
-// WithDeadZones sets the gamepad stick and trigger dead zones, 0 to 1; the
-// defaults are 0.1 and 0.05.
-func WithDeadZones(stick, trigger float32) Option {
-	return func(c *appConfig) { c.stickDeadZone, c.triggerDeadZone = stick, trigger }
+// WithDeadZones sets the gamepad stick and trigger dead zones; the defaults
+// are 0.1 and 0.05.
+func WithDeadZones(dz gamepad.DeadZones) Option {
+	return func(c *appConfig) { c.deadZones = dz }
 }
 
 // WithAccessoryApp marks the program as a menu bar or tray program with no
@@ -108,42 +123,59 @@ type windowConfig struct {
 }
 
 func defaultWindowConfig() windowConfig {
-	return windowConfig{spec: backend.WindowSpec{Width: 1280, Height: 720, Resizable: true, Logical: false}}
+	return windowConfig{spec: backend.WindowSpec{Width: 1280, Height: 720, Resizable: true}}
 }
 
-// Title sets the initial title; the default is empty.
-func Title(s string) WindowOption { return func(c *windowConfig) { c.spec.Title = s } }
+// WithIcons sets the window's icon, in the sizes given, before it is first
+// shown, which [Window.SetIcon] cannot do. Window systems that take no icon
+// from the program ignore it.
+func WithIcons(images ...image.Image) WindowOption {
+	return func(c *windowConfig) { c.spec.Icons = backendIcons(images) }
+}
 
-// AppID sets the application identifier the window system groups windows by
+// WithTitle sets the initial title; the default is empty.
+func WithTitle(s string) WindowOption { return func(c *windowConfig) { c.spec.Title = s } }
+
+// WithAppID sets the application identifier the window system groups windows by
 // (WM_CLASS on X11, app_id on Wayland); the default is the program's name.
-func AppID(id string) WindowOption { return func(c *windowConfig) { c.spec.AppID = id } }
+func WithAppID(id string) WindowOption { return func(c *windowConfig) { c.spec.AppID = id } }
 
-// Size sets the initial content size, 1280 by 720 by default. Pixels are
-// physical unless [LogicalSize] is given.
-func Size(width, height int) WindowOption {
-	return func(c *windowConfig) { c.spec.Width, c.spec.Height = width, height }
+// WithSize sets the initial content size in logical pixels, so the window looks
+// the same size on every screen; the default is 1280 by 720. [WithPixelSize]
+// asks in physical pixels instead, and the later of the two wins.
+func WithSize(width, height int) WindowOption {
+	return func(c *windowConfig) { c.spec.Width, c.spec.Height, c.spec.Pixels = width, height, false }
 }
 
-// LogicalSize makes the size of [Size] logical pixels, so the window is the
-// same apparent size on every screen.
-func LogicalSize() WindowOption { return func(c *windowConfig) { c.spec.Logical = true } }
+// WithPixelSize sets the initial content size in physical pixels, for content
+// that must map onto the screen's pixels one to one, such as a video. The
+// window's size in logical pixels, which [Window.Size] and the events report,
+// then depends on the screen's scale. It does not change the unit of
+// [WithMinSize] and [WithMaxSize], and a restored [WithPlacement], being
+// logical, takes precedence.
+func WithPixelSize(width, height int) WindowOption {
+	return func(c *windowConfig) { c.spec.Width, c.spec.Height, c.spec.Pixels = width, height, true }
+}
 
-// MinSize sets the smallest content size the user can resize to.
-func MinSize(width, height int) WindowOption {
+// WithMinSize sets the smallest content size the user can resize to, in logical
+// pixels; 0 is no limit.
+func WithMinSize(width, height int) WindowOption {
 	return func(c *windowConfig) { c.spec.MinW, c.spec.MinH = width, height }
 }
 
-// MaxSize sets the largest content size the user can resize to.
-func MaxSize(width, height int) WindowOption {
+// WithMaxSize sets the largest content size the user can resize to, in logical
+// pixels; 0 is no limit.
+func WithMaxSize(width, height int) WindowOption {
 	return func(c *windowConfig) { c.spec.MaxW, c.spec.MaxH = width, height }
 }
 
-// Fixed makes the window not resizable by the user.
-func Fixed() WindowOption { return func(c *windowConfig) { c.spec.Resizable = false } }
+// WithResizable chooses whether the user can resize the window (the default,
+// true).
+func WithResizable(on bool) WindowOption { return func(c *windowConfig) { c.spec.Resizable = on } }
 
-// Decorations says who draws the window frame: [DecorationsAuto] (the
+// WithDecorations says who draws the window frame: [DecorationsAuto] (the
 // default), [DecorationsClient] or [DecorationsNone].
-func Decorations(d DecorationPreference) WindowOption {
+func WithDecorations(d DecorationPreference) WindowOption {
 	return func(c *windowConfig) { c.spec.Decorations = backend.Decorations(d) }
 }
 
@@ -160,16 +192,18 @@ const (
 	DecorationsNone = DecorationPreference(backend.DecorNone)
 )
 
-// Fullscreen opens the window fullscreen.
-func Fullscreen() WindowOption { return func(c *windowConfig) { c.spec.Fullscreen = true } }
+// WithFullscreen opens the window fullscreen.
+func WithFullscreen(on bool) WindowOption { return func(c *windowConfig) { c.spec.Fullscreen = on } }
 
-// SoftwareSurface forces CPU presentation even where a GPU surface would be
+// WithSoftwareSurface forces CPU presentation even where a GPU surface would be
 // possible; [Window.Present] always works either way.
-func SoftwareSurface() WindowOption { return func(c *windowConfig) { c.spec.SoftwareSurface = true } }
+func WithSoftwareSurface(on bool) WindowOption {
+	return func(c *windowConfig) { c.spec.SoftwareSurface = on }
+}
 
-// DialogOf makes the window a dialog of parent: it stays above it and closes
+// WithDialogParent makes the window a dialog of parent: it stays above it and closes
 // with it.
-func DialogOf(parent *Window) WindowOption {
+func WithDialogParent(parent *Window) WindowOption {
 	return func(c *windowConfig) {
 		c.spec.Role = backend.Dialog
 		c.spec.Parent = parent.impl
@@ -184,9 +218,9 @@ func WithPlacement(p placement.Window) WindowOption {
 	return func(c *windowConfig) { c.spec.Placement = &p }
 }
 
-// AsOverlay makes the window an overlay: a panel, dock or HUD placed against
+// WithOverlay makes the window an overlay: a panel, dock or HUD placed against
 // screen edges outside normal window stacking.
-func AsOverlay(o Overlay) WindowOption { return func(c *windowConfig) { c.over = &o } }
+func WithOverlay(o Overlay) WindowOption { return func(c *windowConfig) { c.over = &o } }
 
 // Overlay describes an overlay window.
 type Overlay struct {
@@ -242,12 +276,12 @@ type OverlayKeyboard uint8
 
 // The keyboard modes of an overlay.
 const (
-	// KeyboardNone never takes keyboard focus.
-	KeyboardNone OverlayKeyboard = iota
-	// KeyboardOnDemand takes focus when clicked.
-	KeyboardOnDemand
-	// KeyboardExclusive takes focus and keeps it.
-	KeyboardExclusive
+	// OverlayKeyboardNone never takes keyboard focus.
+	OverlayKeyboardNone OverlayKeyboard = iota
+	// OverlayKeyboardOnDemand takes focus when clicked.
+	OverlayKeyboardOnDemand
+	// OverlayKeyboardExclusive takes focus and keeps it.
+	OverlayKeyboardExclusive
 )
 
 // Popup describes a popup placed against a parent window with the
@@ -269,9 +303,23 @@ type Popup struct {
 	Offset placement.Point
 	// Adjust says what may change when the popup would leave the screen.
 	Adjust placement.Adjust
-	// Grab makes the popup take input until dismissed; a click outside it
-	// delivers [event.PopupDismissed].
+	// Grab makes the popup take input until dismissed. A click outside the
+	// program's windows delivers [event.PopupDismissed]; a click in one of them
+	// is the program's, which closes the popup itself if it should.
 	Grab bool
 	// SoftwareSurface forces CPU presentation.
 	SoftwareSurface bool
+}
+
+// WithTransparent makes a window whose pixels blend with what is behind it.
+// Pixels are premultiplied: colour channels already scaled by alpha. On X11 it
+// needs a compositing manager and [App.NewWindow] fails without one. Pair it
+// with no decorations for a window that draws its own outline.
+//
+// On Windows a transparent window cannot have the system's frame: with
+// [DecorationsAuto] the program draws it ([Window.Decoration] says so). Pixels
+// that are fully clear let the pointer through, and only [Window.Present] draws
+// the window: a GPU swapchain made from its handle does not blend.
+func WithTransparent(on bool) WindowOption {
+	return func(c *windowConfig) { c.spec.Transparent = on }
 }

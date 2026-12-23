@@ -31,27 +31,28 @@ type Range struct{ Location, Length uintptr }
 const NotFound = uintptr(math.MaxInt64)
 
 var (
-	loadOnce sync.Once
-	loadErr  error
+	loadErr error
 
 	fnMsgSend, fnSelRegister, fnGetClass, fnGetProtocol, fnAllocPair, fnRegisterPair, fnAddMethod,
-	fnAddProtocol, fnObjectClass, fnSuperclass, fnPoolPush, fnPoolPop, fnRetain, fnRelease uintptr
+	fnAddProtocol, fnObjectClass, fnSuperclass, fnPoolPush, fnPoolPop, fnRetain, fnRelease,
+	fnMethodImp, fnResponds uintptr
 
 	selMu sync.Mutex
 	sels  = map[string]uintptr{}
 	clss  = map[string]uintptr{}
 )
 
-// Load opens the Objective-C runtime and the frameworks the package calls. It
-// is cheap after the first call and returns the first failure every time.
-func Load() error {
-	loadOnce.Do(func() { loadErr = load() })
-	return loadErr
-}
+// Loading is in two steps. The Objective-C runtime, whose functions the
+// package keeps the addresses of, is opened while the program initialises, so
+// that no function can jump to an address that is still unset. The system
+// frameworks are costly, and a program that only imports a package built on
+// this one should not pay for them: they are opened by the first class lookup
+// or symbol lookup, which is where every use of them begins.
+func init() { loadErr = loadRuntime() }
 
-func load() error {
+// frameworks opens the system frameworks, once.
+var frameworks = sync.OnceValue(func() error {
 	for _, p := range []string{
-		"/usr/lib/libobjc.A.dylib",
 		"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
 		"/System/Library/Frameworks/Foundation.framework/Foundation",
 		"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
@@ -63,14 +64,42 @@ func load() error {
 			return err
 		}
 	}
+	return nil
+})
+
+// Load opens the frameworks the package calls, if nothing has yet, and reports
+// whether they and the Objective-C runtime are there. It returns the first
+// failure every time. Calling it first is optional: [Class], [Symbol] and the
+// C function calls load what they need. If the runtime itself could not be
+// opened, calling into it panics with that error's text.
+func Load() error {
+	if loadErr != nil {
+		return loadErr
+	}
+	return frameworks()
+}
+
+// missing is what a call of an unset address panics with.
+func missing() string {
+	if loadErr != nil {
+		return "darwin: call of a function that is not loaded: " + loadErr.Error()
+	}
+	return "darwin: call of a function that is not there"
+}
+
+func loadRuntime() error {
+	if err := open("/usr/lib/libobjc.A.dylib"); err != nil {
+		return err
+	}
 	for name, dst := range map[string]*uintptr{
 		"objc_msgSend": &fnMsgSend, "sel_registerName": &fnSelRegister, "objc_getClass": &fnGetClass,
 		"objc_getProtocol": &fnGetProtocol, "objc_allocateClassPair": &fnAllocPair, "objc_registerClassPair": &fnRegisterPair,
 		"class_addMethod": &fnAddMethod, "class_addProtocol": &fnAddProtocol, "object_getClass": &fnObjectClass,
 		"class_getSuperclass": &fnSuperclass, "objc_autoreleasePoolPush": &fnPoolPush, "objc_autoreleasePoolPop": &fnPoolPop,
 		"objc_retain": &fnRetain, "objc_release": &fnRelease,
+		"class_getMethodImplementation": &fnMethodImp, "class_respondsToSelector": &fnResponds,
 	} {
-		if *dst = symbol(name); *dst == 0 {
+		if *dst = lookup(name); *dst == 0 {
 			return errors.New("darwin: missing symbol " + name)
 		}
 	}
@@ -103,6 +132,8 @@ func Sel(name string) uintptr {
 
 // Class returns the class with the given name, 0 if there is none.
 func Class(name string) ID {
+	// A class is only there once its framework is; see init.
+	_ = Load()
 	selMu.Lock()
 	defer selMu.Unlock()
 	c, ok := clss[name]
@@ -136,6 +167,19 @@ func Send(obj ID, sel string, args ...uintptr) uintptr { return send(obj, sel, a
 // order. A method taking an NSRect needs [SendRect].
 func SendF(obj ID, sel string, args []uintptr, floats ...float64) uintptr {
 	return send(obj, sel, args, floats).r0
+}
+
+// SendSuper runs, on obj, the method that instances of class have for sel:
+// what a method of a subclass calls for the behaviour it inherits. The method
+// takes and returns integers and objects only. A class without it answers 0.
+// Main thread only when the method is one of ours.
+func SendSuper(obj ID, class, sel string, args ...uintptr) uintptr {
+	c := Class(class)
+	if obj == 0 || c == 0 || plain(fnResponds, []uintptr{c, Sel(sel)})&0xff == 0 {
+		return 0
+	}
+	imp := plain(fnMethodImp, []uintptr{c, Sel(sel)})
+	return invoke(imp, message(obj, sel, args), nil).r0
 }
 
 // Bool is the BOOL result of Send; only the low byte is defined.

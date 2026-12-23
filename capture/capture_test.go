@@ -7,7 +7,7 @@ import (
 	"image/png"
 	"testing"
 
-	"recursiveai.org/go/oneplatform/x11"
+	"recursiveai.org/go/oneplatform/internal/x11"
 )
 
 func TestConverter32(t *testing.T) {

@@ -8,10 +8,12 @@ package nsaccess
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"recursiveai.org/go/oneplatform/a11y"
+	"recursiveai.org/go/oneplatform/internal/a11ytree"
 )
 
 // Role is the AX role and subrole of a node; Sub is "" when there is none.
@@ -77,17 +79,33 @@ var roles = map[a11y.Role]Role{
 	a11y.RoleRegion:           {"AXGroup", "AXLandmarkRegion"},
 	a11y.RoleSearch:           {"AXGroup", "AXLandmarkSearch"},
 	a11y.RoleForm:             {"AXGroup", "AXLandmarkForm"},
+	a11y.RoleRowGroup:         {"AXGroup", ""},
 }
 
-// RoleOf returns the AX role of n. A multiline text field is a text area, and
-// a password field has the secure subrole.
+// IsPopUp reports whether n is a drop-down list: a combo box with no text of
+// its own. One that is typed into has text and stays a combo box.
+func IsPopUp(n *a11y.Node) bool { return n.Role == a11y.RoleComboBox && n.Text == "" }
+
+// RoleOf returns the AX role of n. A multiline text field is a text area, a
+// password field has the secure subrole, a drop-down list is a pop-up button
+// and the summary of a details element is a disclosure triangle (HTML-AAM 1.0,
+// summary, AXAPI).
 func RoleOf(n *a11y.Node) Role {
+	if isPlainText(n) {
+		return Role{Role: "AXStaticText"}
+	}
 	r, ok := roles[n.Role]
 	if !ok {
 		return Role{Role: "AXGroup"}
 	}
+	if IsPopUp(n) {
+		return Role{Role: "AXPopUpButton"}
+	}
 	if n.States.Has(a11y.StatePassword) && IsText(n) {
 		return Role{"AXTextField", "AXSecureTextField"}
+	}
+	if n.Role == a11y.RoleButton && n.Attributes["tag"] == "summary" {
+		return Role{Role: "AXDisclosureTriangle"}
 	}
 	if n.Role == a11y.RoleTextField && n.States.Has(a11y.StateMultiline) {
 		return Role{Role: "AXTextArea"}
@@ -95,11 +113,32 @@ func RoleOf(n *a11y.Node) Role {
 	return r
 }
 
+// isPlainText reports whether n is a paragraph of nothing but its own text,
+// which is read as static text is.
+func isPlainText(n *a11y.Node) bool {
+	return n.Role == a11y.RoleParagraph && len(n.Children) == 0 && n.Text != "" && n.Text == n.Name
+}
+
+// IsReadable reports whether n's text is read by character, word and line: a
+// text field's, or static text's.
+func IsReadable(n *a11y.Node) bool {
+	if IsText(n) {
+		return true
+	}
+	switch n.Role {
+	case a11y.RoleStaticText, a11y.RoleParagraph, a11y.RoleHeading:
+		return n.Text != ""
+	}
+	return false
+}
+
 // IsText reports whether n is a text field of some kind.
 func IsText(n *a11y.Node) bool {
 	switch n.Role {
-	case a11y.RoleTextField, a11y.RoleTextArea, a11y.RoleSearchField, a11y.RoleComboBox:
+	case a11y.RoleTextField, a11y.RoleTextArea, a11y.RoleSearchField:
 		return true
+	case a11y.RoleComboBox:
+		return !IsPopUp(n)
 	}
 	return false
 }
@@ -117,7 +156,7 @@ func Checkable(n *a11y.Node) bool {
 // Label returns the node's AXDescription. Static text has none: its name is
 // read as its value, and giving both would have it spoken twice.
 func Label(n *a11y.Node) string {
-	if n.Role == a11y.RoleStaticText {
+	if n.Role == a11y.RoleStaticText || isPlainText(n) {
 		return ""
 	}
 	return n.Name
@@ -178,13 +217,13 @@ func ValueOf(n *a11y.Node) Value {
 		}
 		return integer(0)
 	case n.HasRange():
-		if finite(*n.Number) {
-			return Value{Kind: Number, Num: *n.Number}
+		if finite(n.Range.Value) {
+			return Value{Kind: Number, Num: n.Range.Value}
 		}
 		return Value{}
 	case n.Role == a11y.RoleHeading && n.Level > 0:
 		return integer(n.Level)
-	case n.Role == a11y.RoleStaticText:
+	case n.Role == a11y.RoleStaticText || isPlainText(n):
 		for _, s := range []string{n.Value, n.Text, n.Name} {
 			if s != "" {
 				return text(s)
@@ -194,6 +233,10 @@ func ValueOf(n *a11y.Node) Value {
 	}
 	if n.Value != "" {
 		return text(n.Value)
+	}
+	// A leaf's text that is also its name would be read twice.
+	if n.Text == n.Name {
+		return Value{}
 	}
 	return text(n.Text)
 }
@@ -252,7 +295,7 @@ func Allows(n *a11y.Node, sel string) bool {
 		"accessibilitySelectedTextRanges", "accessibilityVisibleCharacterRange", "accessibilityInsertionPointLineNumber",
 		"accessibilityStringForRange:", "accessibilityLineForIndex:", "accessibilityRangeForLine:",
 		"accessibilityRangeForIndex:", "accessibilityFrameForRange:":
-		return IsText(n)
+		return IsReadable(n)
 	case "accessibilityRows", "accessibilityVisibleRows", "accessibilitySelectedRows":
 		return n.Role == a11y.RoleTable || n.Role == a11y.RoleTree
 	case "accessibilityColumns", "accessibilityRowCount", "accessibilityColumnCount":
@@ -270,7 +313,18 @@ func Allows(n *a11y.Node, sel string) bool {
 		return false
 	case "accessibilityTabs":
 		return n.Role == a11y.RoleTabList
+	case "setAccessibilitySelectedChildren:", "setAccessibilitySelectedRows:":
+		return a11ytree.IsSelectionContainer(n.Role) && a11ytree.Multiselectable(n)
+	case "accessibilityPlaceholderValue":
+		return n.Placeholder != ""
+	case "accessibilityTitleUIElement":
+		return len(a11ytree.Targets(n, a11y.RelationLabelledBy)) > 0
+	case "accessibilityLinkedUIElements":
+		return len(Linked(n)) > 0
 	case "accessibilityOrientation":
+		if n.States.Has(a11y.StateHorizontal) || n.States.Has(a11y.StateVertical) {
+			return true
+		}
 		switch n.Role {
 		case a11y.RoleSlider, a11y.RoleScrollBar, a11y.RoleSeparator:
 			return true
@@ -283,4 +337,72 @@ func Allows(n *a11y.Node, sel string) bool {
 // IsCell reports whether r is a table cell of some kind.
 func IsCell(r a11y.Role) bool {
 	return r == a11y.RoleCell || r == a11y.RoleColumnHeader || r == a11y.RoleRowHeader
+}
+
+// Linked are the nodes AXLinkedUIElements names: what a node controls and
+// where reading goes on (Core-AAM 1.2, aria-controls and aria-flowto).
+func Linked(n *a11y.Node) []a11y.NodeID {
+	return slices.Concat(a11ytree.Targets(n, a11y.RelationControls), a11ytree.Targets(n, a11y.RelationFlowsTo))
+}
+
+// Orientation is the NSAccessibilityOrientation of a node: vertical 1,
+// horizontal 2. A node that says neither is read from its shape.
+func Orientation(n *a11y.Node) int {
+	switch {
+	case n.States.Has(a11y.StateVertical):
+		return 1
+	case n.States.Has(a11y.StateHorizontal), n.Bounds.Width >= n.Bounds.Height:
+		return 2
+	}
+	return 1
+}
+
+// Extra is an attribute of the AXAPI column of Core-AAM 1.2 that the
+// NSAccessibility protocol has no method for: clients read it by name through
+// accessibilityAttributeValue:.
+type Extra struct {
+	Name  string
+	Value Value
+	// Elements are the nodes an attribute that lists elements names.
+	Elements []a11y.NodeID
+}
+
+// Extras lists those attributes of a node.
+func Extras(n *a11y.Node) []Extra {
+	var out []Extra
+	text := func(name, v string) {
+		if v != "" {
+			out = append(out, Extra{Name: name, Value: Value{Kind: String, Str: v}})
+		}
+	}
+	number := func(name string, v int, has bool) {
+		if has {
+			out = append(out, Extra{Name: name, Value: integer(v)})
+		}
+	}
+	switch n.Live {
+	case a11y.LivePolite:
+		text("AXARIALive", "polite")
+	case a11y.LiveAssertive:
+		text("AXARIALive", "assertive")
+	}
+	number("AXARIAAtomic", 1, n.Attributes["atomic"] == "true")
+	text("AXARIARelevant", n.Attributes["relevant"])
+	number("AXElementBusy", 1, n.States.Has(a11y.StateBusy))
+	text("AXARIACurrent", n.Current)
+	number("AXHasPopup", 1, n.States.Has(a11y.StateHasPopup))
+	text("AXKeyShortcutsValue", n.Shortcut)
+	text("AXLanguage", n.Language)
+	number("AXARIAPosInSet", n.PosInSet, n.PosInSet > 0)
+	number("AXARIASetSize", n.SetSize, n.SetSize != 0)
+	if t := n.Table; t != nil {
+		number("AXARIARowCount", t.RowCount, t.RowCount > 0)
+		number("AXARIAColumnCount", t.ColumnCount, t.ColumnCount > 0)
+		number("AXARIARowIndex", t.RowIndex+1, t.RowIndex >= 0)
+		number("AXARIAColumnIndex", t.ColumnIndex+1, t.ColumnIndex >= 0)
+	}
+	if t := a11ytree.Targets(n, a11y.RelationErrorMessage); len(t) > 0 {
+		out = append(out, Extra{Name: "AXErrorMessageElements", Elements: t})
+	}
+	return out
 }

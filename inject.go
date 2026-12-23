@@ -10,12 +10,29 @@ import (
 // events take the same route as real ones, so [Input] and touch emulation see
 // them. An Injector belongs to its [App] and is used from its goroutine.
 type Injector struct {
-	app     *App
-	keys    keys.State
-	nextPad int
+	app  *App
+	keys keys.State
+	// drags is the last injected drag over each window, for DropResult.
+	drags map[*Window]*injectedDrag
 }
 
 func (j *Injector) post(e event.Event) { j.app.deliver(e) }
+
+// Reset clears the app's queued events, posted functions, held input and quit
+// request, so that one process can run its program again (a test, or a host
+// that restarts the app). Windows stay open.
+func (j *Injector) Reset() {
+	a := j.app
+	clear(a.queue)
+	a.queue, a.head, a.dropped = a.queue[:0], 0, 0
+	a.input.reset()
+	a.quit = false
+	a.hasPrimary = false
+	j.keys = keys.State{}
+	a.postMu.Lock()
+	a.posted = nil
+	a.postMu.Unlock()
+}
 
 // Key presses or releases a key; the event carries the modifiers held after
 // it and Repeat is set when the key was already down.

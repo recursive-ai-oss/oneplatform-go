@@ -28,13 +28,14 @@ type noteState struct {
 	center     ns.ID
 	defaults   map[string]string // notification ID to its default action
 	categories map[string]ns.ID  // category ID to UNNotificationCategory
+	hidden     map[string]bool   // IDs not to present while in front
 }
 
 // The one delegate of the notification center and the desktop it reports to.
 // Main thread only.
 var (
 	noteDelegate ns.ID
-	noteDesktop  *MacDesktop
+	noteDesktop  *macDesktop
 )
 
 // bundled reports whether the program runs from an application bundle; the
@@ -46,7 +47,7 @@ func bundled() bool {
 	return err == nil && strings.HasSuffix(path, ".app") && ns.Send(b, "bundleIdentifier") != 0
 }
 
-func (d *MacDesktop) center() (ns.ID, error) {
+func (d *macDesktop) center() (ns.ID, error) {
 	if d.notes.center != 0 {
 		return d.notes.center, nil
 	}
@@ -65,8 +66,8 @@ func (d *MacDesktop) center() (ns.ID, error) {
 				ns.CallBlock(c.Int(2))
 			}},
 			{Sel: "userNotificationCenter:willPresentNotification:withCompletionHandler:", Types: "v@:@@@?", Do: func(c *ns.Call) {
-				// Sound, list and banner: shown even while the program is in front.
-				ns.CallBlock(c.Int(2), 1<<1|1<<3|1<<4)
+				// Asked only while the program is in front.
+				ns.CallBlock(c.Int(2), noteDesktop.presentation(c.Int(1)))
 			}},
 		})
 		if err != nil {
@@ -80,11 +81,11 @@ func (d *MacDesktop) center() (ns.ID, error) {
 	}
 	noteDesktop = d
 	ns.Send(center, "setDelegate:", noteDelegate)
-	d.notes = noteState{center: ns.Retain(center), defaults: map[string]string{}, categories: map[string]ns.ID{}}
+	d.notes = noteState{center: ns.Retain(center), defaults: map[string]string{}, categories: map[string]ns.ID{}, hidden: map[string]bool{}}
 	return center, nil
 }
 
-func (d *MacDesktop) closeNotes() {
+func (d *macDesktop) closeNotes() {
 	if noteDesktop == d {
 		if d.notes.center != 0 {
 			ns.Send(d.notes.center, "setDelegate:", 0)
@@ -93,7 +94,7 @@ func (d *MacDesktop) closeNotes() {
 	}
 }
 
-func (d *MacDesktop) response(r ns.ID) {
+func (d *macDesktop) response(r ns.ID) {
 	id, err1 := ns.GoString(ns.Send(ns.Send(ns.Send(r, "notification"), "request"), "identifier"), 4096)
 	action, err2 := ns.GoString(ns.Send(r, "actionIdentifier"), 4096)
 	if err1 != nil || err2 != nil || id == "" {
@@ -111,8 +112,21 @@ func (d *MacDesktop) response(r ns.ID) {
 	}
 }
 
+// presentation is how to present a UNNotification that arrives while the
+// program is in front: UNNotificationPresentationOptions sound, list and
+// banner, or none of them for one that asked to stay out of sight.
+func (d *macDesktop) presentation(note ns.ID) uintptr {
+	if d != nil {
+		id, err := ns.GoString(ns.Send(ns.Send(note, "request"), "identifier"), 4096)
+		if err == nil && d.notes.hidden[id] {
+			return 0
+		}
+	}
+	return 1<<1 | 1<<3 | 1<<4
+}
+
 // category registers the set of buttons and returns its identifier.
-func (d *MacDesktop) category(actions []NotificationAction) string {
+func (d *macDesktop) category(actions []NotificationAction) string {
 	h := sha256.New()
 	for _, a := range actions {
 		fmt.Fprintf(h, "%q %q;", a.ID, a.Label)
@@ -159,10 +173,10 @@ func errorText(e ns.ID) string {
 // for permission, which the call waits for (bounded by ctx); without it the
 // error is a [*NotificationsDisabledError]. [Notification.Actions] are its
 // buttons; a press, a click ([Notification.DefaultAction]) and a dismissal of
-// one with buttons arrive on [MacDesktop.NotificationEvents] while the program
+// one with buttons arrive on [macDesktop.NotificationEvents] while the program
 // pumps events. The banner carries the program's own icon:
 // [Notification.Icon] is not used.
-func (d *MacDesktop) Notify(ctx context.Context, n Notification) error {
+func (d *macDesktop) Notify(ctx context.Context, n Notification) error {
 	if n.ID == "" {
 		return fmt.Errorf("%w: a notification needs an ID", ErrInvalidID)
 	}
@@ -201,7 +215,7 @@ func (d *MacDesktop) Notify(ctx context.Context, n Notification) error {
 		return &NotificationsDisabledError{Setting: "DisabledForApplication"}
 	}
 	if err := run(func() {
-		if added, failed = ns.NewCapture(false); failed != nil {
+		if added, failed = ns.NewErrorCapture(); failed != nil {
 			return
 		}
 		content := ns.New("UNMutableNotificationContent")
@@ -223,18 +237,23 @@ func (d *MacDesktop) Notify(ctx context.Context, n Notification) error {
 		if len(d.notes.defaults) >= maxNotes {
 			clear(d.notes.defaults)
 		}
+		if len(d.notes.hidden) >= maxNotes {
+			clear(d.notes.hidden)
+		}
+		if n.HideInFront {
+			d.notes.hidden[n.ID] = true
+		} else {
+			delete(d.notes.hidden, n.ID)
+		}
 		d.notes.defaults[n.ID] = n.DefaultAction
 		req := ns.Send(ns.Class("UNNotificationRequest"), "requestWithIdentifier:content:trigger:", ns.String(n.ID), content, 0)
 		ns.Send(d.notes.center, "addNotificationRequest:withCompletionHandler:", req, added.Block())
 	}); err != nil {
 		return err
 	}
-	refused, other, err := await(ctx, added)
+	refused, _, err := await(ctx, added)
 	if err != nil {
 		return err
-	}
-	if other != 0 {
-		ns.Release(other)
 	}
 	if refused != 0 {
 		defer ns.Release(refused)
@@ -245,7 +264,7 @@ func (d *MacDesktop) Notify(ctx context.Context, n Notification) error {
 
 // CloseNotification takes a notification off the screen and out of
 // Notification Center.
-func (d *MacDesktop) CloseNotification(ctx context.Context, id string) error {
+func (d *macDesktop) CloseNotification(ctx context.Context, id string) error {
 	var failed error
 	err := d.do(ctx, func() {
 		var center ns.ID
@@ -256,6 +275,7 @@ func (d *MacDesktop) CloseNotification(ctx context.Context, id string) error {
 		ns.Send(center, "removePendingNotificationRequestsWithIdentifiers:", ids)
 		ns.Send(center, "removeDeliveredNotificationsWithIdentifiers:", ids)
 		delete(d.notes.defaults, id)
+		delete(d.notes.hidden, id)
 	})
 	if err == nil {
 		err = failed
@@ -265,4 +285,4 @@ func (d *MacDesktop) CloseNotification(ctx context.Context, id string) error {
 
 // NotificationEvents returns the channel of what the user does with the
 // program's notifications.
-func (d *MacDesktop) NotificationEvents() <-chan NotificationEvent { return d.noteEvents.out }
+func (d *macDesktop) NotificationEvents() <-chan NotificationEvent { return d.noteEvents.out }

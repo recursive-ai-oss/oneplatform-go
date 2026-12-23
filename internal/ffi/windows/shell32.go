@@ -8,9 +8,9 @@ import (
 )
 
 var (
-	shell32  = syscall.NewLazyDLL("shell32.dll")
-	advapi32 = syscall.NewLazyDLL("advapi32.dll")
-	xinput   = syscall.NewLazyDLL("xinput1_4.dll")
+	shell32  = systemLibrary("shell32.dll")
+	advapi32 = systemLibrary("advapi32.dll")
+	xinput   = systemLibrary("xinput1_4.dll")
 
 	pShellNotifyIcon        = lazy(shell32, "Shell_NotifyIconW")
 	pShellNotifyIconGetRect = lazy(shell32, "Shell_NotifyIconGetRect")
@@ -27,11 +27,14 @@ var (
 	pGetMenu          = lazy(user32, "GetMenu")
 	pDrawMenuBar      = lazy(user32, "DrawMenuBar")
 	pTrackPopupMenuEx = lazy(user32, "TrackPopupMenuEx")
+	pEndMenu          = lazy(user32, "EndMenu")
 	pSendInput        = lazy(user32, "SendInput")
 	pEnumThreadWins   = lazy(user32, "EnumThreadWindows")
 	pPrintWindow      = lazy(user32, "PrintWindow")
 	pLoadImage        = lazy(user32, "LoadImageW")
 	pEnableWindow     = lazy(user32, "EnableWindow")
+	pIsWindowEnabled  = lazy(user32, "IsWindowEnabled")
+	pWindowFromPoint  = lazy(user32, "WindowFromPoint")
 
 	pCoCreateInstance = lazy(ole32, "CoCreateInstance")
 	pCoTaskMemFree    = lazy(ole32, "CoTaskMemFree")
@@ -121,7 +124,7 @@ func SetText(dst []uint16, s string) {
 // ShellNotifyIcon adds, changes or removes a notification-area icon
 // (https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw).
 func ShellNotifyIcon(msg uint32, d *NotifyIconData) bool {
-	r, _ := pShellNotifyIcon.Call(uintptr(msg), ptr(unsafe.Pointer(d)))
+	r, _ := pShellNotifyIcon.invoke(val(uintptr(msg)), ref(d))
 	return r != 0
 }
 
@@ -137,7 +140,7 @@ func NotifyIconRect(wnd uintptr, id uint32) (Rect, bool) {
 	i := ident{Wnd: wnd, ID: id}
 	i.Size = uint32(unsafe.Sizeof(i))
 	var rc Rect
-	r, _ := pShellNotifyIconGetRect.Call(ptr(unsafe.Pointer(&i)), ptr(unsafe.Pointer(&rc)))
+	r, _ := pShellNotifyIconGetRect.invoke(ref(&i), ref(&rc))
 	return rc, int32(r) >= 0 && r != 0x80004001 && rc.W() > 0
 }
 
@@ -188,12 +191,11 @@ func CreateMenuBar() uintptr { r, _ := pCreateMenu.Call(); return r }
 
 // AppendMenu adds an item; for MF_POPUP, id is the submenu handle.
 func AppendMenu(m uintptr, flags uint32, id uintptr, text string) bool {
-	var p uintptr
+	var p arg
 	if flags&MF_SEPARATOR == 0 {
-		u := UTF16(text)
-		p = ptr(unsafe.Pointer(&u[0]))
+		p = elems(UTF16(text))
 	}
-	r, _ := pAppendMenu.Call(m, uintptr(flags), id, p)
+	r, _ := pAppendMenu.invoke(val(m), val(uintptr(flags)), val(id), p)
 	return r != 0
 }
 
@@ -205,6 +207,9 @@ func SetMenu(h, m uintptr) bool { r, _ := pSetMenu.Call(h, m); pDrawMenuBar.Call
 
 // GetMenu returns the window's menu bar, 0 if none.
 func GetMenu(h uintptr) uintptr { r, _ := pGetMenu.Call(h); return r }
+
+// EndMenu closes the popup menu the calling thread is tracking.
+func EndMenu() { pEndMenu.Call() }
 
 // TrackPopupMenuEx shows a popup menu and, with TPM_RETURNCMD, returns the
 // chosen command id or 0
@@ -263,7 +268,7 @@ func SendInput(in []Input) int {
 	if len(in) == 0 {
 		return 0
 	}
-	r, _ := pSendInput.Call(uintptr(len(in)), ptr(unsafe.Pointer(&in[0])), unsafe.Sizeof(in[0]))
+	r, _ := pSendInput.invoke(val(uintptr(len(in))), elems(in), val(unsafe.Sizeof(in[0])))
 	return int(r)
 }
 
@@ -291,7 +296,7 @@ func ShellExecute(target string) error {
 	i := info{Verb: &verb[0], File: &file[0], Show: 1}
 	i.Size = uint32(unsafe.Sizeof(i))
 	i.Mask = 0x00000100 | 0x00000040 // SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS
-	r, e := pShellExecuteEx.Call(ptr(unsafe.Pointer(&i)))
+	r, e := pShellExecuteEx.invoke(ref(&i))
 	if r == 0 {
 		return &LastError{"ShellExecuteExW", e}
 	}
@@ -301,15 +306,36 @@ func ShellExecute(target string) error {
 	return nil
 }
 
-// EnableWindow enables or disables mouse and keyboard input to a window.
-func EnableWindow(h uintptr, on bool) { pEnableWindow.Call(h, b2u(on)) }
+// EnableWindow enables or disables mouse and keyboard input to a window and
+// reports whether it was disabled before
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow).
+func EnableWindow(h uintptr, on bool) (wasDisabled bool) {
+	r, _ := pEnableWindow.Call(h, b2u(on))
+	return r != 0
+}
+
+// IsWindowEnabled reports whether a window takes mouse and keyboard input
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-iswindowenabled).
+func IsWindowEnabled(h uintptr) bool {
+	r, _ := pIsWindowEnabled.Call(h)
+	return r != 0
+}
+
+// WindowFromPoint returns the window at a screen point, passing over hidden
+// and disabled ones
+// (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-windowfrompoint).
+func WindowFromPoint(p Point) uintptr {
+	// A POINT passed by value fills one register on both 64-bit ABIs.
+	r, _ := pWindowFromPoint.Call(uintptr(uint64(uint32(p.X)) | uint64(uint32(p.Y))<<32))
+	return r
+}
 
 // LoadIconFile loads an .ico file as an icon of the given size
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-loadimagew).
 func LoadIconFile(path string, size int) uintptr {
 	u := UTF16(path)
 	const imageIcon, loadFromFile = 1, 0x10
-	r, _ := pLoadImage.Call(0, ptr(unsafe.Pointer(&u[0])), imageIcon, uintptr(size), uintptr(size), loadFromFile)
+	r, _ := pLoadImage.invoke(val(0), elems(u), val(imageIcon), val(uintptr(size)), val(uintptr(size)), val(loadFromFile))
 	return r
 }
 
@@ -330,8 +356,9 @@ func BitBltCapture(dst uintptr, x, y, w, h int, src uintptr, sx, sy int) bool {
 // EnumThreadWindows calls f for each top-level window of a thread until f
 // returns false.
 func EnumThreadWindows(tid uint32, f func(h uintptr) bool) {
-	cb := syscall.NewCallback(func(h, _ uintptr) uintptr { return b2u(f(h)) })
-	pEnumThreadWins.Call(uintptr(tid), cb, 0)
+	id, done := enumerating(f)
+	defer done()
+	pEnumThreadWins.Call(uintptr(tid), windowEnum(), id)
 }
 
 // ---- COM: file dialogs ----
@@ -349,7 +376,7 @@ var (
 // (https://learn.microsoft.com/windows/win32/api/combaseapi/nf-combaseapi-cocreateinstance).
 func CoCreateInstance(clsid, iid *GUID) (uintptr, HRESULT) {
 	var out uintptr
-	r, _ := pCoCreateInstance.Call(ptr(unsafe.Pointer(clsid)), 0, 1 /* CLSCTX_INPROC_SERVER */, ptr(unsafe.Pointer(iid)), ptr(unsafe.Pointer(&out)))
+	r, _ := pCoCreateInstance.invoke(ref(clsid), val(0), val(1) /* CLSCTX_INPROC_SERVER */, ref(iid), ref(&out))
 	return out, HRESULT(int32(r))
 }
 
@@ -360,7 +387,7 @@ func CoUninitialize() { pCoUninitialize.Call() }
 func ShellItemFromPath(path string) (uintptr, HRESULT) {
 	u := UTF16(path)
 	var out uintptr
-	r, _ := pSHCreateItemFromParse.Call(ptr(unsafe.Pointer(&u[0])), 0, ptr(unsafe.Pointer(&IID_IShellItem)), ptr(unsafe.Pointer(&out)))
+	r, _ := pSHCreateItemFromParse.invoke(elems(u), val(0), ref(&IID_IShellItem), ref(&out))
 	return out, HRESULT(int32(r))
 }
 
@@ -372,19 +399,19 @@ func DialogSetFileTypes(dlg uintptr, specs []FilterSpec) HRESULT {
 	if len(specs) == 0 {
 		return 0
 	}
-	return VtblCall(dlg, 4, uintptr(len(specs)), ptr(unsafe.Pointer(&specs[0])))
+	return vtblInvoke(dlg, 4, val(uintptr(len(specs))), elems(specs))
 }
 
 // DialogString calls an IFileDialog method that takes one wide string.
 func DialogString(dlg uintptr, index int, s string) HRESULT {
 	u := UTF16(s)
-	return VtblCall(dlg, index, ptr(unsafe.Pointer(&u[0])))
+	return vtblInvoke(dlg, index, elems(u))
 }
 
 // DialogOptions reads and sets IFileDialog options.
 func DialogOptions(dlg uintptr, set func(uint32) uint32) HRESULT {
 	var o uint32
-	if h := VtblCall(dlg, 10, ptr(unsafe.Pointer(&o))); h.Failed() {
+	if h := vtblInvoke(dlg, 10, ref(&o)); h.Failed() {
 		return h
 	}
 	return VtblCall(dlg, 9, uintptr(set(o)))
@@ -394,7 +421,7 @@ func DialogOptions(dlg uintptr, set func(uint32) uint32) HRESULT {
 func ItemPath(item uintptr) (string, bool) {
 	defer Release(item)
 	var p uintptr
-	if h := VtblCall(item, 5, 0x80058000 /* SIGDN_FILESYSPATH */, ptr(unsafe.Pointer(&p))); h.Failed() || p == 0 {
+	if h := vtblInvoke(item, 5, val(0x80058000) /* SIGDN_FILESYSPATH */, ref(&p)); h.Failed() || p == 0 {
 		return "", false
 	}
 	defer pCoTaskMemFree.Call(p)
@@ -413,13 +440,13 @@ func ItemPath(item uintptr) (string, bool) {
 func ItemArrayPaths(arr uintptr) []string {
 	defer Release(arr)
 	var n uint32
-	if h := VtblCall(arr, 7, ptr(unsafe.Pointer(&n))); h.Failed() || n > 4096 {
+	if h := vtblInvoke(arr, 7, ref(&n)); h.Failed() || n > 4096 {
 		return nil
 	}
 	var out []string
 	for i := uint32(0); i < n; i++ {
 		var it uintptr
-		if h := VtblCall(arr, 8, uintptr(i), ptr(unsafe.Pointer(&it))); h.Failed() {
+		if h := vtblInvoke(arr, 8, val(uintptr(i)), ref(&it)); h.Failed() {
 			continue
 		}
 		if p, ok := ItemPath(it); ok {
@@ -432,7 +459,7 @@ func ItemArrayPaths(arr uintptr) []string {
 // DialogResult calls IFileDialog::GetResult and returns the path.
 func DialogResult(dlg uintptr) (string, bool) {
 	var it uintptr
-	if h := VtblCall(dlg, 20, ptr(unsafe.Pointer(&it))); h.Failed() {
+	if h := vtblInvoke(dlg, 20, ref(&it)); h.Failed() {
 		return "", false
 	}
 	return ItemPath(it)
@@ -444,12 +471,12 @@ func DialogResults(dlg uintptr) []string {
 	// interface, which has no such slot, so ask the object for the derived one.
 	iid := GUID{0xD57C7288, 0xD4AD, 0x4768, [8]byte{0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60}}
 	var open uintptr
-	if h := VtblCall(dlg, 0, ptr(unsafe.Pointer(&iid)), ptr(unsafe.Pointer(&open))); h.Failed() || open == 0 {
+	if h := vtblInvoke(dlg, 0, ref(&iid), ref(&open)); h.Failed() || open == 0 {
 		return nil
 	}
 	defer Release(open)
 	var arr uintptr
-	if h := VtblCall(open, 27, ptr(unsafe.Pointer(&arr))); h.Failed() {
+	if h := vtblInvoke(open, 27, ref(&arr)); h.Failed() {
 		return nil
 	}
 	return ItemArrayPaths(arr)
@@ -476,7 +503,7 @@ func RegSetString(key, name, value string) error {
 	}
 	defer pRegCloseKey.Call(h)
 	n, v := UTF16(name), UTF16(value)
-	r, _ := pRegSetValueEx.Call(h, ptr(unsafe.Pointer(&n[0])), 0, 1, ptr(unsafe.Pointer(&v[0])), uintptr(len(v)*2))
+	r, _ := pRegSetValueEx.invoke(val(h), elems(n), val(0), val(1), elems(v), val(uintptr(len(v)*2)))
 	if r != 0 {
 		return &LastError{"RegSetValueExW", syscall.Errno(r)}
 	}
@@ -493,7 +520,7 @@ func RegGetString(key, name string) (string, bool) {
 	n := UTF16(name)
 	var buf [2048]uint16
 	size := uint32(len(buf) * 2)
-	r, _ := pRegQueryValueEx.Call(h, ptr(unsafe.Pointer(&n[0])), 0, 0, ptr(unsafe.Pointer(&buf[0])), ptr(unsafe.Pointer(&size)))
+	r, _ := pRegQueryValueEx.invoke(val(h), elems(n), val(0), val(0), elems(buf[:]), ref(&size))
 	if r != 0 {
 		return "", false
 	}
@@ -515,7 +542,7 @@ func RegDelete(key, name string) {
 	}
 	defer pRegCloseKey.Call(h)
 	n := UTF16(name)
-	pRegDeleteValue.Call(h, ptr(unsafe.Pointer(&n[0])))
+	pRegDeleteValue.invoke(val(h), elems(n))
 }
 
 func regOpen(key string) (uintptr, error) {
@@ -523,7 +550,7 @@ func regOpen(key string) (uintptr, error) {
 	k := UTF16(key)
 	var h uintptr
 	// KEY_READ|KEY_WRITE (winnt.h): KEY_WRITE alone cannot query a value.
-	r, _ := pRegCreateKeyEx.Call(hkcu, ptr(unsafe.Pointer(&k[0])), 0, 0, 0, 0x2001F, 0, ptr(unsafe.Pointer(&h)), 0)
+	r, _ := pRegCreateKeyEx.invoke(val(hkcu), elems(k), val(0), val(0), val(0), val(0x2001F), val(0), ref(&h), val(0))
 	if r != 0 {
 		return 0, &LastError{"RegCreateKeyExW", syscall.Errno(r)}
 	}
@@ -547,7 +574,7 @@ func XInputAvailable() bool { return pXInputGetState.Available() }
 // (ERROR_DEVICE_NOT_CONNECTED).
 func XInputGetState(index int) (XInputState, bool) {
 	var s XInputState
-	r, _ := pXInputGetState.Call(uintptr(index), ptr(unsafe.Pointer(&s)))
+	r, _ := pXInputGetState.invoke(val(uintptr(index)), ref(&s))
 	return s, r == 0
 }
 
@@ -555,6 +582,6 @@ func XInputGetState(index int) (XInputState, bool) {
 // (https://learn.microsoft.com/windows/win32/api/xinput/nf-xinput-xinputsetstate).
 func XInputSetState(index int, low, high uint16) bool {
 	v := [2]uint16{low, high}
-	r, _ := pXInputSetState.Call(uintptr(index), ptr(unsafe.Pointer(&v)))
+	r, _ := pXInputSetState.invoke(val(uintptr(index)), ref(&v))
 	return r == 0
 }

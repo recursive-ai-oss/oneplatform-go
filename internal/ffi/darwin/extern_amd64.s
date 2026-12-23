@@ -45,6 +45,27 @@ TEXT captureFlag<>(SB),NOSPLIT|NOFRAME,$0
 	POPQ BP
 	RET
 
+// captureError(block, object)
+TEXT captureError<>(SB),NOSPLIT|NOFRAME,$0
+	PUSHQ BP
+	MOVQ SP, BP
+	PUSHQ BX
+	PUSHQ BX
+	MOVQ DI, BX
+	MOVQ SI, 32(BX)
+	MOVQ $0, 40(BX)
+	MOVQ SI, DI
+	CALL opdl_retain(SB)
+	MOVQ $1, 48(BX)
+	POPQ BX
+	POPQ BX
+	POPQ BP
+	RET
+
+TEXT ·captureErrorAddr(SB),NOSPLIT,$0-8
+	LEAQ captureError<>(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
 TEXT ·captureObjectsAddr(SB),NOSPLIT,$0-8
 	LEAQ captureObjects<>(SB), AX
 	MOVQ AX, ret+0(FP)

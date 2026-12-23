@@ -1,6 +1,8 @@
 package dbus
 
 import (
+	"recursiveai.org/go/oneplatform/internal/errs"
+
 	"errors"
 	"fmt"
 )
@@ -33,7 +35,7 @@ var (
 
 	// ErrUnsupported is returned for features the platform or the peer lacks,
 	// such as passing file descriptors on a bus that did not agree to it.
-	ErrUnsupported = errors.New("dbus: unsupported")
+	ErrUnsupported = errs.Unsupported("dbus: unsupported")
 )
 
 // Error is an error reply from a peer, or an error an exported method returns
@@ -59,16 +61,16 @@ func (e *Error) Error() string {
 
 // Standard error names from the specification (Message Bus Messages).
 const (
-	ErrNameFailed           = "org.freedesktop.DBus.Error.Failed"
-	ErrNameInvalidArgs      = "org.freedesktop.DBus.Error.InvalidArgs"
-	ErrNameUnknownMethod    = "org.freedesktop.DBus.Error.UnknownMethod"
-	ErrNameUnknownObject    = "org.freedesktop.DBus.Error.UnknownObject"
-	ErrNameUnknownInterface = "org.freedesktop.DBus.Error.UnknownInterface"
-	ErrNameUnknownProperty  = "org.freedesktop.DBus.Error.UnknownProperty"
-	ErrNamePropertyReadOnly = "org.freedesktop.DBus.Error.PropertyReadOnly"
-	ErrNameServiceUnknown   = "org.freedesktop.DBus.Error.ServiceUnknown"
-	ErrNameNameHasNoOwner   = "org.freedesktop.DBus.Error.NameHasNoOwner"
-	ErrNameNoReply          = "org.freedesktop.DBus.Error.NoReply"
+	ErrorNameFailed           = "org.freedesktop.DBus.Error.Failed"
+	ErrorNameInvalidArgs      = "org.freedesktop.DBus.Error.InvalidArgs"
+	ErrorNameUnknownMethod    = "org.freedesktop.DBus.Error.UnknownMethod"
+	ErrorNameUnknownObject    = "org.freedesktop.DBus.Error.UnknownObject"
+	ErrorNameUnknownInterface = "org.freedesktop.DBus.Error.UnknownInterface"
+	ErrorNameUnknownProperty  = "org.freedesktop.DBus.Error.UnknownProperty"
+	ErrorNamePropertyReadOnly = "org.freedesktop.DBus.Error.PropertyReadOnly"
+	ErrorNameServiceUnknown   = "org.freedesktop.DBus.Error.ServiceUnknown"
+	ErrorNameNameHasNoOwner   = "org.freedesktop.DBus.Error.NameHasNoOwner"
+	ErrorNameNoReply          = "org.freedesktop.DBus.Error.NoReply"
 )
 
 func malformed(format string, args ...any) error {

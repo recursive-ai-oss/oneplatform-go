@@ -3,7 +3,7 @@ package shell
 import (
 	"context"
 	"net/url"
-	"strconv"
+	"runtime"
 	"strings"
 
 	"recursiveai.org/go/oneplatform/dbus"
@@ -30,10 +30,9 @@ type FileDialog struct {
 	Title string
 	// AcceptLabel replaces the text of the accept button.
 	AcceptLabel string
-	// ParentWindow identifies the window the dialog belongs to, in the
-	// portal's form (Parent window identifiers): "x11:<hex window id>" or
-	// "wayland:<xdg-foreign exported handle>". Empty means no parent.
-	ParentWindow string
+	// Parent is the window the dialog belongs to, which it is modal to where
+	// the system can; nil takes [WithParent]'s.
+	Parent Parent
 	// Modeless makes the dialog non-modal; dialogs are modal by default.
 	Modeless bool
 	// Multiple lets the user choose more than one entry (open and folder
@@ -50,8 +49,8 @@ type FileDialog struct {
 	CurrentFilter int
 }
 
-// Selection is what a dialog returned.
-type Selection struct {
+// FileSelection is what a dialog returned.
+type FileSelection struct {
 	// URIs are the file: URIs the portal answered, in order.
 	URIs []string
 	// Paths are the URIs decoded to file system paths (percent escapes
@@ -60,24 +59,36 @@ type Selection struct {
 }
 
 // OpenFile shows a file open dialog and returns the chosen files. It returns
-// [ErrCancelled] when the user dismissed the dialog. The call blocks until
+// [ErrCanceled] when the user dismissed the dialog. The call blocks until
 // the user answers or ctx ends.
-func (d *Desktop) OpenFile(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *Desktop) OpenFile(ctx context.Context, dlg FileDialog) (FileSelection, error) {
+	if d.native != nil {
+		dlg.Parent = d.orDefault(dlg.Parent)
+		return d.native.OpenFile(ctx, dlg)
+	}
 	return d.chooser(ctx, "OpenFile", dlg, false)
 }
 
 // OpenFolder shows a dialog that chooses folders rather than files.
-func (d *Desktop) OpenFolder(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *Desktop) OpenFolder(ctx context.Context, dlg FileDialog) (FileSelection, error) {
+	if d.native != nil {
+		dlg.Parent = d.orDefault(dlg.Parent)
+		return d.native.OpenFolder(ctx, dlg)
+	}
 	return d.chooser(ctx, "OpenFile", dlg, true)
 }
 
 // SaveFile shows a save dialog; FileName and StartDir preset the name and the
 // folder. The selection holds the one chosen target.
-func (d *Desktop) SaveFile(ctx context.Context, dlg FileDialog) (Selection, error) {
+func (d *Desktop) SaveFile(ctx context.Context, dlg FileDialog) (FileSelection, error) {
+	if d.native != nil {
+		dlg.Parent = d.orDefault(dlg.Parent)
+		return d.native.SaveFile(ctx, dlg)
+	}
 	return d.chooser(ctx, "SaveFile", dlg, false)
 }
 
-func (d *Desktop) chooser(ctx context.Context, method string, dlg FileDialog, folder bool) (Selection, error) {
+func (d *Desktop) chooser(ctx context.Context, method string, dlg FileDialog, folder bool) (FileSelection, error) {
 	title := dlg.Title
 	if title == "" {
 		title = "Open"
@@ -109,14 +120,15 @@ func (d *Desktop) chooser(ctx context.Context, method string, dlg FileDialog, fo
 			opts["current_filter"] = dbus.Variant{Sig: "(sa(us))", Value: fs[dlg.CurrentFilter]}
 		}
 	}
-	res, err := d.portalRequest(ctx, fileChooserIface, method, opts, dlg.ParentWindow, title)
+	parent := parentString(d.orDefault(dlg.Parent))
+	res, err := d.portalRequest(ctx, fileChooserIface, method, opts, parent, title)
 	if err != nil {
-		return Selection{}, unavailable(err, fileChooserIface, portalService, "a file chooser portal")
+		return FileSelection{}, unavailable(err, fileChooserIface, portalService, "a file chooser portal")
 	}
 	if err := responseError(fileChooserIface, res.Code); err != nil {
-		return Selection{}, err
+		return FileSelection{}, err
 	}
-	var sel Selection
+	var sel FileSelection
 	if v, ok := res.Results["uris"]; ok {
 		sel.URIs = stringList(v)
 	}
@@ -181,15 +193,8 @@ func FileURIPath(uri string) (string, bool) {
 	if u.Path == "" {
 		return "", false
 	}
+	if p := u.Path; runtime.GOOS == "windows" && len(p) > 2 && p[0] == '/' && p[2] == ':' {
+		return p[1:], true // file:///C:/dir names C:/dir (RFC 8089, appendix E.2)
+	}
 	return u.Path, true
 }
-
-// ParentX11 returns the portal's parent window identifier for an X11 window
-// ("x11:" and the window id in hexadecimal), for [FileDialog.ParentWindow]
-// and [ScreenshotOptions.ParentWindow].
-func ParentX11(window uint64) string { return "x11:" + strconv.FormatUint(window, 16) }
-
-// ParentWayland returns the portal's parent window identifier for a Wayland
-// toplevel: "wayland:" and the handle the window exported through
-// xdg-foreign (zxdg_exported_v2.handle).
-func ParentWayland(handle string) string { return "wayland:" + handle }

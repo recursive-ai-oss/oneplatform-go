@@ -47,8 +47,10 @@ func ParseState(s string) (State, error) {
 // Window is a window's stored position, size and state: what an application
 // saves on exit and restores on the next start. When HasPosition is false
 // only the size and state are meaningful (a window system that lets a program
-// size but not position its windows, such as a Wayland compositor).
+// size but not position its windows, such as a Wayland compositor). X and Y
+// are desktop pixels; Width and Height are logical pixels.
 type Window struct {
+	// X and Y are the desktop position, Width and Height the size.
 	X, Y          int
 	Width, Height int
 	State         State

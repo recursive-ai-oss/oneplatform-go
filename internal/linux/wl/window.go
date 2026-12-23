@@ -5,10 +5,14 @@ package wl
 import (
 	"errors"
 	"fmt"
+	"image"
 	"math"
+	"slices"
+	"sync/atomic"
 
+	"recursiveai.org/go/oneplatform/internal/backend"
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/wayland"
 )
 
 // ErrNotConfigured is returned when a window is used for drawing before the
@@ -50,8 +54,13 @@ type Config struct {
 	// (default 640 x 480).
 	Width, Height int
 	// MinWidth, MinHeight, MaxWidth and MaxHeight limit interactive
-	// resizing; zero means no limit.
+	// resizing; zero means no limit. They are logical pixels like Width and
+	// Height.
 	MinWidth, MinHeight, MaxWidth, MaxHeight int
+	// PixelWidth and PixelHeight, when set, are the initial content size in
+	// physical pixels. Width and Height are then only the first guess: the
+	// logical size follows from the scale the compositor announces.
+	PixelWidth, PixelHeight int
 	// NoResize fixes the size at Width x Height.
 	NoResize bool
 	// Borderless asks for no frame at all: no server decorations are
@@ -69,8 +78,16 @@ type Config struct {
 // Window is one Wayland surface with a role. Its methods belong to the loop
 // goroutine of its Display.
 type Window struct {
-	dmaFB    *wayland.ZwpLinuxDmabufFeedbackV1
-	dmaState *surfaceFeedback
+	acceptDrops        bool
+	icon               *toplevelIcon
+	exportedV1         *wayland.ZxdgExportedV1
+	appmenu            *wayland.OrgKdeKwinAppmenu
+	noMinimize, hidden bool
+	dmaFB              *wayland.ZwpLinuxDmabufFeedbackV1
+	dmaState           *surfaceFeedback
+
+	exported *wayland.ZxdgExportedV2
+	handle   atomic.Value // the exported handle, a string
 
 	d    *Display
 	kind Kind
@@ -117,7 +134,15 @@ type Window struct {
 	popupOX        int
 	popupOY        int
 
+	// pxW and pxH are the size asked for in physical pixels, until applied.
+	pxW, pxH       int
+	presented      bool // a buffer has been attached
+	layerW, layerH int  // the size asked of a layer surface
+
 	title string
+
+	dragImage *image.RGBA
+	dragHot   image.Point
 }
 
 // SetHandler sets the function that receives the window's events. It runs on
@@ -200,6 +225,8 @@ func (d *Display) newSurface(w *Window) {
 			if s > 0 && s <= 120*16 {
 				w.fracScale = true
 				w.setScale(float64(s) / 120)
+				// Also when the number did not change: it is now known.
+				w.fitPixelSize()
 			}
 		})
 	}
@@ -227,6 +254,7 @@ func (w *Window) updateScale() {
 		}
 	}
 	w.setScale(float64(s))
+	w.fitPixelSize()
 }
 
 func (w *Window) setScale(s float64) {
@@ -246,16 +274,23 @@ func (d *Display) NewToplevel(cfg Config) (*Window, error) {
 	if cfg.Height <= 0 {
 		cfg.Height = 480
 	}
-	w := &Window{kind: KindToplevel, cfg: cfg, title: cfg.Title}
+	w := &Window{kind: KindToplevel, cfg: cfg, title: cfg.Title, pxW: cfg.PixelWidth, pxH: cfg.PixelHeight}
 	d.newSurface(w)
 	w.xs = d.wm.GetXdgSurface(w.surf)
 	w.top = w.xs.GetToplevel()
+	// Exported so a dialog another process shows (a portal's) can be made
+	// transient for this window (xdg-foreign).
+	w.export()
 	w.parent = cfg.Parent
 	if cfg.Parent != nil && cfg.Parent.top != nil {
 		w.top.SetParent(cfg.Parent.top)
 	}
 	w.top.SetTitle(clipTitle(cfg.Title))
 	w.top.SetAppID(clip(cfg.AppID))
+	w.top.OnWmCapabilities(func(caps []byte) {
+		// xdg_toplevel.wm_capabilities: an array of 32-bit values; 4 is minimize.
+		w.noMinimize = !slices.Contains(statesOf(caps), 4)
+	})
 
 	w.decoClient = true
 	if d.deco != nil {
@@ -275,11 +310,7 @@ func (d *Display) NewToplevel(cfg Config) (*Window, error) {
 	}
 	w.csd = w.decoClient && !cfg.Borderless
 
-	minW, minH, maxW, maxH := cfg.MinWidth, cfg.MinHeight, cfg.MaxWidth, cfg.MaxHeight
-	if cfg.NoResize {
-		minW, maxW, minH, maxH = cfg.Width, cfg.Width, cfg.Height, cfg.Height
-	}
-	w.applyLimits(minW, minH, maxW, maxH)
+	w.sendLimits()
 	if cfg.Maximized {
 		w.top.SetMaximized()
 	}
@@ -308,9 +339,21 @@ func clipTitle(s string) string {
 	return s
 }
 
-// applyLimits sends content-size limits as surface-size limits: a client
-// frame adds to them.
-func (w *Window) applyLimits(minW, minH, maxW, maxH int) {
+// sendLimits sends the configuration's size limits.
+func (w *Window) sendLimits() {
+	minW, minH, maxW, maxH := w.surfaceLimits()
+	w.top.SetMinSize(minW, minH)
+	w.top.SetMaxSize(maxW, maxH)
+}
+
+// surfaceLimits is the configuration's content-size limits as surface-size
+// limits: a client frame adds to the logical pixels.
+func (w *Window) surfaceLimits() (minW, minH, maxW, maxH int32) {
+	c := w.cfg
+	lim := backend.Limits{MinW: c.MinWidth, MinH: c.MinHeight, MaxW: c.MaxWidth, MaxH: c.MaxHeight}
+	if c.NoResize {
+		lim = backend.Limits{MinW: c.Width, MinH: c.Height, MaxW: c.Width, MaxH: c.Height}
+	}
 	l, t, r, b := 0, 0, 0, 0
 	if w.csd {
 		l, t, r, b = csdBorder, csdTitle, csdBorder, csdBorder
@@ -321,16 +364,22 @@ func (w *Window) applyLimits(minW, minH, maxW, maxH int) {
 		}
 		return int32(v + extra)
 	}
-	w.top.SetMinSize(add(minW, l+r), add(minH, t+b))
-	w.top.SetMaxSize(add(maxW, l+r), add(maxH, t+b))
+	return add(lim.MinW, l+r), add(lim.MinH, t+b), add(lim.MaxW, l+r), add(lim.MaxH, t+b)
 }
 
-// SetLimits changes the interactive resize limits (zero = none).
+// SetLimits changes the interactive resize limits, logical pixels (zero =
+// none).
 func (w *Window) SetLimits(minW, minH, maxW, maxH int) {
-	if w.top != nil {
-		w.applyLimits(minW, minH, maxW, maxH)
-		w.surf.Commit()
+	if w.top == nil {
+		return
 	}
+	w.cfg.MinWidth, w.cfg.MinHeight, w.cfg.MaxWidth, w.cfg.MaxHeight = minW, minH, maxW, maxH
+	// The limits given apply even to a window made without resizing.
+	fixed := w.cfg.NoResize
+	w.cfg.NoResize = false
+	w.sendLimits()
+	w.cfg.NoResize = fixed
+	w.surf.Commit()
 }
 
 func (w *Window) onXdgConfigure(serial uint32) {
@@ -354,6 +403,31 @@ func (w *Window) onXdgConfigure(serial uint32) {
 	first := !w.configured
 	wasCSD := w.csd
 	w.csd = w.decoClient && !w.cfg.Borderless
+	if w.pxW > 0 || w.pxH > 0 {
+		pw, ph := int(w.pend.w), int(w.pend.h)
+		given := pw > 0 && ph > 0
+		if given && w.csd && !st.Fullscreen {
+			pw, ph = contentSize(pw, ph)
+		}
+		switch {
+		case st.Maximized || st.Fullscreen || st.Tiled:
+		case given && (pw != w.cfg.Width || ph != w.cfg.Height):
+			w.pxW, w.pxH = 0, 0 // the compositor chose the size
+		default:
+			// No size, or our own guess echoed back: ours to choose.
+			if lw, lh, ok := w.pixelSizeWanted(); ok {
+				if lw > 0 {
+					w.cfg.Width = lw
+				}
+				if lh > 0 {
+					w.cfg.Height = lh
+				}
+				w.normW, w.normH = w.cfg.Width, w.cfg.Height
+				w.pend.w, w.pend.h = 0, 0
+				w.sendLimits()
+			}
+		}
+	}
 	nw, nh := w.cw, w.ch
 	switch {
 	case w.pend.w > 0 && w.pend.h > 0:
@@ -375,8 +449,7 @@ func (w *Window) onXdgConfigure(serial uint32) {
 	changedState := st != w.state
 	w.state = st
 	if wasCSD != w.csd && !first {
-		c := w.cfg
-		w.applyLimits(c.MinWidth, c.MinHeight, c.MaxWidth, c.MaxHeight)
+		w.sendLimits()
 	}
 	if changedState && !first {
 		w.emit(w.state)
@@ -426,8 +499,8 @@ func (d *Display) NewPopup(parent *Window, p placement.Popup, grab bool) (*Windo
 	w.popupOX, w.popupOY = ox, oy
 	pos.SetSize(int32(max(p.Size.Width, 1)), int32(max(p.Size.Height, 1)))
 	pos.SetAnchorRect(int32(p.AnchorRect.X+ox), int32(p.AnchorRect.Y+oy), int32(max(p.AnchorRect.Width, 1)), int32(max(p.AnchorRect.Height, 1)))
-	pos.SetAnchor(wayland.XdgPositionerAnchor(p.Anchor))
-	pos.SetGravity(wayland.XdgPositionerGravity(p.Gravity))
+	pos.SetAnchor(wayland.XdgPositionerAnchor(positionerEdge(p.Anchor)))
+	pos.SetGravity(wayland.XdgPositionerGravity(positionerEdge(p.Gravity)))
 	pos.SetOffset(int32(p.Offset.X), int32(p.Offset.Y))
 	pos.SetConstraintAdjustment(wayland.XdgPositionerConstraintAdjustment(p.Adjust))
 	w.xs = d.wm.GetXdgSurface(w.surf)
@@ -483,6 +556,9 @@ type LayerConfig struct {
 	// Width and Height are the requested size in logical pixels; zero along
 	// an axis that is anchored on both sides means "fill".
 	Width, Height int
+	// PixelWidth and PixelHeight are as in [Config]; leave zero an axis that
+	// is stretched between two anchors.
+	PixelWidth, PixelHeight int
 	// Margin is the distance from the anchored edges: top, right, bottom,
 	// left.
 	Margin [4]int
@@ -504,7 +580,7 @@ func (d *Display) NewLayer(cfg LayerConfig) (*Window, error) {
 	if d.layer == nil {
 		return nil, fmt.Errorf("%w: wlr-layer-shell", ErrUnsupported)
 	}
-	w := &Window{kind: KindLayer}
+	w := &Window{kind: KindLayer, pxW: cfg.PixelWidth, pxH: cfg.PixelHeight, layerW: max(cfg.Width, 0), layerH: max(cfg.Height, 0)}
 	d.newSurface(w)
 	var out *wayland.Output
 	if cfg.Output != nil {
@@ -525,10 +601,23 @@ func (d *Display) NewLayer(cfg LayerConfig) (*Window, error) {
 		w.layer.AckConfigure(serial)
 		nw, nh := int(width), int(height)
 		if nw == 0 {
-			nw = max(cfg.Width, 1)
+			nw = max(w.layerW, 1)
 		}
 		if nh == 0 {
-			nh = max(cfg.Height, 1)
+			nh = max(w.layerH, 1)
+		}
+		// The size is ours while the compositor only echoes what was asked.
+		if lw, lh, ok := w.pixelSizeWanted(); ok {
+			oldW, oldH := w.layerW, w.layerH
+			if lw > 0 && nw == oldW {
+				nw, w.layerW = lw, lw
+			}
+			if lh > 0 && nh == oldH {
+				nh, w.layerH = lh, lh
+			}
+			if w.layerW != oldW || w.layerH != oldH {
+				w.layer.SetSize(uint32(w.layerW), uint32(w.layerH))
+			}
 		}
 		first := !w.configured
 		w.configured = true
@@ -655,6 +744,9 @@ func (w *Window) ResizeBits(edges uint32) error {
 	return nil
 }
 
+// HasWindowMenu reports whether ShowMenu can ask the compositor.
+func (w *Window) HasWindowMenu() bool { return w.top != nil && w.d.seat != nil }
+
 // ShowMenu asks the compositor to show its window menu at x, y (content
 // coordinates).
 func (w *Window) ShowMenu(x, y int) error {
@@ -675,6 +767,7 @@ func (w *Window) SetSize(width, height int) {
 	if w.closed || !w.configured || w.kind != KindToplevel || width <= 0 || height <= 0 {
 		return
 	}
+	w.pxW, w.pxH = 0, 0
 	if w.state.Maximized || w.state.Fullscreen || w.state.Tiled {
 		return
 	}
@@ -734,7 +827,7 @@ func (w *Window) Activate() error { return w.ActivateWith("") }
 
 // ActivateWith activates the window with a token the application got from its
 // launcher (XDG_ACTIVATION_TOKEN); an empty token asks the compositor for a
-// new one first.
+// new one first, on behalf of the application's window that has the input.
 func (w *Window) ActivateWith(token string) error {
 	d := w.d
 	if d.activ == nil {
@@ -748,7 +841,21 @@ func (w *Window) ActivateWith(token string) error {
 	if d.seat != nil {
 		tok.SetSerial(d.seat.serial, d.seat.proxy)
 	}
-	tok.SetSurface(w.surf)
+	// xdg-activation-v1, set_surface: the surface requesting the token, "not the
+	// surface that will be activated". A compositor refuses a request made in
+	// the name of a window that does not have the input.
+	from := w
+	if s := d.seat; s != nil {
+		if s.kbdFocus != nil {
+			from = s.kbdFocus
+		} else if s.ptrFocus != nil {
+			from = s.ptrFocus
+		}
+	}
+	if w.cfg.AppID != "" {
+		tok.SetAppID(w.cfg.AppID)
+	}
+	tok.SetSurface(from.surf)
 	tok.OnDone(func(t string) {
 		d.activ.Activate(t, w.surf)
 		tok.Destroy()
@@ -781,11 +888,19 @@ func (w *Window) Close() {
 	d := w.d
 	if s := d.seat; s != nil {
 		s.forget(w)
+		s.forgetDrag(w)
+		if s.source != nil && s.source.w == w {
+			s.source.end(0)
+		}
 	}
 	delete(d.windows, w.surf)
 	w.frameCB = nil
 	if w.deco != nil {
 		w.deco.Destroy()
+	}
+	w.unexport()
+	if w.appmenu != nil {
+		w.appmenu.Release()
 	}
 	if w.top != nil {
 		w.top.Destroy()
@@ -810,6 +925,7 @@ func (w *Window) Close() {
 	}
 	w.surf.Destroy()
 	w.ring.release()
+	w.icon.release()
 }
 
 // ---- drawing ----
@@ -871,6 +987,8 @@ func (w *Window) Present(img Image, damage ...placement.Rect) error {
 	}
 	w.surf.Attach(w.ring.bufs[i].buf, 0, 0)
 	w.ring.bufs[i].busy = true
+	w.presented = true
+	w.pixelSizeDone()
 	if len(damage) == 0 || framed {
 		w.surf.DamageBuffer(0, 0, int32(bw), int32(bh))
 	} else {
@@ -917,4 +1035,89 @@ func (w *Window) SetOpaque(on bool) {
 	r.Add(0, 0, 1<<20, 1<<20)
 	w.surf.SetOpaqueRegion(r)
 	r.Destroy()
+}
+
+// ForeignHandle returns the handle under which the window's toplevel is
+// exported through xdg-foreign, or "" before the compositor sent it and where
+// it has no exporter. It is safe from any goroutine.
+func (w *Window) ForeignHandle() string {
+	h, _ := w.handle.Load().(string)
+	return h
+}
+
+// CanMinimize reports whether the compositor offers minimizing; one that does
+// not say is taken to.
+func (w *Window) CanMinimize() bool { return w.top != nil && !w.noMinimize }
+
+// Hide unmaps a toplevel: a null buffer (xdg-shell, "Unmapping").
+func (w *Window) Hide() {
+	if w.closed || w.hidden || w.top == nil {
+		return
+	}
+	w.hidden = true
+	if s := w.d.seat; s != nil {
+		s.pointerHidden(w)
+	}
+	if w.cw > 0 {
+		w.cfg.Width, w.cfg.Height = w.cw, w.ch
+	}
+	w.frameCB, w.framePending = nil, false
+	w.unexport() // unmapping invalidates the exported handle
+	w.surf.Attach(nil, 0, 0)
+	w.surf.Commit()
+	w.configured = false
+}
+
+// Show maps a hidden toplevel again. Unmapping reset its state, so it is set
+// again; the initial commit asks for a configure, which reports the size.
+func (w *Window) Show() {
+	if w.closed || !w.hidden {
+		return
+	}
+	w.hidden = false
+	w.top.SetTitle(clipTitle(w.title))
+	w.top.SetAppID(clip(w.cfg.AppID))
+	w.sendLimits()
+	w.sendIcon() // unmapping reset it
+	w.surf.Commit()
+	w.export()
+}
+
+// Hidden reports whether the window is unmapped by [Window.Hide].
+func (w *Window) Hidden() bool { return w.hidden }
+
+// export makes a handle so a dialog another process shows (a portal's) can be
+// made transient for this window (xdg-foreign).
+func (w *Window) export() {
+	d := w.d
+	store := func(h string) { w.handle.Store(clip(h)) }
+	switch {
+	case d.exporterV1 != nil && (d.ForeignV1 || d.exporter == nil):
+		w.exportedV1 = d.exporterV1.Export(w.surf)
+		w.exportedV1.OnHandle(store)
+	case d.exporter != nil:
+		w.exported = d.exporter.ExportToplevel(w.surf)
+		w.exported.OnHandle(store)
+	}
+}
+
+func (w *Window) unexport() {
+	if w.exported != nil {
+		w.exported.Destroy()
+		w.exported = nil
+	}
+	if w.exportedV1 != nil {
+		w.exportedV1.Destroy()
+		w.exportedV1 = nil
+	}
+	w.handle.Store("")
+}
+
+// positionerEdge is the edge as xdg_positioner numbers it, where the middle is
+// "none".
+func positionerEdge(e placement.Edge) placement.Edge {
+	if e == placement.Center {
+		return placement.None
+	}
+	return e
 }

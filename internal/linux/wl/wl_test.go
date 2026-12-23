@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"recursiveai.org/go/oneplatform/internal/wayland"
 	"recursiveai.org/go/oneplatform/placement"
-	"recursiveai.org/go/oneplatform/wayland"
 )
 
 // These tests talk to a real compositor: they run when

@@ -18,6 +18,10 @@ type Autostart struct {
 	// Exec is the command line. It is written verbatim, so quote arguments
 	// by the Desktop Entry rules ("%" must be doubled).
 	Exec string
+	// Executable and Args build the command line when Exec is empty, quoted as
+	// the desktop needs; an empty Executable is the running program. Linux only.
+	Executable string
+	Args       []string
 	// Comment is an optional description.
 	Comment string
 	// Icon is an optional themed icon name.
@@ -54,11 +58,16 @@ func autostartFile(id string) (string, error) {
 var osAutostart interface {
 	enable(Autostart) error
 	disable(id string) error
-	enabled(id string) (bool, error)
+	state(id string) (AutostartStatus, error)
 }
 
 // EnableAutostart writes the autostart entry, replacing an earlier one of the
 // same ID.
+//
+// In a Flatpak the desktop is asked through the Background portal, and may
+// ask the user first; the call waits for the answer, returns [ErrCanceled] for
+// a refusal, and records the entry inside the sandbox, which is what
+// [AutostartState] reads. An Exec line is split at spaces there.
 func EnableAutostart(a Autostart) error {
 	if osAutostart != nil {
 		return osAutostart.enable(a)
@@ -68,7 +77,9 @@ func EnableAutostart(a Autostart) error {
 		return err
 	}
 	if strings.TrimSpace(a.Exec) == "" {
-		return errors.New("shell: autostart needs a command")
+		if a.Exec, err = execLine(a.Executable, a.Args); err != nil {
+			return err
+		}
 	}
 	line := func(s string) string { return strings.NewReplacer("\n", " ", "\r", " ").Replace(s) }
 	name := a.Name
@@ -89,6 +100,15 @@ func EnableAutostart(a Autostart) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	if flatpak() {
+		command, err := sandboxCommand(a)
+		if err != nil {
+			return err
+		}
+		if err := requestBackground(true, command, a.Comment); err != nil {
+			return err
+		}
+	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
 		return err
@@ -106,24 +126,70 @@ func DisableAutostart(id string) error {
 	if err != nil {
 		return err
 	}
+	if _, err := os.Stat(path); err == nil && flatpak() {
+		if err := requestBackground(false, nil, ""); err != nil {
+			return err
+		}
+	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
 }
 
-// AutostartEnabled reports whether an entry for id exists.
+// AutostartStatus says whether a program starts at login.
+type AutostartStatus uint8
+
+const (
+	// AutostartOff: there is no entry, or it is switched off.
+	AutostartOff AutostartStatus = iota
+	// AutostartOn: the program starts at login.
+	AutostartOn
+	// AutostartRequiresApproval: the program is registered, but the person has
+	// to allow it before it starts. Only a macOS login item reports it (the
+	// Login Items pane of System Settings).
+	AutostartRequiresApproval
+)
+
+// String returns "off", "on" or "requires approval".
+func (s AutostartStatus) String() string {
+	switch s {
+	case AutostartOn:
+		return "on"
+	case AutostartRequiresApproval:
+		return "requires approval"
+	}
+	return "off"
+}
+
+// AutostartEnabled reports whether the program starts at login: whether
+// [AutostartState] is [AutostartOn].
 func AutostartEnabled(id string) (bool, error) {
+	s, err := AutostartState(id)
+	return s == AutostartOn, err
+}
+
+// AutostartState reports what the system holds for the entry of id. An entry
+// that is absent or switched off (on Linux, Hidden=true or
+// X-GNOME-Autostart-enabled=false) is [AutostartOff].
+func AutostartState(id string) (AutostartStatus, error) {
 	if osAutostart != nil {
-		return osAutostart.enabled(id)
+		return osAutostart.state(id)
 	}
 	path, err := autostartFile(id)
 	if err != nil {
-		return false, err
+		return AutostartOff, err
 	}
-	_, err = os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+	b, err := readBounded(path)
+	if err != nil || b == nil {
+		return AutostartOff, err
 	}
-	return err == nil, err
+	for line := range strings.Lines(string(b)) {
+		k, v, _ := strings.Cut(line, "=")
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if k == "Hidden" && v == "true" || k == "X-GNOME-Autostart-enabled" && v == "false" {
+			return AutostartOff, nil
+		}
+	}
+	return AutostartOn, nil
 }

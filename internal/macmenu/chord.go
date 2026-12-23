@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"recursiveai.org/go/oneplatform/internal/accel"
 	"recursiveai.org/go/oneplatform/keys"
 )
 
@@ -91,33 +92,31 @@ const maxChord = 64
 func ParseChord(text string, ctrlIsCommand bool) (Chord, error) {
 	var c Chord
 	bad := func() (Chord, error) { return Chord{}, fmt.Errorf("unreadable key combination %q", text) }
-	if text == "" || len(text) > maxChord || !utf8.ValidString(text) {
+	if len(text) > maxChord {
 		return bad()
 	}
-	body, last := "", text
-	if i := strings.LastIndexByte(text[:len(text)-1], '+'); i >= 0 {
-		body, last = text[:i], text[i+1:]
+	mods, last, ok := accel.Split(text)
+	if !ok {
+		return bad()
 	}
-	if body != "" {
-		for _, m := range strings.Split(body, "+") {
-			switch strings.ToLower(strings.TrimSpace(m)) {
-			case "ctrl", "control":
-				if ctrlIsCommand {
-					c.Mods |= Command
-				} else {
-					c.Mods |= Control
-				}
-			case "macctrl":
-				c.Mods |= Control
-			case "alt", "option", "opt":
-				c.Mods |= Option
-			case "shift":
-				c.Mods |= Shift
-			case "cmd", "command", "meta", "super", "logo":
+	for _, m := range mods {
+		switch m {
+		case accel.Ctrl:
+			if ctrlIsCommand {
 				c.Mods |= Command
-			default:
-				return bad()
+			} else {
+				c.Mods |= Control
 			}
+		case accel.MacCtrl:
+			c.Mods |= Control
+		case accel.Alt:
+			c.Mods |= Option
+		case accel.Shift:
+			c.Mods |= Shift
+		case accel.Super:
+			c.Mods |= Command
+		default:
+			return bad()
 		}
 	}
 	if utf8.RuneCountInString(last) == 1 {
@@ -165,4 +164,44 @@ func Mnemonic(label string) string {
 		b.WriteByte(label[i])
 	}
 	return b.String()
+}
+
+// Format writes a menu item's key equivalent and its NSEventModifierFlags as a
+// shortcut [ParseChord] reads back with ctrlIsCommand: Command is Ctrl and
+// Control is MacCtrl. It returns "" for no equivalent.
+func Format(equivalent string, flags uint) string {
+	r, n := utf8.DecodeRuneInString(equivalent)
+	if n == 0 || n != len(equivalent) {
+		return ""
+	}
+	var b strings.Builder
+	// An upper-case equivalent is AppKit's way of saying Shift.
+	if flags&(1<<17) == 0 && unicode.IsUpper(r) {
+		flags |= 1 << 17
+	}
+	for _, m := range []struct {
+		bit  uint
+		name string
+	}{{1 << 18, "MacCtrl+"}, {1 << 20, "Ctrl+"}, {1 << 19, "Alt+"}, {1 << 17, "Shift+"}} {
+		if flags&m.bit != 0 {
+			b.WriteString(m.name)
+		}
+	}
+	switch {
+	case r >= 0xf704 && r < 0xf704+24:
+		fmt.Fprintf(&b, "F%d", r-0xf704+1)
+	default:
+		if name, ok := keyNames[r]; ok {
+			b.WriteString(name)
+		} else {
+			b.WriteRune(unicode.ToUpper(r))
+		}
+	}
+	return b.String()
+}
+
+var keyNames = map[rune]string{
+	' ': "Space", '\t': "Tab", '\r': "Enter", 0x1b: "Escape", 0x08: "Backspace", 0xf728: "Delete", 0xf727: "Insert",
+	0xf700: "Up", 0xf701: "Down", 0xf702: "Left", 0xf703: "Right", 0xf729: "Home", 0xf72b: "End",
+	0xf72c: "PageUp", 0xf72d: "PageDown",
 }

@@ -22,17 +22,52 @@ import (
 
 	"recursiveai.org/go/oneplatform/dbus"
 	"recursiveai.org/go/oneplatform/internal/sysdesk"
+	"recursiveai.org/go/oneplatform/placement"
 )
 
-type (
-	// UnavailableError says a service the call needs is missing and what
-	// would provide it. errors.Is(err, ErrUnavailable) matches it.
-	UnavailableError = sysdesk.UnavailableError
-	// PermissionError says the user has to grant something: a declined
-	// confirmation or an OS permission that is off. errors.Is matches both
-	// ErrPermission and ErrUnavailable.
-	PermissionError = sysdesk.PermissionError
-)
+// UnavailableError says a service the call needs is missing and what would
+// provide it. errors.Is(err, ErrUnavailable) matches it.
+type UnavailableError struct {
+	// Service names what is missing, such as "Screen capture".
+	Service string
+	// Requirement says how to get it.
+	Requirement string
+	// Interface and BusName are the D-Bus interface that is missing and the
+	// bus name that should serve it; empty when what is missing is not on
+	// D-Bus.
+	Interface, BusName string
+}
+
+// Error says what failed and what is needed.
+func (e *UnavailableError) Error() string { return e.Service + " is unavailable: " + e.Requirement }
+
+// Is reports whether target is ErrUnavailable or errors.ErrUnsupported.
+func (e *UnavailableError) Is(target error) bool {
+	return target == ErrUnavailable || target == errors.ErrUnsupported
+}
+
+// PermissionError says the user has to grant something: a declined
+// confirmation or a system permission that is off. errors.Is matches both
+// ErrPermission and ErrUnavailable.
+type PermissionError struct {
+	// Permission names it, such as "Screen Recording".
+	Permission string
+	// Detail says what happened or how to grant it; it may be empty.
+	Detail string
+}
+
+// Error names the permission and what happened.
+func (e *PermissionError) Error() string {
+	if e.Detail == "" {
+		return e.Permission + " was not granted"
+	}
+	return e.Permission + " was not granted: " + e.Detail
+}
+
+// Is reports whether target is ErrPermission or ErrUnavailable.
+func (e *PermissionError) Is(target error) bool {
+	return target == ErrPermission || target == ErrUnavailable
+}
 
 var (
 	// ErrUnavailable matches every error that says a service or permission is
@@ -50,13 +85,13 @@ const serviceName = "Screen capture"
 type Display struct {
 	// ID identifies the display; pass it back to [Capture]. It is opaque.
 	ID int
-	// Name is the display's name (an output name such as "HDMI-1"), or empty
-	// when unknown. On macOS it is the screen's localized name, or
-	// "Display <n>" for a screen without one.
+	// Name is the display's name (an output name such as "HDMI-1"; on macOS
+	// the screen's localized name), or "Display <n>" where the system gives
+	// none.
 	Name string
 	// Bounds is the display's rectangle in desktop pixels. It is the zero
 	// rectangle when the system does not say (Wayland's portal).
-	Bounds image.Rectangle
+	Bounds placement.Rect
 	// Scale is pixels per bounds unit; 1 when unknown.
 	Scale float64
 	// Primary reports whether this is the primary display. Displays lists the
@@ -104,7 +139,7 @@ type config struct {
 	display     string
 	interactive bool
 	bus         *dbus.Conn
-	parent      string
+	parent      Parent
 }
 
 // Option changes how [Displays] and [Capture] work.
@@ -116,19 +151,27 @@ func WithBackend(b Backend) Option { return func(c *config) { c.backend = b } }
 // WithDisplayName names the X display to use instead of DISPLAY.
 func WithDisplayName(name string) Option { return func(c *config) { c.display = name } }
 
-// WithInteractive makes the portal always ask the user to confirm, and lets
-// them pick what to capture. Without it the portal asks only when its
+// WithInteractive, when on, makes the portal always ask the user to confirm,
+// and lets them pick what to capture. When off, the default, the portal asks only when its
 // policy says to (the first time, usually).
-func WithInteractive() Option { return func(c *config) { c.interactive = true } }
+func WithInteractive(on bool) Option { return func(c *config) { c.interactive = on } }
 
-// WithBus gives the portal backend the session bus connection to use instead
+// WithConn gives the portal backend the session bus connection to use instead
 // of dialling the session bus. The caller keeps ownership and closes it. Set
 // the application id the portal sees with [dbus.Conn.SetPortalApp] first.
-func WithBus(c *dbus.Conn) Option { return func(o *config) { o.bus = c } }
+func WithConn(c *dbus.Conn) Option { return func(o *config) { o.bus = c } }
 
-// WithParentWindow names the window the portal's dialog belongs to, in the
-// portal's "x11:<xid>" or "wayland:<handle>" form. The default is none.
-func WithParentWindow(id string) Option { return func(c *config) { c.parent = id } }
+// Parent is the window a portal's dialog belongs to. A *oneplatform.Window is
+// one.
+type Parent interface {
+	// PortalParent returns the portal's "x11:<xid>" or "wayland:<handle>"
+	// form, or "" for none.
+	PortalParent() string
+}
+
+// WithParent names the window the portal's dialog belongs to; it is asked for
+// its handle when the dialog is shown. The default is none.
+func WithParent(p Parent) Option { return func(c *config) { c.parent = p } }
 
 func resolve(opts []Option) (Backend, config) {
 	var cfg config
@@ -212,4 +255,12 @@ func Capture(ctx context.Context, display int, opts ...Option) (*Image, error) {
 		return portalCapture(ctx, cfg)
 	}
 	return nil, fmt.Errorf("capture: unknown backend %v", b)
+}
+
+// parentString is the handle of the window, "" for none.
+func (c config) parentString() string {
+	if c.parent == nil {
+		return ""
+	}
+	return c.parent.PortalParent()
 }

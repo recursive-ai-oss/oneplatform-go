@@ -4,26 +4,28 @@ package windows
 
 import (
 	"errors"
+	"strings"
 
 	"recursiveai.org/go/oneplatform/internal/backend"
-	"recursiveai.org/go/oneplatform/internal/winmenu"
-
 	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
+	"recursiveai.org/go/oneplatform/internal/winmenu"
+	"recursiveai.org/go/oneplatform/menu"
 )
 
 // menuBar is a window's native menu bar and what runs its items.
 type menuBar struct {
-	menu *winmenu.Menu
-	fire func(string)
+	menu  *winmenu.Menu
+	model []menu.Menu
+	fire  func(string)
 }
 
 var _ backend.MenuBarSetter = (*win)(nil)
 
-func barItems(in []backend.MenuBarItem) []winmenu.Item {
+func barItems(in []menu.Item) []winmenu.Item {
 	out := make([]winmenu.Item, len(in))
 	for i, it := range in {
-		out[i] = winmenu.Item{ID: it.ID, Label: it.Label, Shortcut: it.Shortcut, Separator: it.Separator,
-			Check: it.Check, Checked: it.Checked, Disabled: it.Disabled, Children: barItems(it.Children)}
+		out[i] = winmenu.Item{ID: it.ID, Label: it.Label, Shortcut: it.Shortcut, Separator: it.Kind == menu.Separator,
+			Check: it.Kind == menu.Check || it.Kind == menu.Radio, Checked: it.Checked, Disabled: it.Disabled, Hidden: it.Hidden, Children: barItems(it.Children)}
 	}
 	return out
 }
@@ -32,7 +34,7 @@ func barItems(in []backend.MenuBarItem) []winmenu.Item {
 // changes the client height, so the window is resized by the difference to
 // keep the content size
 // (https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setmenu).
-func (w *win) SetMenuBar(menus []backend.MenuBarMenu, fire func(string)) error {
+func (w *win) SetMenuBar(menus []menu.Menu, fire func(string)) error {
 	var err error
 	if !w.b.do(func() { err = w.setMenuBar(menus, fire) }) {
 		return backend.ErrClosed
@@ -40,7 +42,7 @@ func (w *win) SetMenuBar(menus []backend.MenuBarMenu, fire func(string)) error {
 	return err
 }
 
-func (w *win) setMenuBar(menus []backend.MenuBarMenu, fire func(string)) error {
+func (w *win) setMenuBar(menus []menu.Menu, fire func(string)) error {
 	if w.closed {
 		return backend.ErrClosed
 	}
@@ -54,7 +56,7 @@ func (w *win) setMenuBar(menus []backend.MenuBarMenu, fire func(string)) error {
 		for i, m := range menus {
 			top[i] = winmenu.Item{Label: m.Title, Children: barItems(m.Items)}
 		}
-		nb = &menuBar{menu: winmenu.Build(top, true, 1), fire: fire}
+		nb = &menuBar{menu: winmenu.Build(top, true, 1), model: cloneMenus(menus), fire: fire}
 	}
 	old := w.bar
 	w.bar = nb
@@ -73,6 +75,80 @@ func (w *win) setMenuBar(menus []backend.MenuBarMenu, fire func(string)) error {
 		}
 	}
 	return nil
+}
+
+var _ backend.MenuBarReader = (*win)(nil)
+
+func cloneMenus(in []menu.Menu) []menu.Menu {
+	out := append([]menu.Menu(nil), in...)
+	for i := range out {
+		out[i].Items = cloneItems(out[i].Items)
+	}
+	return out
+}
+
+func cloneItems(in []menu.Item) []menu.Item {
+	out := append([]menu.Item(nil), in...)
+	for i := range out {
+		out[i].Children = cloneItems(out[i].Children)
+	}
+	return out
+}
+
+// MenuBar returns a copy of the menus on the bar.
+func (w *win) MenuBar() (out []menu.Menu) {
+	w.b.do(func() {
+		if w.bar != nil {
+			out = cloneMenus(w.bar.model)
+		}
+	})
+	return out
+}
+
+// ChooseMenuBarItem runs the item at path, labels compared without mnemonic
+// markers.
+func (w *win) ChooseMenuBarItem(path []string) (ok bool) {
+	var fire func(string)
+	var id string
+	w.b.do(func() {
+		if w.bar == nil || len(path) < 2 {
+			return
+		}
+		for _, m := range w.bar.model {
+			if plain(m.Title) == plain(path[0]) {
+				id, ok = findItem(m.Items, path[1:])
+				fire = w.bar.fire
+				break
+			}
+		}
+		// On the window's thread, where a click's callback runs too.
+		if ok && fire != nil {
+			fire(id)
+		}
+	})
+	return ok
+}
+
+func findItem(items []menu.Item, path []string) (string, bool) {
+	for _, it := range items {
+		if it.Kind == menu.Separator || plain(it.Label) != plain(path[0]) {
+			continue
+		}
+		switch {
+		case it.Disabled:
+			return "", false
+		case len(path) == 1:
+			return it.ID, len(it.Children) == 0
+		default:
+			return findItem(it.Children, path[1:])
+		}
+	}
+	return "", false
+}
+
+// plain drops mnemonic markers: "&Save" is "Save" and "&&" is "&".
+func plain(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(s, "&&", "\x00"), "&", ""), "\x00", "&")
 }
 
 // command runs the item behind a WM_COMMAND from the bar.

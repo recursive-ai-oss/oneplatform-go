@@ -18,14 +18,16 @@ import (
 // window is the page's one window: a canvas.
 type window struct {
 	b      *be
-	id     int
+	id     event.WindowID
 	canvas js.Value
 	doc    js.Value
 	glob   js.Value
 
-	ctx2d    js.Value // created on the first Present
-	scratch  []byte
-	software bool
+	ctx2d                      js.Value // created on the first Present
+	scratch                    []byte
+	software                   bool
+	acceptDrops, dropListening bool
+	dragged                    *pageDrag
 
 	// State below is guarded by b.mu.
 	title                      string
@@ -418,13 +420,22 @@ func (w *window) SetTitle(title string) {
 // SetIcon has no route: a page's icon belongs to the page's markup.
 func (w *window) SetIcon([]backend.Icon, string) bool { return false }
 
-// RequestSize does nothing: the canvas follows the page.
-func (w *window) RequestSize(int, int)            {}
+// CanMinimize is false: a page has no way to minimize or maximize the
+// browser's window, so those requests do nothing.
+func (w *window) CanMinimize() bool { return false }
+
+// CanLockCursor reports whether the browser has the Pointer Lock API, which
+// some on touch devices lack.
+func (w *window) CanLockCursor() bool {
+	return w.canvas.Get("requestPointerLock").Type() == js.TypeFunction
+}
+
+// Resize does nothing: the canvas follows the page.
+func (w *window) Resize(int, int)                 {}
 func (w *window) SetSizeLimits(_, _, _, _ int)    {}
 func (w *window) MoveTo(int, int) error           { return backend.ErrUnsupported }
 func (w *window) Maximize()                       {}
 func (w *window) Minimize()                       {}
-func (w *window) Restore()                        {}
 func (w *window) StartMove()                      {}
 func (w *window) StartResize(int)                 {}
 func (w *window) ShowWindowMenu(int, int)         {}
@@ -437,6 +448,9 @@ func (w *window) Activate(string) error {
 }
 func (w *window) SetClickThrough(bool) error  { return backend.ErrUnsupported }
 func (w *window) PresentWouldBlock(bool) bool { return false }
+
+// Restore leaves fullscreen, the one state a page can change.
+func (w *window) Restore() { w.SetFullscreen(false) }
 
 // SetFullscreen asks the browser to show the canvas fullscreen (Fullscreen API
 // 4); the browser may refuse without a user gesture, and the state follows
@@ -480,8 +494,8 @@ func (w *window) applyCursor() {
 	hidden, c := w.hidden, w.cursor
 	w.b.mu.Unlock()
 	css := ""
-	if int(c) < len(cursorCSS) {
-		css = cursorCSS[c]
+	if c != backend.CursorDefault && c.Valid() {
+		css = c.String()
 	}
 	if hidden {
 		css = "none"
