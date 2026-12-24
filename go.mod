@@ -3,6 +3,6 @@ module recursiveai.org/go/oneplatform
 go 1.24
 
 require (
-	recursiveai.org/go/oneaudio v0.0.0-20261223205556-8b9b68eae380
+	recursiveai.org/go/oneaudio v1.0.0
 	recursiveai.org/go/onemedia v0.0.0-20261224001911-dca5dd06d72b
 )
