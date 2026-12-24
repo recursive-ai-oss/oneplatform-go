@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +66,8 @@ func TestLocalInstanceTakesAMessageLeftOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	c.SetDeadline(time.Now().Add(30 * time.Second))
+	readGreeting(c)
 	if _, err := c.Write([]byte(`{"args":["held"]}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -72,6 +75,9 @@ func TestLocalInstanceTakesAMessageLeftOpen(t *testing.T) {
 	case a := <-li.Events():
 		if len(a.Args) != 1 || a.Args[0] != "held" {
 			t.Fatalf("activation %+v", a)
+		}
+		if n, err := c.Read(make([]byte, 1)); n != 1 {
+			t.Fatalf("no answer to the message: %v", err)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("no activation")
@@ -81,6 +87,11 @@ func TestLocalInstanceTakesAMessageLeftOpen(t *testing.T) {
 // An earlier version of the running copy reads to the end of the stream before
 // it closes. A later launch must not keep it, or itself, waiting.
 func TestLocalInstanceHandsOverToAReaderToTheEnd(t *testing.T) {
+	// Such a version learns that the message ended from the close, which on
+	// Windows does not always reach it. It is not supported there.
+	if runtime.GOOS == "windows" {
+		t.Skip("no handover to an earlier version on Windows")
+	}
 	dir, err := os.MkdirTemp("", "o")
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +140,8 @@ func TestLocalInstanceHandsOverToAReaderToTheEnd(t *testing.T) {
 	}
 }
 
-// A running copy that takes a line is waited for until it has it.
+// A running copy that takes a line is waited for until it says it has it, and
+// not for its close.
 func TestLocalInstanceWaitsForACopyThatTakesALine(t *testing.T) {
 	dir, err := os.MkdirTemp("", "w")
 	if err != nil {
@@ -147,6 +159,8 @@ func TestLocalInstanceWaitsForACopyThatTakesALine(t *testing.T) {
 	}
 	defer ln.Close()
 	got := make(chan string, 1)
+	done := make(chan struct{})
+	defer close(done)
 	go func() {
 		c, err := ln.Accept()
 		if err != nil {
@@ -159,10 +173,17 @@ func TestLocalInstanceWaitsForACopyThatTakesALine(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		line, _ := bufio.NewReader(c).ReadString('\n')
 		got <- line
+		c.Write([]byte("\n"))
+		<-done // held open: the answer alone ends the wait
 	}()
+	start := time.Now()
 	li, err := AcquireLocal(context.Background(), "org.example.Waits", []string{"later"})
 	if err != nil || li.Primary() {
 		t.Fatalf("AcquireLocal: %v", err)
+	}
+	// The later copy gives up after 5 seconds, so under 4 means it did not.
+	if took := time.Since(start); took > 4*time.Second {
+		t.Errorf("AcquireLocal took %v", took)
 	}
 	select {
 	case line := <-got:

@@ -40,8 +40,11 @@ type LocalInstance struct {
 // so the later copy passes that right on before it hands over its arguments.
 //
 // Line says that the running copy takes the arguments at the end of their line
-// and then closes. An earlier version does not say so: it reads to the end of
-// the stream. Fields a reader does not know are ignored.
+// and answers with a line of its own once it has them. Neither end relies on
+// seeing the other close: on Windows a close does not always reach a reader
+// that waits on a Unix socket. An earlier version does not say Line and reads
+// to the end of the stream; handing over to one is not supported on Windows.
+// Fields a reader does not know are ignored.
 type localGreeting struct {
 	PID  int  `json:"pid"`
 	Line bool `json:"line,omitempty"`
@@ -156,11 +159,12 @@ func AcquireLocal(ctx context.Context, id string, args []string, opts ...Instanc
 			}
 			b, _ := json.Marshal(localMessage{Args: args, Token: cfg.token})
 			_, werr := c.Write(append(b, '\n'))
-			// A copy that takes the line closes when it has it. Closing first, or
-			// ending the program, can lose it, on Windows above all. An earlier
-			// version waits for this end to close, which it does at once.
+			// A copy that takes the line says when it has it. Closing first, or
+			// ending the program, can lose it, on Windows above all. For an
+			// earlier version this end closes at once.
 			if werr == nil && g.Line {
-				io.Copy(io.Discard, io.LimitReader(c, maxGreeting))
+				// One byte of the answer, or the end of the stream.
+				c.Read(make([]byte, 1))
 			}
 			li.events.close()
 			return li, werr
@@ -212,6 +216,7 @@ func (li *LocalInstance) handle(c net.Conn) {
 		a.Kind, a.URIs = OpenRequest, uris
 	}
 	li.events.push(a)
+	c.Write([]byte{'\n'}) // the sender may have gone
 }
 
 // Primary reports whether this is the running instance.
