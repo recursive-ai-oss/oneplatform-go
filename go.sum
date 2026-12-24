@@ -1,4 +1,4 @@
-recursiveai.org/go/oneaudio v1.0.0 h1:UBpsMu9fewUDOWMo4Ioybx2DUijUl6iiMJNmTamhDjM=
-recursiveai.org/go/oneaudio v1.0.0/go.mod h1:TG25Aln+iqreo2VFInAYceCYv67Q1K2fbdRYi28bXHU=
-recursiveai.org/go/onemedia v0.0.0-20261224001911-dca5dd06d72b h1:CwZW2emOELR8fQn0cv8SyFPBSD7Ru5B9Cn5ci04tosY=
-recursiveai.org/go/onemedia v0.0.0-20261224001911-dca5dd06d72b/go.mod h1:ROKJdRu0ke4qwRQT+blWYoSTnzoNRVeo2TnltTTgPLY=
+recursiveai.org/go/oneaudio v1.0.1 h1:5+Pvt2xFlJtFz4GGagV3vmEJNF4QApaghWZhXFpqvPc=
+recursiveai.org/go/oneaudio v1.0.1/go.mod h1:TG25Aln+iqreo2VFInAYceCYv67Q1K2fbdRYi28bXHU=
+recursiveai.org/go/onemedia v0.0.0-20261224112708-78de7a24f942 h1:22Rdsl00g637xLikXH4lC4Q3QNm4KQYvR2ijPX5/stM=
+recursiveai.org/go/onemedia v0.0.0-20261224112708-78de7a24f942/go.mod h1:ROKJdRu0ke4qwRQT+blWYoSTnzoNRVeo2TnltTTgPLY=
