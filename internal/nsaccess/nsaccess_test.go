@@ -132,8 +132,8 @@ func FuzzText(f *testing.F) {
 	})
 }
 
-// A combo box with no text of its own is a drop-down list: a pop-up button
-// whose value is what is chosen. One with text is typed into.
+// A combo box that cannot be typed into is a drop-down list: a pop-up button
+// whose value is what is chosen.
 func TestComboBoxWithoutTextIsAPopUp(t *testing.T) {
 	pop := a11y.Node{Role: a11y.RoleComboBox, Name: "Size", Value: "Large"}
 	if r := RoleOf(&pop); r.Role != "AXPopUpButton" || IsText(&pop) {
@@ -145,6 +145,15 @@ func TestComboBoxWithoutTextIsAPopUp(t *testing.T) {
 	typed := a11y.Node{Role: a11y.RoleComboBox, Text: "Lar"}
 	if r := RoleOf(&typed); r.Role != "AXComboBox" || !IsText(&typed) {
 		t.Errorf("with text: %v, text %v", r, IsText(&typed))
+	}
+	for name, n := range map[string]a11y.Node{
+		"empty input":    {Role: a11y.RoleComboBox, Attributes: map[string]string{"tag": "input"}},
+		"empty textarea": {Role: a11y.RoleComboBox, Attributes: map[string]string{"tag": "textarea"}},
+		"empty editable": {Role: a11y.RoleComboBox, Actions: []a11y.Action{a11y.ActionSetSelection}},
+	} {
+		if r := RoleOf(&n); r.Role != "AXComboBox" || !IsText(&n) {
+			t.Errorf("%s: %v, text %v", name, r, IsText(&n))
+		}
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"recursiveai.org/go/oneplatform"
 	"recursiveai.org/go/oneplatform/capture"
+	w32 "recursiveai.org/go/oneplatform/internal/ffi/windows"
 )
 
 // solid is a frame of one premultiplied colour, blue first.
@@ -62,7 +63,15 @@ func TestTransparentWindowBlends(t *testing.T) {
 		clear(frame.Pix[y*frame.Stride+pw/2*4 : (y+1)*frame.Stride])
 	}
 	var left, right [3]byte
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+	// The loop ends with the first right picture; the limit is there so that a
+	// window that never blends fails.
+	looks, start := 0, time.Now()
+	for ; looks < 3 || time.Since(start) < 30*time.Second; looks++ {
+		// Keeping above does not order two windows that both do: something that
+		// raises the one behind would hide the one in front, so raise it again.
+		if err := front.SetKeepAbove(true); err != nil {
+			t.Fatal(err)
+		}
 		if err := behind.Present(solid(pw, ph, [4]byte{0, 0, 255, 255})); err != nil {
 			t.Fatal(err)
 		}
@@ -87,5 +96,15 @@ func TestTransparentWindowBlends(t *testing.T) {
 			return
 		}
 	}
-	t.Errorf("screen (blue, green, red): left %v, want half green over red; right %v, want red", left, right)
+	t.Errorf("screen (blue, green, red) after %d looks in %v: left %v, want half green over red; right %v, want red",
+		looks, time.Since(start), left, right)
+	// Which of the two is on top, for the next reading of this.
+	at, names := 0, map[uintptr]string{uintptr(behind.NativeHandle().Window): "behind", uintptr(front.NativeHandle().Window): "front"}
+	w32.EnumWindows(func(h uintptr) bool {
+		if name := names[h]; name != "" {
+			t.Logf("%s is number %d from the top, visible %v, cloaked %v", name, at, w32.IsWindowVisible(h), w32.IsCloaked(h))
+		}
+		at++
+		return true
+	})
 }

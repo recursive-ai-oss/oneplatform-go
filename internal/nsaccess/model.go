@@ -82,9 +82,14 @@ var roles = map[a11y.Role]Role{
 	a11y.RoleRowGroup:         {"AXGroup", ""},
 }
 
-// IsPopUp reports whether n is a drop-down list: a combo box with no text of
-// its own. One that is typed into has text and stays a combo box.
-func IsPopUp(n *a11y.Node) bool { return n.Role == a11y.RoleComboBox && n.Text == "" }
+// IsPopUp reports whether n is a drop-down list: a combo box that cannot be
+// typed into. One that can has text, is an input or textarea element ("tag"),
+// or offers to set its selection, and stays a combo box while it is empty.
+func IsPopUp(n *a11y.Node) bool {
+	return n.Role == a11y.RoleComboBox && n.Text == "" &&
+		n.Attributes["tag"] != "input" && n.Attributes["tag"] != "textarea" &&
+		!slices.Contains(n.Actions, a11y.ActionSetSelection)
+}
 
 // RoleOf returns the AX role of n. A multiline text field is a text area, a
 // password field has the secure subrole, a drop-down list is a pop-up button

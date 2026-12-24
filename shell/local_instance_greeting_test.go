@@ -1,7 +1,10 @@
 package shell
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"os"
@@ -28,8 +31,19 @@ func TestLocalInstanceGreetsWithItsProcess(t *testing.T) {
 	}
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(5 * time.Second))
-	if pid := readGreeting(c); pid != os.Getpid() {
-		t.Fatalf("greeting names process %d, want %d", pid, os.Getpid())
+	line, err := bufio.NewReader(c).ReadBytes('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := readGreeting(bytes.NewReader(line)); g.PID != os.Getpid() || !g.Line {
+		t.Fatalf("greeting %+v, want process %d taking a line", g, os.Getpid())
+	}
+	// An earlier version reads at most this much, and knows only the process.
+	var earlier struct {
+		PID int `json:"pid"`
+	}
+	if err := json.Unmarshal(line, &earlier); err != nil || earlier.PID != os.Getpid() || len(line) > 64 {
+		t.Fatalf("an earlier version reads %+v from %d bytes: %v", earlier, len(line), err)
 	}
 }
 
@@ -106,11 +120,57 @@ func TestLocalInstanceHandsOverToAReaderToTheEnd(t *testing.T) {
 		t.Fatalf("AcquireLocal: %v", err)
 	}
 	// Both ends give up after 5 seconds, so under 4 means neither had to.
+	// It does not need the half-close of the stream: the later copy closes.
 	if took > 4*time.Second {
 		t.Errorf("AcquireLocal took %v", took)
 	}
 	if m := <-got; !strings.Contains(m, `"later"`) {
 		t.Errorf("the running copy got %q", m)
+	}
+}
+
+// A running copy that takes a line is waited for until it has it.
+func TestLocalInstanceWaitsForACopyThatTakesALine(t *testing.T) {
+	dir, err := os.MkdirTemp("", "w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	path, err := localSocketPath("org.example.Waits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	got := make(chan string, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		c.SetDeadline(time.Now().Add(5 * time.Second))
+		c.Write([]byte(`{"pid":1,"line":true}` + "\n"))
+		// Slow to read, so that a sender that does not wait is seen.
+		time.Sleep(200 * time.Millisecond)
+		line, _ := bufio.NewReader(c).ReadString('\n')
+		got <- line
+	}()
+	li, err := AcquireLocal(context.Background(), "org.example.Waits", []string{"later"})
+	if err != nil || li.Primary() {
+		t.Fatalf("AcquireLocal: %v", err)
+	}
+	select {
+	case line := <-got:
+		if !strings.Contains(line, `"later"`) {
+			t.Errorf("the running copy got %q", line)
+		}
+	default:
+		t.Error("AcquireLocal returned before the message was read")
 	}
 }
 
@@ -151,11 +211,11 @@ func TestLocalInstanceTakesAMessageThenClosed(t *testing.T) {
 func TestReadGreetingRefuses(t *testing.T) {
 	for _, s := range []string{"", "{\"pid\":7}", "nonsense\n", "{\"pid\":-1}\n", "{\"pid\":0}\n",
 		"{\"pid\":4294967295}\n", strings.Repeat(" ", maxGreeting) + "{\"pid\":7}\n"} {
-		if pid := readGreeting(strings.NewReader(s)); pid != 0 {
-			t.Errorf("%q: process %d", s, pid)
+		if g := readGreeting(strings.NewReader(s)); g != (localGreeting{}) {
+			t.Errorf("%q: %+v", s, g)
 		}
 	}
-	if pid := readGreeting(strings.NewReader("{\"pid\":7}\nrest")); pid != 7 {
-		t.Errorf("process %d, want 7", pid)
+	if g := readGreeting(strings.NewReader("{\"pid\":7}\nrest")); g != (localGreeting{PID: 7}) {
+		t.Errorf("%+v, want process 7", g)
 	}
 }

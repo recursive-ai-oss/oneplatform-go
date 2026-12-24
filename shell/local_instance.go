@@ -38,33 +38,38 @@ type LocalInstance struct {
 // The running copy speaks first: a line with its process id. On Windows only a
 // process the user just started may give away the right to come to the front,
 // so the later copy passes that right on before it hands over its arguments.
+//
+// Line says that the running copy takes the arguments at the end of their line
+// and then closes. An earlier version does not say so: it reads to the end of
+// the stream. Fields a reader does not know are ignored.
 type localGreeting struct {
-	PID int `json:"pid"`
+	PID  int  `json:"pid"`
+	Line bool `json:"line,omitempty"`
 }
 
 // maxGreeting bounds the greeting line.
 const maxGreeting = 64
 
-// readGreeting returns the process id the other end announced, 0 for none or
-// for one that does not name a single process.
-func readGreeting(r io.Reader) int {
+// readGreeting returns what the other end announced, the zero value for no
+// greeting or for one that does not name a single process.
+func readGreeting(r io.Reader) localGreeting {
 	var line []byte
 	var b [1]byte
 	for len(line) < maxGreeting {
 		if _, err := io.ReadFull(r, b[:]); err != nil {
-			return 0
+			return localGreeting{}
 		}
 		if b[0] == '\n' {
 			var g localGreeting
 			// The highest value means any process to AllowSetForegroundWindow.
 			if json.Unmarshal(line, &g) != nil || g.PID <= 0 || uint64(g.PID) >= math.MaxUint32 {
-				return 0
+				return localGreeting{}
 			}
-			return g.PID
+			return g
 		}
 		line = append(line, b[0])
 	}
-	return 0
+	return localGreeting{}
 }
 
 type localMessage struct {
@@ -145,19 +150,16 @@ func AcquireLocal(ctx context.Context, id string, args []string, opts ...Instanc
 		if derr == nil {
 			defer c.Close()
 			c.SetDeadline(time.Now().Add(5 * time.Second))
-			if pid := readGreeting(c); pid > 0 {
-				windows.AllowForeground(pid) // false where there is no such rule
+			g := readGreeting(c)
+			if g.PID > 0 {
+				windows.AllowForeground(g.PID) // false where there is no such rule
 			}
 			b, _ := json.Marshal(localMessage{Args: args, Token: cfg.token})
 			_, werr := c.Write(append(b, '\n'))
-			// The running copy closes when it has the message. Closing first, or
-			// ending the program, can lose it, on Windows above all. Ending the
-			// sending side first tells a copy of an earlier version, which reads
-			// to the end of the stream, that the message is complete.
-			if werr == nil {
-				if half, ok := c.(interface{ CloseWrite() error }); ok {
-					half.CloseWrite() // if it fails, the deadline ends the wait
-				}
+			// A copy that takes the line closes when it has it. Closing first, or
+			// ending the program, can lose it, on Windows above all. An earlier
+			// version waits for this end to close, which it does at once.
+			if werr == nil && g.Line {
 				io.Copy(io.Discard, io.LimitReader(c, maxGreeting))
 			}
 			li.events.close()
@@ -189,7 +191,7 @@ func (li *LocalInstance) serve() {
 func (li *LocalInstance) handle(c net.Conn) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(5 * time.Second))
-	if g, err := json.Marshal(localGreeting{PID: os.Getpid()}); err == nil {
+	if g, err := json.Marshal(localGreeting{PID: os.Getpid(), Line: true}); err == nil {
 		c.Write(append(g, '\n')) // a caller that has gone is found by the read
 	}
 	// The message is one line: it is complete without waiting for the other end

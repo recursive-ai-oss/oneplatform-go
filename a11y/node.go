@@ -93,7 +93,8 @@ type Node struct {
 	// reads "atomic", "valuetext" and "multiselectable", which is "true" on a
 	// container in which more than one item can be selected. NSAccessibility
 	// reads "tag", the HTML element's name: a button tagged "summary" is a
-	// disclosure triangle.
+	// disclosure triangle, and a combo box tagged "input" or "textarea" is one
+	// that is typed into even while its Text is empty.
 	Attributes map[string]string
 }
 
