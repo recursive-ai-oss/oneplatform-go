@@ -175,7 +175,7 @@ func (w *win) proc(msg uint32, wp, lp uintptr) uintptr {
 		w.composing = true
 		return 0
 	case w32.WM_IME_ENDCOMPOSITION:
-		w.composing = false
+		w.endComposition()
 		return 0
 	case w32.WM_IME_COMPOSITION:
 		return w.onIME(lp)
@@ -398,7 +398,10 @@ func (w *win) onKey(wp, lp uintptr, down bool) {
 	if key == keys.KeyUnknown {
 		return
 	}
-	w.b.emit(event.Key{Target: w.target(), Key: key, Modifiers: w.modifiers(), Down: down, Repeat: down && ke.Repeat})
+	// The virtual key of a press the input method took is VK_PROCESSKEY; the
+	// scan code still says which key it was (WM_KEYDOWN, ImmGetVirtualKey).
+	w.b.emit(event.Key{Target: w.target(), Key: key, Modifiers: w.modifiers(), Down: down, Repeat: down && ke.Repeat,
+		Processed: down && wp == w32.VK_PROCESSKEY})
 }
 
 // onChar delivers typed text. Control codes are keys, not text; a UTF-16
@@ -426,6 +429,17 @@ func (w *win) onChar(wp uintptr) {
 	w.b.emit(event.Text{Target: w.target(), Text: string(rune(u))})
 }
 
+// endComposition is WM_IME_ENDCOMPOSITION. A composition given up, as Escape
+// does, can end with no message that empties its string, so the program is told
+// here when it still shows one.
+func (w *win) endComposition() {
+	w.composing = false
+	if w.preedit {
+		w.preedit = false
+		w.b.emit(event.Composition{Target: w.target(), CursorStart: -1, CursorEnd: -1})
+	}
+}
+
 // onIME turns a composition message into Composition and Text events; the
 // message is not passed on, so the system sends no WM_CHAR for the result.
 func (w *win) onIME(lp uintptr) uintptr {
@@ -436,6 +450,7 @@ func (w *win) onIME(lp uintptr) uintptr {
 	defer w32.ReleaseIMEContext(w.hwnd, ctx)
 	if lp&w32.GCS_RESULTSTR != 0 {
 		if s := w32.IMEString(ctx, w32.GCS_RESULTSTR); s != "" {
+			w.preedit = false
 			w.b.emit(event.Composition{Target: w.target(), Text: "", CursorStart: -1, CursorEnd: -1})
 			w.b.emit(event.Text{Target: w.target(), Text: s})
 		}
@@ -451,6 +466,7 @@ func (w *win) onIME(lp uintptr) uintptr {
 		if a, b, ok := w32.IMETargetClause(ctx); s != "" && ok {
 			cur, end = a, b
 		}
+		w.preedit = s != ""
 		w.b.emit(event.Composition{Target: w.target(), Text: s, CursorStart: cur, CursorEnd: end})
 	}
 	return 0

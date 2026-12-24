@@ -125,7 +125,7 @@ func TestUnsafeStaysInFFI(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			if path == filepath.Join(root, "internal", "ffi") || d.Name() != ".." && path != root && strings.HasPrefix(d.Name(), ".") {
+			if path == filepath.Join(root, "internal", "ffi") || d.Name() != ".." && path != root && (strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_")) {
 				return filepath.SkipDir
 			}
 			return nil

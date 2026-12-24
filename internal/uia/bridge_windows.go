@@ -238,7 +238,7 @@ func (b *Bridge) raise(n a11y.Notification) {
 		if patternsOf(&node).has(patTextBit) {
 			w32.UiaRaiseAutomationEvent(prov, evTextSelected)
 		}
-		if node.States.Has(a11y.StateSelected) {
+		if picked(&node) {
 			w32.UiaRaiseAutomationEvent(prov, evSelected)
 		}
 	case a11y.NotifyStructure:
@@ -269,7 +269,7 @@ type stateSnap struct {
 
 func snapOf(n *a11y.Node) stateSnap {
 	return stateSnap{enabled: !n.States.Has(a11y.StateDisabled), focused: n.States.Has(a11y.StateFocused),
-		selected: n.States.Has(a11y.StateSelected), toggle: toggleState(n), expand: expandState(n), pats: patternsOf(n)}
+		selected: picked(n), toggle: toggleState(n), expand: expandState(n), pats: patternsOf(n)}
 }
 
 func (b *Bridge) raiseStates(e *elem, n *a11y.Node) {

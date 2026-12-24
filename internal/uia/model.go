@@ -158,6 +158,12 @@ func isSelectionItemRole(r a11y.Role) bool {
 	return false
 }
 
+// picked is SelectionItem's IsSelected: a radio button or radio menu item is
+// selected by being checked (Core-AAM 1.2, aria-checked).
+func picked(n *a11y.Node) bool {
+	return a11ytree.Picked(n) || n.Role == a11y.RoleMenuItemRadio && n.States.Has(a11y.StateChecked)
+}
+
 func isTextRole(r a11y.Role) bool {
 	switch r {
 	case a11y.RoleTextField, a11y.RoleTextArea, a11y.RoleSearchField:
@@ -630,7 +636,7 @@ func property(n *a11y.Node, c nodeCtx, id int32) value {
 		}
 	case propSelected:
 		if pats.has(patSelItemBit) {
-			return vBoolean(n.States.Has(a11y.StateSelected))
+			return vBoolean(picked(n))
 		}
 	case propValueValue:
 		if pats.has(patValueBit) {

@@ -93,6 +93,12 @@ type Key struct {
 	Modifiers keys.Modifiers
 	Down      bool
 	Repeat    bool
+	// Processed reports that an input method took the press: what it types, if
+	// anything, arrives as [Composition] and [Text] events, so a program must
+	// neither insert the key's own character nor act on the key. Only Windows
+	// sets it, on presses (VK_PROCESSKEY); elsewhere such presses either do not
+	// arrive or are followed by their Text.
+	Processed bool
 }
 
 // Kind returns "key".

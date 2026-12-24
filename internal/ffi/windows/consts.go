@@ -243,6 +243,7 @@ const (
 	VK_CONTROL               = 0x11
 	VK_MENU                  = 0x12
 	VK_CAPITAL               = 0x14
+	VK_PROCESSKEY            = 0xE5
 	VK_NUMLOCK               = 0x90
 	ASFW_ANY                 = ^uintptr(0)
 	MAPVK_VK_TO_VSC          = 0

@@ -60,7 +60,9 @@ func TestLibrariesAreLoadedOneWay(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && path != root && strings.HasPrefix(d.Name(), ".") {
+		// Folders the go command ignores too; a test running beside this one
+		// may make and remove such a folder at any time.
+		if d.IsDir() && path != root && (strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_")) {
 			return filepath.SkipDir
 		}
 		// This file names what it looks for, and the Windows test loads by

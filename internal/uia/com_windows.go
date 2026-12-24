@@ -944,7 +944,7 @@ func (e *elem) selectItem(add bool) uint32 {
 	if !ok {
 		return elementGone
 	}
-	if add && n.States.Has(a11y.StateSelected) {
+	if add && picked(&n) {
 		return sOK
 	}
 	if n.HasAction(a11y.ActionPress) {
@@ -954,16 +954,17 @@ func (e *elem) selectItem(add bool) uint32 {
 }
 
 // deselect is RemoveFromSelection: it presses a selected node, which
-// toggles it in a multi-selection list.
+// toggles it in a multi-selection list. A checked radio button cannot be
+// unselected (UI Automation SelectionItem control pattern).
 func (e *elem) deselect() uint32 {
 	n, ok := e.node()
 	if !ok {
 		return elementGone
 	}
-	if !n.States.Has(a11y.StateSelected) {
+	if !picked(&n) {
 		return sOK
 	}
-	if n.HasAction(a11y.ActionPress) {
+	if n.HasAction(a11y.ActionPress) && n.Role != a11y.RoleRadioButton && n.Role != a11y.RoleMenuItemRadio {
 		return e.press()
 	}
 	return notSupported
@@ -974,7 +975,7 @@ func (e *elem) isSelected(out, _, _ uintptr) uint32 {
 	if !ok {
 		return elementGone
 	}
-	return putI32(out, b2i(n.States.Has(a11y.StateSelected)))
+	return putI32(out, b2i(picked(&n)))
 }
 
 func (e *elem) expandState(out, _, _ uintptr) uint32 {

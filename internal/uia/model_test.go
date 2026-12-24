@@ -111,3 +111,21 @@ func TestProperties(t *testing.T) {
 		t.Errorf("AutomationId %q", v.s)
 	}
 }
+
+// A checked radio carries StateChecked, and UI Automation asks SelectionItem.
+func TestCheckedRadioIsSelected(t *testing.T) {
+	for _, r := range []a11y.Role{a11y.RoleRadioButton, a11y.RoleMenuItemRadio} {
+		n := a11y.Node{Role: r, States: a11y.StateChecked}
+		if v := property(&n, nodeCtx{}, propSelected); v.kind != vBool || v.i != 1 {
+			t.Errorf("%v checked: IsSelected = %+v", r, v)
+		}
+		n.States = 0
+		if v := property(&n, nodeCtx{}, propSelected); v.kind != vBool || v.i != 0 {
+			t.Errorf("%v unchecked: IsSelected = %+v", r, v)
+		}
+	}
+	box := a11y.Node{Role: a11y.RoleCheckBox, States: a11y.StateChecked}
+	if picked(&box) {
+		t.Error("a ticked check box is not selected")
+	}
+}

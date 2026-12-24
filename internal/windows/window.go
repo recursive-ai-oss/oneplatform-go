@@ -73,6 +73,7 @@ type win struct {
 	highSurrogate    uint16
 	touching         map[uint32]bool
 	composing        bool
+	preedit          bool // a non-empty composition string was last reported
 
 	dib *w32.DIB
 
