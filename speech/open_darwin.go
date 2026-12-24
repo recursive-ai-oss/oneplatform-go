@@ -179,22 +179,29 @@ func (e *avspeech) speak(id int, u Utterance) (code ErrorCode) {
 	return code
 }
 
-// stop ends what is being spoken without an event.
+// stop ends what is being spoken without an event, and lets the synthesizer go
+// with it: one stopped while paused, or before it has acted on
+// continueSpeaking (which only its delegate later confirms), may stay paused
+// and never report the end of the next utterance. The next speak makes a new
+// one.
 func (e *avspeech) stop() {
 	if e.utterance == 0 && !e.paused {
 		return
 	}
 	e.forget()
-	if e.synth != 0 {
-		ns.Send(e.synth, "stopSpeakingAtBoundary:", 0) // immediately
-		if e.paused {
-			// A synthesizer stopped while paused may stay paused.
-			ns.Send(e.synth, "setDelegate:", 0)
-			ns.Release(e.synth)
-			e.synth = 0
-		}
-	}
+	e.drop()
 	e.paused = false
+}
+
+// drop stops and releases the synthesizer.
+func (e *avspeech) drop() {
+	if e.synth == 0 {
+		return
+	}
+	ns.Send(e.synth, "setDelegate:", 0)
+	ns.Send(e.synth, "stopSpeakingAtBoundary:", 0) // immediately
+	ns.Release(e.synth)
+	e.synth = 0
 }
 
 func (e *avspeech) cancel() { _ = onMain(e.stop) }
@@ -256,10 +263,6 @@ func (e *avspeech) notes() <-chan note { return e.out }
 func (e *avspeech) close() {
 	go onMain(func() {
 		e.stop()
-		if e.synth != 0 {
-			ns.Send(e.synth, "setDelegate:", 0)
-			ns.Release(e.synth)
-			e.synth = 0
-		}
+		e.drop() // one that is idle stays after stop
 	})
 }
